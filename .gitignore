@@ -35,6 +35,9 @@ secrets/
 *.keystore
 .env
 *token*
+# The colour and size tokens of the vendored web kit are a stylesheet, not a secret.
+!/docs/assets/uikit/tokens.css
+!/docs/help/uikit/tokens.css
 *secret*
 
 # Bundled catalog snapshot - tracked on purpose (SP-0052, SP-0060). tools/build-catalog-snapshot.ps1
