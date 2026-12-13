@@ -162,6 +162,8 @@ jobs:
           pwsh -NoProfile -File scripts/check-docs.ps1
           if ($LASTEXITCODE -eq 2 -and -not (Test-Path -LiteralPath 'DOCUMENT_REGISTRY.jsonl' -PathType Leaf)) {
             Write-Warning 'DOCUMENT_REGISTRY.jsonl is local-only (REPO-LAYOUT 0.12) and absent from this clean checkout; documentation gate skipped.'
+            # The runner ends a pwsh step with $LASTEXITCODE: without this the skip itself fails the step.
+            exit 0
           } elseif ($LASTEXITCODE -ne 0) {
             throw "The documentation gate did not pass (exit $LASTEXITCODE)."
           }
