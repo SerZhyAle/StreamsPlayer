@@ -50,6 +50,8 @@
   if(l==='uk')l='ua';
   if(l!=='ru'&&l!=='en'&&l!=='ua'){var n=(navigator.language||'en').toLowerCase();l=n.indexOf('ru')==0?'ru':n.indexOf('uk')==0?'ua':'en';}
   document.documentElement.setAttribute('data-lang',l);
+  var p=matchMedia('(pointer: coarse)').matches?'touch':'pointer';
+  document.documentElement.setAttribute('data-ui-profile',p);
 }catch(e){}})();
     </script>
     <script>
@@ -101,7 +103,7 @@
           shared = localStorage.getItem("sza-lang");
           further = localStorage.getItem("streamsplayer-locale") || "";
         } catch (error) {
-          // No storage: the browser's own preference decides below.
+          // No storage: stay on the English root (PAGE-STYLE 3.11).
         }
         if (shared === "uk") {
           shared = "ua";
@@ -115,19 +117,6 @@
           target = parts[0];
         } else if (shared) {
           target = shared === "ua" ? "uk" : shared;
-        } else {
-          // Walk the visitor's preference list in order and match on the base subtag, so de-AT
-          // reaches the German page. The table comes from the generated page, never from a list
-          // written here.
-          var preferred = navigator.languages && navigator.languages.length
-            ? navigator.languages
-            : [navigator.language || "en"];
-          for (var i = 0; i < preferred.length && !target; i += 1) {
-            var base = String(preferred[i]).toLowerCase().split("-")[0];
-            if (urls[base]) {
-              target = base;
-            }
-          }
         }
         if (target && target !== "en" && urls[target]) {
           window.location.replace(urls[target]);
@@ -136,9 +125,13 @@
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&amp;family=Plus+Jakarta+Sans:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../assets/sza-kit.css">
+    <link rel="stylesheet" href="../assets/uikit/tokens.css">
+    <link rel="stylesheet" href="../assets/uikit/glyphs.css">
+    <link rel="stylesheet" href="../assets/uikit/sza-uikit.css">
     <link rel="stylesheet" href="../style.css">
+    <script src="../assets/uikit/sza-uikit.js" defer></script>
     <script src="../assets/wave-particles.js" defer></script>
     <script src="../site.js" defer></script>
   </head>
@@ -150,7 +143,7 @@
 
     <header class="site-header">
       <a class="brand" href="../bn/">
-        <img src="../assets/streamsplayer-icon-256.png" alt="" width="30" height="30">
+        <img src="../help/product-96.png" alt="STREAMS Player-এর আইকন" width="30" height="30">
         <span>STREAMS Player<span class="brand-dot">.</span></span>
       </a>
       <nav class="header-links" aria-label="প্রধান নেভিগেশন">
@@ -163,8 +156,8 @@
         <a href="../trust.html" data-lang="en" lang="en" hreflang="en" title="English">EN</a>
         <a href="../uk/trust.html" data-lang="ua" lang="uk" hreflang="uk" title="Українська">UA</a>
       </div>
-      <button class="theme-button" id="themeButton" type="button" aria-label="রঙের থিম বদলান"><svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12 22c5.52 0 10-4.48 10-10S17.52 2 12 2 2 6.48 2 12s4.48 10 10 10zm1-17.93c3.94.49 7 3.85 7 7.93s-3.05 7.44-7 7.93V4.07z" fill="currentColor"/></svg><span>থিম</span></button>
-      <a class="button button-primary button-small" href="https://github.com/SerZhyAle/StreamsPlayer">GitHub</a>
+      <button class="theme-btn" id="themeButton" type="button" aria-label="রঙের থিম বদলান" title="রঙের থিম বদলান"><svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12 22c5.52 0 10-4.48 10-10S17.52 2 12 2 2 6.48 2 12s4.48 10 10 10zm1-17.93c3.94.49 7 3.85 7 7.93s-3.05 7.44-7 7.93V4.07z" fill="currentColor"/></svg></button>
+      <a class="btn" href="https://github.com/SerZhyAle/StreamsPlayer">GitHub-এ উৎস<svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M19,19H5V5h7V3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2v-7h-2v7zM14,3v2h3.59l-9.83,9.83 1.41,1.41L19,6.41V10h2V3h-7z" fill="currentColor"/></svg></a>
     </header>
     <nav class="container language-row" aria-label="সাইটের ভাষা">
       <ul class="language-list">
@@ -198,7 +191,7 @@
 
         <section class="privacy-section" id="trust-why" aria-labelledby="trust-why-title">
           <h2 id="trust-why-title">এই অ্যাপের ক্ষেত্রে কেন দেখা দেয়</h2>
-          <p>STREAMS Player-এর ইনস্টলার, পোর্টেবল ZIP এবং winget প্যাকেজ কোড-স্বাক্ষরিত নয়। একটি কোড-সাইনিং সার্টিফিকেটের খরচ বছরে শত শত ডলার, আর কোনও আয় নেই এমন একটি বিনামূল্যের অ্যাপের জন্য আমরা আপাতত সেটি না কেনার সিদ্ধান্ত নিয়েছি। এটি একটি সিদ্ধান্ত, অবহেলা নয় - আর স্বাক্ষরহীন ফাইলের ক্ষেত্রে সতর্কতা দেখানোই ঠিক সেই কাজ যা Windows-এর করা উচিত।</p>
+          <p>STREAMS Player-এর ইনস্টলার, পোর্টেবল ZIP এবং winget প্যাকেজ কোড-স্বাক্ষরিত নয়। একটি কোড-সাইনিং সার্টিফিকেটের খরচ বছরে শত শত ডলার, আর কোনও আয় নেই এমন একটি বিনামূল্যের অ্যাপের জন্য আমরা সেটি না কেনার সিদ্ধান্ত নিয়েছি। এটি একটি সিদ্ধান্ত, অবহেলা নয় - আর স্বাক্ষরহীন ফাইলের ক্ষেত্রে সতর্কতা দেখানোই ঠিক সেই কাজ যা Windows-এর করা উচিত।</p>
           <p>SmartScreen সুনামও বিবেচনা করে: যত বেশি মানুষ একই ফাইল কোনও সমস্যা ছাড়া চালান, Windows তত তাড়াতাড়ি সেটি চিনে নেয় এবং সতর্কতা বন্ধ হয়। প্রতিটি রিলিজ শূন্য থেকে শুরু হওয়া একটি নতুন ফাইল, তাই আপডেটের পরে সতর্কতা ফিরে আসতে পারে, আর রিলিজটি যত ব্যবহৃত হয় সতর্কতা তত কমে আসে।</p>
           <p>Microsoft Store সংস্করণ Microsoft-এর স্বাক্ষর করা এবং এই স্ক্রিন দেখায় না। প্রতিটি GitHub রিলিজে প্রতিটি ডাউনলোডের পাশে একটি .sha256 ফাইলও প্রকাশ করা হয়: ডাউনলোড করা ফাইলের উপর PowerShell-এ <code dir="ltr">Get-FileHash -Algorithm SHA256 &lt;file&gt;</code> চালান, আর ফলাফল সেই ফাইলের মানের সঙ্গে মিলে যাওয়া উচিত।</p>
           <p>সাইন করলেও সব সতর্কবার্তা থামত না। অ্যান্টিভাইরাস অ্যাপ কী করে সেটাও বিচার করে, আর STREAMS Player এমন কিছু করে যা এই পরীক্ষাগুলো নজরে রাখে: আপনি কোনো সংযোগ পেস্ট বা ইমপোর্ট করলে এটি ক্লিপবোর্ড পড়ে, আর আপনি ব্রডকাস্ট শুরু করলে এটি স্ক্রিন, ক্যামেরা, মাইক্রোফোন বা আপনার পিসির শব্দ ধারণ করে। প্রতিটি কাজ শুধু আপনার নির্দেশে হয়, কখনো পটভূমিতে নয় - তবু সতর্ক কোনো অ্যান্টিভাইরাস এটিকে চিহ্নিত করতে পারে, সাইন থাকুক বা না থাকুক।</p>
@@ -239,9 +232,9 @@
             <li>এটি কখনই নিজে থেকে আপনার ডেটা বা লগ পাঠায় না। সেটিংসে ‘সম্পর্কে’ পৃষ্ঠায় ‘লেখককে লগ পাঠান’ শুধুমাত্র আপনার ইমেল প্রোগ্রামে একটি সংরক্ষণাগার এবং বার্তা প্রস্তুত করে; আপনি সেখানে পাঠান না চাপা পর্যন্ত কিছুই বাইরে যায় না।</li>
             <li>আনইনস্টল করলে আপনার চ্যানেল, পিন বা ইতিহাস কখনও মুছে যায় না - আপনি নিজে সেই ফোল্ডার না সরানো পর্যন্ত সেগুলো <code dir="ltr">%LOCALAPPDATA%\StreamsPlayer</code>-এ থাকে।</li>
           </ul>
-          <div class="button-group">
-            <a class="button button-ghost button-small" href="privacy.html">গোপনীয়তা পাতা পড়ুন</a>
-            <a class="button button-ghost button-small" href="https://github.com/SerZhyAle/StreamsPlayer/issues">GitHub issues</a>
+          <div class="btn-row">
+            <a class="btn btn-ghost" href="privacy.html">গোপনীয়তা পাতা পড়ুন</a>
+            <a class="btn btn-ghost" href="https://github.com/SerZhyAle/StreamsPlayer/issues">GitHub issues<svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M19,19H5V5h7V3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2v-7h-2v7zM14,3v2h3.59l-9.83,9.83 1.41,1.41L19,6.41V10h2V3h-7z" fill="currentColor"/></svg></a>
           </div>
         </section>
       </div>
@@ -259,6 +252,8 @@
           <a href="https://serzhyale.github.io/CyrFlip/"><b>CyrFlip</b><span>Windows কিবোর্ড লেআউট সংশোধক</span></a>
           <a href="https://serzhyale.github.io/doc-html-translate/"><b>doc-html-translate</b><span>Windows ই-বুক কনভার্টার</span></a>
           <a href="https://serzhyale.github.io/FileDO/"><b>FileDO</b><span>Windows স্টোরেজ কমান্ড-লাইন টুল</span></a>
+          <a href="https://serzhyale.github.io/StreamsPlayer_Android/"><b>StreamsPlayer</b><span>Android ও Wear OS স্ট্রিম প্লেয়ার</span></a>
+          <a href="https://serzhyale.github.io/Filler_Android/"><b>Filler</b><span>Android ও Wear OS স্টোরেজ ফিলার</span></a>
           <a href="https://serzhyale.github.io/OneClickRunner/"><b>OneClickRunner</b><span>Windows ট্রে লঞ্চার</span></a>
           <a href="https://serzhyale.github.io/universal-agent-kit/"><b>Universal Agent Kit</b><span>AI উন্নয়ন পদ্ধতি</span></a>
           <a href="https://serzhyale.github.io/DeviceInfo_Android/"><b>DeviceInfo</b><span>Android ও Wear OS-এর ডিভাইসের তথ্য</span></a>
@@ -270,12 +265,14 @@
         <span>© 2026 <a href="https://sza.od.ua/">Serhii Zhyhunenko</a></span>
         <span class="footer-links">
           <a href="../bn/#distribution">ডাউনলোড</a>
-          <a href="https://github.com/SerZhyAle/StreamsPlayer/blob/main/README.md">নথিপত্র</a>
+          <a href="https://serzhyale.github.io/StreamsPlayer/bn/guide.html">নথিপত্র</a>
+          <a href="../help/en/index.html">উইন্ডো সহায়তা</a>
           <a href="privacy.html">গোপনীয়তা</a>
           <a href="trust.html">ইনস্টলেশন সহায়তা</a>
           <a href="whats-new.html">নতুন কী</a>
           <a href="support.html">সহায়তা</a>
-          <a href="https://github.com/SerZhyAle">GitHub</a>
+          <a href="https://github.com/SerZhyAle/StreamsPlayer/issues">সমস্যা জানান</a>
+          <a href="https://github.com/SerZhyAle">GitHub-এ SerZhyAle</a>
           <a dir="ltr" href="mailto:sza@ukr.net">sza@ukr.net</a>
         </span>
       </div>
@@ -283,6 +280,6 @@
         <p>এই পাতাটি যন্ত্রে অনুবাদ করা হয়েছে এবং কোনও মাতৃভাষী তা যাচাই করেননি।</p>
       </div>
     </footer>
-    <button class="to-top" id="toTop" type="button" aria-label="উপরে ফিরুন"><svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,11h3v10h2V11h3l-4,-4 -4,4zM4,3v2h16V3H4z" fill="currentColor"/></svg></button>
+    <button class="to-top" id="toTop" type="button" title="উপরে ফিরুন" aria-label="উপরে ফিরুন"><svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,11h3v10h2V11h3l-4,-4 -4,4zM4,3v2h16V3H4z" fill="currentColor"/></svg></button>
   </body>
 </html>

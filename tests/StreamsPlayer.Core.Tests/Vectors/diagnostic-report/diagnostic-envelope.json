@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "timestamp": "2026-09-24T12:00:00Z",
+  "app": {
+    "id": "streams-player",
+    "version": "26.0924.1200",
+    "build": "20260924.1",
+    "edition": "desktop-net10-win-x64",
+    "mediaBackend": "LibVlc"
+  },
+  "environment": {
+    "os": "Windows 11 (10.0.22631)",
+    "arch": "x64",
+    "dpiScale": 1.0,
+    "locale": "en-US"
+  },
+  "volumeMetrics": {
+    "channelsTotal": 19371,
+    "channelsCatalog": 19350,
+    "channelsManual": 14,
+    "channelsImported": 7,
+    "channelsPinned": 5,
+    "channelsHidden": 2,
+    "collections": 3,
+    "historyEntries": 28,
+    "stateSchema": 3
+  }
+}

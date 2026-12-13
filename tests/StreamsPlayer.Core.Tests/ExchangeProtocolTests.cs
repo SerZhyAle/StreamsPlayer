@@ -351,4 +351,27 @@ public sealed class ExchangeProtocolTests
         Assert.Null(ExchangeProtocol.String(document.RootElement, "n"));
         Assert.Null(ExchangeProtocol.String(document.RootElement, "missing"));
     }
+
+    [Fact]
+    public void BroadcastKeyframeHint_IsKnownAndLimiterEnforcesSharedCooldown()
+    {
+        Assert.True(ExchangeProtocol.IsKnownType(ExchangeBroadcastKeyframeHint.EnvelopeType));
+
+        using var valid = JsonDocument.Parse("""{"schemaVersion":2,"type":"broadcast-keyframe-hint","broadcastId":"b-1"}""");
+        using var empty = JsonDocument.Parse("""{"schemaVersion":2,"type":"broadcast-keyframe-hint","broadcastId":""}""");
+        using var wrongType = JsonDocument.Parse("""{"schemaVersion":2,"type":"keepalive","broadcastId":"b-1"}""");
+        Assert.Equal("b-1", ExchangeBroadcastKeyframeHint.TryParse(valid.RootElement));
+        Assert.Null(ExchangeBroadcastKeyframeHint.TryParse(empty.RootElement));
+        Assert.Null(ExchangeBroadcastKeyframeHint.TryParse(wrongType.RootElement));
+
+        long now = 0;
+        var limiter = new BroadcastKeyframeLimiter(TimeSpan.FromMilliseconds(250), () => now, frequency: 1000);
+        Assert.True(limiter.TryAcquire());
+        now = 100;
+        Assert.False(limiter.TryAcquire());
+        now = 249;
+        Assert.False(limiter.TryAcquire());
+        now = 250;
+        Assert.True(limiter.TryAcquire());
+    }
 }

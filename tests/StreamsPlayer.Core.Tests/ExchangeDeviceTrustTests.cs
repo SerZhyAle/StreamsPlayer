@@ -151,10 +151,23 @@ public sealed class ExchangeDeviceTrustTests
     }
 
     [Fact]
+    public void NoRecipientState_SeparatesNoOtherDeviceFromMissingKeys()
+    {
+        var self = Device("self", Point());
+        var other = Device("other", null);
+
+        Assert.Equal(ExchangeSealedState.NoOtherDevice, ExchangeRecipients.NoRecipientState([], "self"));
+        Assert.Equal(ExchangeSealedState.NoOtherDevice, ExchangeRecipients.NoRecipientState([self], "self"));
+        Assert.Equal(ExchangeSealedState.E2eMissing, ExchangeRecipients.NoRecipientState([self, other], "self"));
+        Assert.Equal(ExchangeSealedState.E2eMissing, ExchangeRecipients.NoRecipientState(null, "self"));
+    }
+
+    [Fact]
     public void SealedStates_HaveTheirContractCodesAndOneMessageKeyEach()
     {
         foreach (var state in new[] { ExchangeSealedState.E2eMissing, ExchangeSealedState.KeyChanged,
-                     ExchangeSealedState.ServerNoE2e, ExchangeSealedState.SealedFailed, ExchangeSealedState.E2eMissingPeer })
+                     ExchangeSealedState.ServerNoE2e, ExchangeSealedState.SealedFailed, ExchangeSealedState.E2eMissingPeer,
+                     ExchangeSealedState.NoOtherDevice })
         {
             Assert.Equal(state, ExchangeSealedStates.FromCode(state.Code()));
             Assert.StartsWith("ExchangeState", state.MessageKey());
@@ -167,10 +180,12 @@ public sealed class ExchangeDeviceTrustTests
         Assert.Equal("sealed-failed", ExchangeSealedState.SealedFailed.Code());
         Assert.Equal("e2e-missing-peer", ExchangeSealedState.E2eMissingPeer.Code());
         Assert.Equal("ExchangeStateE2eMissingPeer", ExchangeSealedState.E2eMissingPeer.MessageKey());
+        Assert.Equal("no-other-device", ExchangeSealedState.NoOtherDevice.Code());
+        Assert.Equal("ExchangeStateNoOtherDevice", ExchangeSealedState.NoOtherDevice.MessageKey());
     }
     private static readonly ExchangeSealedState[] SaidStates =
         [ExchangeSealedState.E2eMissing, ExchangeSealedState.KeyChanged, ExchangeSealedState.ServerNoE2e, ExchangeSealedState.SealedFailed,
-            ExchangeSealedState.E2eMissingPeer];
+            ExchangeSealedState.E2eMissingPeer, ExchangeSealedState.NoOtherDevice];
 
     [Fact]
     public void EveryStateIsSaidInEveryLanguage_AndTheContractsOwnWordsAreUsedForEnglishRussianAndUkrainian()
@@ -189,16 +204,19 @@ public sealed class ExchangeDeviceTrustTests
         var english = LocalizationDictionary.LoadAll().Single(dictionary => dictionary.Code == "en").Values;
         Assert.Equal("This device cannot receive protected content yet, so nothing is sent to it through the server.", english["ExchangeStateE2eMissing"]);
         Assert.Equal("This could not be opened on this device. Try again from the other device.", english["ExchangeStateSealedFailed"]);
-        // Item FB: the catalog's three sentences for the fifth state, word for word.
+        // Item FB & 1.34 HQ: the catalog's three sentences verbatim.
         Assert.Equal("The device that has this content cannot send it protected yet, so nothing from it comes through the server.", english["ExchangeStateE2eMissingPeer"]);
+        Assert.Equal("You have no other device in this account yet. Sign in to it on another device first.", english["ExchangeStateNoOtherDevice"]);
         Assert.StartsWith("The exchange server connects your devices, so it knows the names of your account, devices, folders and broadcasts,", english["ExchangeHonestText"]);
         Assert.EndsWith("and it would appear in your list of devices.", english["ExchangeHonestText"]);
         var russian = LocalizationDictionary.LoadAll().Single(dictionary => dictionary.Code == "ru").Values;
         Assert.StartsWith("Сервер обмена соединяет ваши устройства, поэтому знает имена вашего аккаунта, устройств, папок и трансляций,", russian["ExchangeHonestText"]);
         Assert.Equal("Устройство, на котором это содержимое, пока не умеет передавать его защищённым, поэтому через сервер от него ничего не приходит.", russian["ExchangeStateE2eMissingPeer"]);
+        Assert.Equal("В этом аккаунте пока нет других ваших устройств. Сначала войдите в него на другом устройстве.", russian["ExchangeStateNoOtherDevice"]);
         var ukrainian = LocalizationDictionary.LoadAll().Single(dictionary => dictionary.Code == "uk").Values;
         Assert.StartsWith("Сервер обміну з'єднує ваші пристрої, тому знає імена вашого акаунта, пристроїв, папок і трансляцій,", ukrainian["ExchangeHonestText"]);
         Assert.Equal("Пристрій, на якому цей вміст, поки не вміє передавати його захищеним, тому через сервер від нього нічого не надходить.", ukrainian["ExchangeStateE2eMissingPeer"]);
+        Assert.Equal("У цьому акаунті ще немає інших ваших пристроїв. Спочатку увійдіть у нього на іншому пристрої.", ukrainian["ExchangeStateNoOtherDevice"]);
     }
 
     [Theory]
@@ -207,6 +225,7 @@ public sealed class ExchangeDeviceTrustTests
     [InlineData("server-no-e2e", "ExchangeStateServerNoE2e")]
     [InlineData("sealed-failed", "ExchangeStateSealedFailed")]
     [InlineData("e2e-missing-peer", "ExchangeStateE2eMissingPeer")]
+    [InlineData("no-other-device", "ExchangeStateNoOtherDevice")]
     public void ASealedReasonEndsALegOnceInWords_WithNoRetry(string reason, string messageKey)
     {
         // The reason string the playback legs carry maps to the sentence the person reads, through the same table

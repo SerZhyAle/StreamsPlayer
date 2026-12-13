@@ -63,9 +63,9 @@ public partial class MainWindow
     private void UpdateQuickMediaChrome()
     {
         var media = SelectedOptionValue(MediaFilter) ?? AllValue;
-        QuickVideoButton.Tag = media == VideoFilterValue ? FiltersActiveTag : null;
-        QuickAudioButton.Tag = media == AudioFilterValue ? FiltersActiveTag : null;
-        QuickOwnButton.Tag = media == OwnFilterValue ? FiltersActiveTag : null;
+        QuickVideoButton.IsChecked = media == VideoFilterValue;
+        QuickAudioButton.IsChecked = media == AudioFilterValue;
+        QuickOwnButton.IsChecked = media == OwnFilterValue;
     }
 
     /// <summary>

@@ -63,6 +63,7 @@ public sealed class ExchangeDiagnosisTests
     [InlineData("unanswered", ExchangeFailureKind.Local, ExchangeDiagnosisStep.Operator, true)]
     [InlineData("tls-failed", ExchangeFailureKind.Local, ExchangeDiagnosisStep.DeviceClock, true)]
     [InlineData("certificate-changed", ExchangeFailureKind.Local, ExchangeDiagnosisStep.Certificate, false)]
+    [InlineData("certificate-not-named", ExchangeFailureKind.Local, ExchangeDiagnosisStep.Invitation, false)]
     [InlineData("empty-credential", ExchangeFailureKind.Local, null, false)]
     [InlineData("format-unsupported", ExchangeFailureKind.Local, null, false)]
     public void EveryRowIsItsRowOfItemCz(string code, ExchangeFailureKind kind, ExchangeDiagnosisStep? step, bool walked)
@@ -76,11 +77,11 @@ public sealed class ExchangeDiagnosisTests
     }
 
     [Fact]
-    public void TheRowsAreTheTwentyNineThisProductRaisesWithUniqueCodesAndKeys()
+    public void TheRowsAreTheThirtyThisProductRaisesWithUniqueCodesAndKeys()
     {
-        Assert.Equal(29, ExchangeFailureRows.All.Count);
-        Assert.Equal(29, ExchangeFailureRows.All.Select(row => row.Code).Distinct().Count());
-        Assert.Equal(29, ExchangeFailureRows.All.Select(row => row.MessageKey).Distinct().Count());
+        Assert.Equal(30, ExchangeFailureRows.All.Count);
+        Assert.Equal(30, ExchangeFailureRows.All.Select(row => row.Code).Distinct().Count());
+        Assert.Equal(30, ExchangeFailureRows.All.Select(row => row.MessageKey).Distinct().Count());
     }
 
     [Theory]
@@ -202,6 +203,16 @@ public sealed class ExchangeDiagnosisTests
             new ScriptedProbes(), CancellationToken.None);
 
         Assert.Equal(ExchangeDiagnosisState.NotApplicable, result.StateOf(ExchangeDiagnosisStep.Invitation));
+    }
+
+    [Fact]
+    public async Task CertificateNotNamedStopsAtTheInvitationStep()
+    {
+        var result = await ExchangeDiagnosisEngine.RunAsync(ExchangeFailureRows.CertificateNotNamed, "192.168.1.20", 443,
+            new ScriptedProbes(), CancellationToken.None);
+
+        Assert.Equal(ExchangeDiagnosisStep.Invitation, result.AdviceStep);
+        Assert.Equal(ExchangeDiagnosisState.Failed, result.StateOf(ExchangeDiagnosisStep.Invitation));
     }
 
     [Fact]

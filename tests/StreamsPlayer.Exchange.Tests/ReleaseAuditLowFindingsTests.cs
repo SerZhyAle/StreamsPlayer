@@ -136,13 +136,13 @@ public sealed partial class ExchangeLoopRecoveryTests
             running.Add(bad.Source, bad);
             running.Add(good.Source, good);
             var establish = typeof(BroadcastProducerService).GetMethod("EstablishRunningAsync", BindingFlags.Instance | BindingFlags.NonPublic)!;
-            await ((Task)establish.Invoke(producer, null)!).WaitAsync(TimeSpan.FromSeconds(15));
+            await ((Task)establish.Invoke(producer, [false])!).WaitAsync(TimeSpan.FromSeconds(15));
             Assert.True(good.ExchangeStarted);
 
             running.Remove(bad.Source);
             good.ExchangeStarted = false;
             staleAnswer = true;
-            await ((Task)establish.Invoke(producer, null)!).WaitAsync(TimeSpan.FromSeconds(15));
+            await ((Task)establish.Invoke(producer, [false])!).WaitAsync(TimeSpan.FromSeconds(15));
             Assert.False(good.ExchangeStarted);
         }
         finally

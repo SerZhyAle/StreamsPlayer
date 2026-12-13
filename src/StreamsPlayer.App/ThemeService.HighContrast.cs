@@ -47,6 +47,7 @@ public static partial class ThemeService
             ["CardSelectedBrush"] = window,
             ["SectionBrush"] = window,
             ["DisabledTextBrush"] = gray,
+            ["DisabledBorderBrush"] = gray,
             ["InfoBrush"] = text,
             ["GeoHintBrush"] = window,
             ["GeoTextBrush"] = text,
@@ -54,6 +55,8 @@ public static partial class ThemeService
             ["SuccessBrush"] = text,
             ["WarningBrush"] = text,
             ["DangerBrush"] = text,
+            ["DangerHoverBrush"] = text,
+            ["DangerPressedBrush"] = text,
             // The face of an irreversible act under high contrast is the system's own pair, inverted:
             // WindowText as the fill, Window as the ink drawn on it.
             ["DangerTextBrush"] = window,

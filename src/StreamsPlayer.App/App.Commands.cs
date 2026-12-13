@@ -179,12 +179,62 @@ public partial class App
                 return BroadcastStartForCommandAsync(requestId, parse, cancellationToken);
             case AppBroadcastCommands.StopVerb:
                 return BroadcastStopForCommandAsync(requestId, parse);
+            case AppBroadcastCommands.ListVerb:
+                return Task.FromResult(BroadcastListForCommand(requestId));
+            case AppExchangeCommands.StatusVerb:
+                return Task.FromResult(ExchangeStatusForCommand(requestId));
+            // STRWIN-0342: the player's own window, playback and opening verbs.
+            case AppPlaybackCommands.ToggleVerb:
+                return window.ToggleForCommandAsync(requestId, parse.Entry, cancellationToken);
+            case AppPlaybackCommands.NextVerb:
+                return window.StepForCommandAsync(requestId, parse.Entry, forward: true, cancellationToken);
+            case AppPlaybackCommands.PreviousVerb:
+                return window.StepForCommandAsync(requestId, parse.Entry, forward: false, cancellationToken);
+            case AppPlaybackCommands.OpenFileVerb:
+                return window.OpenFileForCommandAsync(requestId, parse, request, remote, cancellationToken);
+            case AppWindowCommands.SetVerb:
+                return Task.FromResult(window.SetWindowForCommand(requestId, parse));
+            case AppWindowCommands.FullScreenVerb:
+                return Task.FromResult(window.SetFullScreenForCommand(requestId, parse));
+            case AppDeviceCommands.ScreenshotVerb:
+                return window.ScreenshotForCommandAsync(requestId, cancellationToken);
+#if !STORE_BUILD
+            // STRWIN-0342 / REMOTE-CONTROL rule 27: asked from another device alone. Whether it was is what the caller of
+            // this method says, never the origin a request line carries.
+            case RemoteExec.Verb:
+                return remote
+                    ? AppShellCommand.RunAsync(requestId, parse, request.RemoteStillPermitted, cancellationToken)
+                    : Task.FromResult(RemoteExec.RefusedLocalCaller(requestId));
+#endif
+            // STRWIN-0341 / REMOTE-CONTROL rule 19: the Windows `device ` verbs - one OS action each, the power
+            // ones behind the cancellable countdown of rule 22 (RemotePowerCoordinator).
+            case string device when device.StartsWith("device ", StringComparison.Ordinal):
+                return AppDeviceCommands.RunAsync(device, requestId, parse, request, Power, cancellationToken);
+            case "commands" when remote:
+                return Task.FromResult(RunRemoteCommands(requestId, parse, request));
             default:
-                return Task.FromResult(RunBase(verb, requestId, remote, window));
+                return Task.FromResult(RunBase(verb, requestId, window));
         }
     }
 
-    private AppCommandResponse RunBase(string verb, string requestId, bool remote, MainWindow window)
+    private AppCommandResponse RunRemoteCommands(string requestId, AppCommandParse parse, AppCommandRequest request)
+    {
+        // Rule 7 (0.20): only entries carrying `remote` and offered by this copy, without local-only options,
+        // enriched with live per-controller `remote.access` and `--lang`-localized `remote.title` / arg `title`.
+        var language = LocalizationService.ResolveLanguageTag(parse.Value("lang"));
+        var settings = RemoteTarget?.Settings ?? RemoteControlSettings.Off;
+        var view = RemoteCommandArguments.RemoteView(
+            AppCommandManifest.EmbeddedBytes.Span,
+            AppRemoteSurface.Offers,
+            verb => AppRemoteSurface.Manifest.Find(verb) is { } entry
+                ? RemoteControlPolicy.AccessFor(settings, request.RemoteControllerId, entry)
+                : null,
+            verb => RemoteControlText.TargetTitle(language, verb),
+            (verb, argName) => RemoteControlText.TargetArgTitle(language, verb, argName));
+        return AppCommandResponse.Done(requestId, "The commands this program takes from another device.", view);
+    }
+
+    private AppCommandResponse RunBase(string verb, string requestId, MainWindow window)
     {
         switch (verb)
         {
@@ -216,10 +266,6 @@ public partial class App
             case "version":
                 return AppCommandResponse.Done(requestId,
                     AppCommandMessages.Version(ProductInfo.Version, AppCommandManifest.Embedded.CliVersion));
-            case "commands" when remote:
-                // Rule 7: only the entries that carry remote, without the options another device may not pass.
-                return AppCommandResponse.Done(requestId, "The commands this program takes from another device.",
-                    RemoteCommandArguments.RemoteView(AppCommandManifest.EmbeddedBytes.Span));
             case "commands":
                 return AppCommandResponse.Done(requestId, "Run \"StreamsPlayer.exe commands\" for the list.");
             default:

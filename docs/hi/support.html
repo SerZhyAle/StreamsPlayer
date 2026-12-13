@@ -50,6 +50,8 @@
   if(l==='uk')l='ua';
   if(l!=='ru'&&l!=='en'&&l!=='ua'){var n=(navigator.language||'en').toLowerCase();l=n.indexOf('ru')==0?'ru':n.indexOf('uk')==0?'ua':'en';}
   document.documentElement.setAttribute('data-lang',l);
+  var p=matchMedia('(pointer: coarse)').matches?'touch':'pointer';
+  document.documentElement.setAttribute('data-ui-profile',p);
 }catch(e){}})();
     </script>
     <script>
@@ -101,7 +103,7 @@
           shared = localStorage.getItem("sza-lang");
           further = localStorage.getItem("streamsplayer-locale") || "";
         } catch (error) {
-          // No storage: the browser's own preference decides below.
+          // No storage: stay on the English root (PAGE-STYLE 3.11).
         }
         if (shared === "uk") {
           shared = "ua";
@@ -115,19 +117,6 @@
           target = parts[0];
         } else if (shared) {
           target = shared === "ua" ? "uk" : shared;
-        } else {
-          // Walk the visitor's preference list in order and match on the base subtag, so de-AT
-          // reaches the German page. The table comes from the generated page, never from a list
-          // written here.
-          var preferred = navigator.languages && navigator.languages.length
-            ? navigator.languages
-            : [navigator.language || "en"];
-          for (var i = 0; i < preferred.length && !target; i += 1) {
-            var base = String(preferred[i]).toLowerCase().split("-")[0];
-            if (urls[base]) {
-              target = base;
-            }
-          }
         }
         if (target && target !== "en" && urls[target]) {
           window.location.replace(urls[target]);
@@ -136,9 +125,13 @@
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&amp;family=Plus+Jakarta+Sans:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../assets/sza-kit.css">
+    <link rel="stylesheet" href="../assets/uikit/tokens.css">
+    <link rel="stylesheet" href="../assets/uikit/glyphs.css">
+    <link rel="stylesheet" href="../assets/uikit/sza-uikit.css">
     <link rel="stylesheet" href="../style.css">
+    <script src="../assets/uikit/sza-uikit.js" defer></script>
     <script src="../assets/wave-particles.js" defer></script>
     <script src="../site.js" defer></script>
   </head>
@@ -150,7 +143,7 @@
 
     <header class="site-header">
       <a class="brand" href="../hi/">
-        <img src="../assets/streamsplayer-icon-256.png" alt="" width="30" height="30">
+        <img src="../help/product-96.png" alt="STREAMS Player का आइकॉन" width="30" height="30">
         <span>STREAMS Player<span class="brand-dot">.</span></span>
       </a>
       <nav class="header-links" aria-label="मुख्य नेविगेशन">
@@ -163,8 +156,8 @@
         <a href="../support.html" data-lang="en" lang="en" hreflang="en" title="English">EN</a>
         <a href="../uk/support.html" data-lang="ua" lang="uk" hreflang="uk" title="Українська">UA</a>
       </div>
-      <button class="theme-button" id="themeButton" type="button" aria-label="रंग थीम बदलें"><svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12 22c5.52 0 10-4.48 10-10S17.52 2 12 2 2 6.48 2 12s4.48 10 10 10zm1-17.93c3.94.49 7 3.85 7 7.93s-3.05 7.44-7 7.93V4.07z" fill="currentColor"/></svg><span>थीम</span></button>
-      <a class="button button-primary button-small" href="https://github.com/SerZhyAle/StreamsPlayer">GitHub</a>
+      <button class="theme-btn" id="themeButton" type="button" aria-label="रंग थीम बदलें" title="रंग थीम बदलें"><svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12 22c5.52 0 10-4.48 10-10S17.52 2 12 2 2 6.48 2 12s4.48 10 10 10zm1-17.93c3.94.49 7 3.85 7 7.93s-3.05 7.44-7 7.93V4.07z" fill="currentColor"/></svg></button>
+      <a class="btn" href="https://github.com/SerZhyAle/StreamsPlayer">GitHub पर स्रोत<svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M19,19H5V5h7V3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2v-7h-2v7zM14,3v2h3.59l-9.83,9.83 1.41,1.41L19,6.41V10h2V3h-7z" fill="currentColor"/></svg></a>
     </header>
     <nav class="container language-row" aria-label="साइट की भाषा">
       <ul class="language-list">
@@ -196,14 +189,15 @@
         <section class="privacy-section" id="support-bug" aria-labelledby="bug-title">
           <h2 id="bug-title">बग की सूचना दें</h2>
           <p>GitHub पर एक issue खोलें। फ़ॉर्म पूछता है कि क्या हुआ, कौन-से क़दम उस तक ले गए, STREAMS Player का संस्करण और Windows का संस्करण। ऐप का संस्करण <svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M19.14,12.94c0.04,-0.3 0.06,-0.61 0.06,-0.94c0,-0.32 -0.02,-0.64 -0.07,-0.94l2.03,-1.58c0.18,-0.14 0.23,-0.41 0.12,-0.61l-1.92,-3.32c-0.12,-0.22 -0.37,-0.29 -0.59,-0.22l-2.39,0.96c-0.5,-0.38 -1.03,-0.7 -1.62,-0.94L14.4,2.81c-0.04,-0.24 -0.24,-0.41 -0.48,-0.41h-3.84c-0.24,0 -0.43,0.17 -0.47,0.41L9.25,5.35C8.66,5.59 8.12,5.92 7.63,6.29L5.24,5.33c-0.22,-0.08 -0.47,0 -0.59,0.22L2.74,8.87C2.62,9.08 2.66,9.34 2.86,9.48l2.03,1.58C4.84,11.36 4.8,11.69 4.8,12s0.02,0.64 0.07,0.94l-2.03,1.58c-0.18,0.14 -0.23,0.41 -0.12,0.61l1.92,3.32c0.12,0.22 0.37,0.29 0.59,0.22l2.39,-0.96c0.5,0.38 1.03,0.7 1.62,0.94l0.36,2.54c0.05,0.24 0.24,0.41 0.48,0.41h3.84c0.24,0 0.44,-0.17 0.47,-0.41l0.36,-2.54c0.59,-0.24 1.13,-0.56 1.62,-0.94l2.39,0.96c0.22,0.08 0.47,0 0.59,-0.22l1.92,-3.32c0.12,-0.22 0.07,-0.47 -0.12,-0.61L19.14,12.94zM12,15.6c-1.98,0 -3.6,-1.62 -3.6,-3.6s1.62,-3.6 3.6,-3.6s3.6,1.62 3.6,3.6S13.98,15.6 12,15.6z" fill="currentColor"/></svg> सेटिंग विंडो के ‘के बारे में’ पृष्ठ पर मिलता है। अगर कोई ख़ास चैनल शामिल है, तो उसका नाम लिखें। issue के लिए मुफ़्त GitHub खाता चाहिए; अगर आपके पास नहीं है, तो इस पृष्ठ पर आगे दिए गए पते का उपयोग करें।</p>
-          <div class="button-group">
-            <a class="button button-primary button-small" href="https://github.com/SerZhyAle/StreamsPlayer/issues/new/choose">GitHub पर सूचना दें</a>
+          <div class="btn-row">
+            <a class="btn btn-primary" href="https://github.com/SerZhyAle/StreamsPlayer/issues/new/choose">GitHub पर सूचना दें<svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M19,19H5V5h7V3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2v-7h-2v7zM14,3v2h3.59l-9.83,9.83 1.41,1.41L19,6.41V10h2V3h-7z" fill="currentColor"/></svg></a>
+            <a class="btn btn-ghost" href="../help/en/index.html">विंडो सहायता</a>
           </div>
         </section>
 
         <section class="privacy-section" id="support-logs" aria-labelledby="logs-title">
           <h2 id="logs-title">लॉग के साथ समस्या की सूचना दें</h2>
-          <p>शीर्ष लेख के गियर बटन से, या <svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12,8c1.1,0 2,-0.9 2,-2s-0.9,-2 -2,-2 -2,0.9 -2,2 0.9,2 2,2zM12,10c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2zM12,16c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2z" fill="currentColor"/></svg> ‘कार्य’ मेनू की ‘लाइब्रेरी सेटिंग्स’ प्रविष्टि से, सेटिंग खोलें और ‘के बारे में’ पृष्ठ पर ‘लेखक को लॉग भेजें’ दबाएं। ऐप पिछले दस बार के डायग्नोस्टिक लॉग को आपके संस्करण, विंडोज़ और सेटिंग्स के संक्षिप्त सारांश के साथ सेटिंग के ‘फ़ाइलें’ पृष्ठ पर ‘फ़्रेम का फ़ोल्डर’ विकल्प में चुने गए फ़ोल्डर में (अगर कोई नहीं चुना है तो डाउनलोड में) पैक करता है, फिर तैयार संदेश के साथ आपका ईमेल प्रोग्राम खोलता है। पुष्टि पूरा पथ दिखाती है और आपके पूछने पर वह फ़ोल्डर खोल सकती है; आप संग्रह संलग्न करते हैं और स्वयं भेजें दबाते हैं।</p>
+          <p>शीर्ष लेख के गियर बटन से, या <svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12,8c1.1,0 2,-0.9 2,-2s-0.9,-2 -2,-2 -2,0.9 -2,2 0.9,2 2,2zM12,10c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2zM12,16c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2z" fill="currentColor"/></svg> ‘कार्य’ मेनू की ‘लाइब्रेरी सेटिंग्स’ प्रविष्टि से, सेटिंग खोलें और ‘के बारे में’ पृष्ठ पर ‘लेखक को लॉग भेजें’ दबाएं। ऐप पिछले दस बार के संपादित डायग्नोस्टिक लॉग को आपके संस्करण, विंडोज़ और सेटिंग्स के संक्षिप्त सारांश के साथ पैक करता है और भेजने से पहले एक समीक्षा विंडो खोलता है, जहां आप कुछ भी भेजने से पहले फ़ाइल नाम, आकार, प्रविष्टि सूची और सामग्री की जांच कर सकते हैं। आपकी पुष्टि के बाद यह पहले संग्रह को संलग्न करके आपका डेस्कटॉप ईमेल क्लाइंट खोलने का प्रयास करता है; यदि कोई उपलब्ध न हो, तो यह संग्रह को सेटिंग के ‘फ़ाइलें’ पृष्ठ पर ‘फ़्रेम का फ़ोल्डर’ विकल्प में चुने गए फ़ोल्डर में (अगर कोई नहीं चुना है तो डाउनलोड में) सहेजता है, फ़ाइल को क्लिपबोर्ड पर कॉपी करता है, एक्सप्लोरर में दिखाता है, और केवल पंजीकृत मेल हैंडलर होने पर ही तैयार संदेश खोलता है। समीक्षा या मेल विंडो रद्द करने पर अस्थायी संग्रह हटा दिया जाता है और पहले से सहेजी गई फ़ाइलें सुरक्षित रहती हैं।</p>
         </section>
 
         <section class="privacy-section" id="support-stream" aria-labelledby="stream-title">
@@ -214,8 +208,8 @@
         <section class="privacy-section" id="support-warning" aria-labelledby="warning-title">
           <h2 id="warning-title">Windows ने चेतावनी दी</h2>
           <p>अगर Windows ने इंस्टॉलर को &quot;Windows protected your PC&quot; (Windows ने आपके PC को सुरक्षित रखा) स्क्रीन के साथ रोक दिया, तो वह Microsoft Defender SmartScreen है, जो ऐसी फ़ाइल पर प्रतिक्रिया दे रहा है जिसे वह अभी नहीं जानता। यह फ़ाइल के भीतर कुछ मिलने की रिपोर्ट नहीं है। इंस्टॉल सहायता पृष्ठ बताता है कि उस स्क्रीन का क्या मतलब है और ठीक-ठीक क्या क्लिक करना है।</p>
-          <div class="button-group">
-            <a class="button button-ghost button-small" href="trust.html">Windows ने चेतावनी दी? क्या क्लिक करें</a>
+          <div class="btn-row">
+            <a class="btn btn-ghost" href="trust.html">Windows ने चेतावनी दी? क्या क्लिक करें</a>
           </div>
         </section>
 
@@ -243,6 +237,8 @@
           <a href="https://serzhyale.github.io/CyrFlip/"><b>CyrFlip</b><span>Windows कीबोर्ड लेआउट सुधारक</span></a>
           <a href="https://serzhyale.github.io/doc-html-translate/"><b>doc-html-translate</b><span>Windows ई-बुक कनवर्टर</span></a>
           <a href="https://serzhyale.github.io/FileDO/"><b>FileDO</b><span>Windows स्टोरेज कमांड-लाइन टूल</span></a>
+          <a href="https://serzhyale.github.io/StreamsPlayer_Android/"><b>StreamsPlayer</b><span>Android और Wear OS स्ट्रीम प्लेयर</span></a>
+          <a href="https://serzhyale.github.io/Filler_Android/"><b>Filler</b><span>Android और Wear OS स्टोरेज फ़िलर</span></a>
           <a href="https://serzhyale.github.io/OneClickRunner/"><b>OneClickRunner</b><span>Windows ट्रे लॉन्चर</span></a>
           <a href="https://serzhyale.github.io/universal-agent-kit/"><b>Universal Agent Kit</b><span>AI विकास पद्धति</span></a>
           <a href="https://serzhyale.github.io/DeviceInfo_Android/"><b>DeviceInfo</b><span>Android और Wear OS के लिए डिवाइस की जानकारी</span></a>
@@ -254,12 +250,14 @@
         <span>© 2026 <a href="https://sza.od.ua/">Serhii Zhyhunenko</a></span>
         <span class="footer-links">
           <a href="../hi/#distribution">डाउनलोड</a>
-          <a href="https://github.com/SerZhyAle/StreamsPlayer/blob/main/README.md">दस्तावेज़ीकरण</a>
+          <a href="https://serzhyale.github.io/StreamsPlayer/hi/guide.html">दस्तावेज़ीकरण</a>
+          <a href="../help/en/index.html">विंडो सहायता</a>
           <a href="privacy.html">निजता</a>
           <a href="trust.html">इंस्टॉल सहायता</a>
           <a href="whats-new.html">नया क्या है</a>
           <a href="support.html">सहायता</a>
-          <a href="https://github.com/SerZhyAle">GitHub</a>
+          <a href="https://github.com/SerZhyAle/StreamsPlayer/issues">समस्या की रिपोर्ट करें</a>
+          <a href="https://github.com/SerZhyAle">GitHub पर SerZhyAle</a>
           <a dir="ltr" href="mailto:sza@ukr.net">sza@ukr.net</a>
         </span>
       </div>
@@ -267,6 +265,6 @@
         <p>यह पृष्ठ मशीन से अनुवादित है और किसी मूल भाषी ने इसकी जाँच नहीं की है।</p>
       </div>
     </footer>
-    <button class="to-top" id="toTop" type="button" aria-label="ऊपर जाएँ"><svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,11h3v10h2V11h3l-4,-4 -4,4zM4,3v2h16V3H4z" fill="currentColor"/></svg></button>
+    <button class="to-top" id="toTop" type="button" title="ऊपर जाएँ" aria-label="ऊपर जाएँ"><svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,11h3v10h2V11h3l-4,-4 -4,4zM4,3v2h16V3H4z" fill="currentColor"/></svg></button>
   </body>
 </html>

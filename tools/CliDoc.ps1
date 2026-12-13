@@ -7,6 +7,8 @@
       Read-CliManifest         reads docs/cli-commands.json; throws a sentence a person can act on.
       Get-CliManifestProblem   the member gate: every member of APP-COMMANDS rule 18 is there and every closed set holds.
       ConvertTo-CliDocMarkdown the render: docs/CLI.md, LF line ends, byte-identical for the same manifest.
+      ConvertTo-CliStoreManifest  the second render target: msix/cli-commands.store.json, the manifest a Microsoft Store
+                               build embeds (REMOTE-CONTROL rule 28).
       Test-CliDocCurrent       the rendered text equals the file on disk (line ends ignored).
 
     The manifest is the source of truth (it is embedded in the build and printed by `commands --json`); nothing here
@@ -15,7 +17,13 @@
 
 Set-StrictMode -Version Latest
 
-$script:CliRisk = @('safe', 'reads-user-data', 'writes-user-data', 'leaves-machine')
+# STRWIN-0341 / REMOTE-CONTROL rule 21: the fifth class `device-power`, beside the four of APP-COMMANDS rule 13.
+# STRWIN-0342 / rule 27: the sixth, `runs-code`.
+$script:CliRisk = @('safe', 'reads-user-data', 'writes-user-data', 'leaves-machine', 'device-power', 'runs-code')
+# STRWIN-0342 / rule 28: a Microsoft Store build carries neither the terminal verb nor its class, and its manifest may
+# not hold either word anywhere (case R19 searches the package for them).
+$script:CliStoreVerb = 'device exec'
+$script:CliStoreClass = 'runs-code'
 $script:CliColdStart = @('start', 'oneshot', 'refuse')
 $script:CliWait = @('done', 'accepted')
 $script:CliKind = @('string', 'path', 'int', 'bool', 'enum', 'guid')
@@ -132,11 +140,18 @@ function Get-CliManifestProblem {
                 $problems.Add("${label}: a forward never command must have coldStart oneshot and wait done (item C).")
             }
         }
-        # STRWIN-0303, REMOTE-CONTROL rule 7: remote is an object whose confirm is grant or device; since is MAJOR.MINOR.
+        # STRWIN-0303, REMOTE-CONTROL rule 7: remote is an object whose confirm is grant or device; since is MAJOR.MINOR;
+        # STRWIN-0370 (0.20): optional remote.title is at most 40 chars and names no option.
         if (Test-CliHas $command 'remote') {
             $remote = Get-CliProp $command 'remote'
             if (-not (Test-CliHas $remote 'confirm') -or @('grant', 'device') -cnotcontains (Get-CliProp $remote 'confirm')) { $problems.Add("${label}: remote confirm is not grant or device (REMOTE-CONTROL rule 7).") }
             elseif ((Test-CliHas $remote 'since') -and (Get-CliProp $remote 'since') -notmatch $version) { $problems.Add("${label}: remote since is not MAJOR.MINOR.") }
+            if (Test-CliHas $remote 'title') {
+                $remoteTitle = Get-CliProp $remote 'title'
+                if (-not (Test-CliText $remoteTitle)) { $problems.Add("${label}: remote title is empty.") }
+                elseif ($remoteTitle.Length -gt 40) { $problems.Add("${label}: remote title exceeds 40 characters (REMOTE-CONTROL rule 7).") }
+                elseif ($remoteTitle.Contains('--')) { $problems.Add("${label}: remote title names an option (REMOTE-CONTROL rule 7).") }
+            }
         }
         # SP-0279, rule 18 oneOf: groups of option names; every name is an option of the command.
         if (Test-CliHas $command 'oneOf') {
@@ -173,6 +188,18 @@ function Get-CliManifestProblem {
             if ($null -eq $kind) { $problems.Add("${argLabel}: kind is missing.") }
             elseif ($script:CliKind -cnotcontains $kind) { $problems.Add("${argLabel}: kind '$kind' is not one of $($script:CliKind -join ', ').") }
             if ((Get-CliProp $arg 'required') -isnot [bool]) { $problems.Add("${argLabel}: required is missing or not true or false.") }
+            # STRWIN-0342, REMOTE-CONTROL rule 6: remoteData marks a path another device may pass as data.
+            if (Test-CliHas $arg 'remoteData') {
+                if ((Get-CliProp $arg 'remoteData') -isnot [bool]) { $problems.Add("${argLabel}: remoteData is not true or false.") }
+                elseif ($arg.remoteData -and $kind -cne 'path') { $problems.Add("${argLabel}: remoteData is for an option of kind path.") }
+                elseif ($arg.remoteData -and -not (Test-CliHas $command 'remote')) { $problems.Add("${argLabel}: remoteData is for a command another device may ask.") }
+            }
+            if (Test-CliHas $arg 'title') {
+                $argTitle = Get-CliProp $arg 'title'
+                if (-not (Test-CliText $argTitle)) { $problems.Add("${argLabel}: title is empty.") }
+                elseif ($argTitle.Length -gt 40) { $problems.Add("${argLabel}: title exceeds 40 characters.") }
+                elseif ($argTitle.Contains('--')) { $problems.Add("${argLabel}: title names an option (REMOTE-CONTROL rule 7).") }
+            }
             if (-not (Test-CliText (Get-CliProp $arg 'description'))) { $problems.Add("${argLabel}: description is missing or empty.") }
             if ($kind -ceq 'enum' -and (Get-CliList $arg 'values').Count -eq 0) { $problems.Add("${argLabel}: an enum option has no values.") }
         }
@@ -246,6 +273,8 @@ function ConvertTo-CliDocMarkdown {
     $out.Add('')
     $out.Add("Scripts, scheduled tasks, shortcuts, other programs and development agents can give $product commands. This page lists all $($commands.Count) of them, command set version $($Manifest.cliVersion). It is generated from the manifest ``docs/cli-commands.json``, which is the one source of truth and the same object ``commands --json`` prints.")
     $out.Add('')
+    $out.Add('See also the [command-line section of the guide](https://serzhyale.github.io/StreamsPlayer/guide.html#command-line).')
+    $out.Add('')
     $out.Add('## How to call')
     $out.Add('')
     $out.Add("- **The running copy does the work.** A command is carried to the copy of $product that is already running, and the process you start waits for the answer and exits with the answer's exit code. A command never opens a dialog and waits for a person.")
@@ -289,7 +318,7 @@ function ConvertTo-CliDocMarkdown {
         $out.Add("| [``$($command.name)``](#$(($command.name -replace ' ', '-'))) | ``$($command.risk)`` | ``$($command.coldStart)`` | ``$serves`` | $(Format-CliCell $command.summary) |")
     }
     $out.Add('')
-    $out.Add('Risk: `safe` changes only the application''s own state or window and reads nothing of yours; `reads-user-data` puts something of yours into the answer or a file you name; `writes-user-data` creates or changes files or settings outside the application''s own data folder; `leaves-machine` sends anything off this PC. Only `safe` commands work while the setting above is off.')
+    $out.Add('Risk: `safe` changes only the application''s own state or window and reads nothing of yours; `reads-user-data` puts something of yours into the answer or a file you name, or saves a picture of your screen; `writes-user-data` creates or changes files or settings outside the application''s own data folder; `leaves-machine` sends anything off this PC; `device-power` controls this device''s power and screen, granted to no other device by default; `runs-code` runs a terminal command another device wrote, granted to no other device by default and absent from the Microsoft Store edition. Only `safe` commands work while the setting above is off.')
     $out.Add('')
     $out.Add('With nothing running: `start` makes the process the running copy and then runs the command; `oneshot` does the work and exits without leaving a window or tray icon; `refuse` answers exit `11` (reason `not-running`).')
     $out.Add('')
@@ -316,7 +345,13 @@ function ConvertTo-CliDocMarkdown {
             $confirm = if ((Get-CliProp $remote 'confirm') -ceq 'device') { 'the person confirms every request on this PC' } else { 'the grants the person gave that device decide' }
             $remoteSince = Get-CliProp $remote 'since'
             $sinceText = if ($remoteSince) { "; since $remoteSince" } else { '' }
-            $out.Add("Another device of the account may ask for it (confirm ``$($remote.confirm)``: $confirm$sinceText); a ``path`` option and ``--json`` are not taken from another device.")
+            $asData = @((Get-CliList $command 'args') | Where-Object { (Get-CliProp $_ 'remoteData') -eq $true } | ForEach-Object { '`--' + $_.name + '`' })
+            $kept = if ($asData.Count -gt 0) { "``--json`` and every ``path`` option but $($asData -join ', '), which it passes as data," } else { 'a `path` option and `--json`' }
+            $out.Add("Another device of the account may ask for it (confirm ``$($remote.confirm)``: $confirm$sinceText); $kept are not taken from another device.")
+            $out.Add('')
+        }
+        if ($command.risk -ceq $script:CliStoreClass) {
+            $out.Add('The Microsoft Store edition does not carry this command.')
             $out.Add('')
         }
         $aliases = @($command.aliases)
@@ -378,6 +413,21 @@ function ConvertTo-CliDocMarkdown {
     return (($out -join "`n").TrimEnd("`n") + "`n")
 }
 
+function ConvertTo-CliStoreManifest {
+    # STRWIN-0342, REMOTE-CONTROL rule 28: the manifest of record without the terminal verb and every verb of its class,
+    # LF line ends. Throws when either word is left anywhere in the text: a description that merely names the verb would
+    # put it into the Store package as surely as the entry.
+    param([Parameter(Mandatory)] $Manifest)
+
+    $copy = $Manifest | ConvertTo-Json -Depth 20 | ConvertFrom-Json
+    $copy.commands = @($copy.commands | Where-Object { $_.name -cne $script:CliStoreVerb -and $_.risk -cne $script:CliStoreClass })
+    $text = ((ConvertTo-Json -InputObject $copy -Depth 20) -replace "`r`n", "`n") + "`n"
+    foreach ($word in $script:CliStoreVerb, $script:CliStoreClass) {
+        if ($text.IndexOf($word, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) { throw "The Store variant of the manifest still holds '$word' (REMOTE-CONTROL rule 28)." }
+    }
+    return $text
+}
+
 function Test-CliDocCurrent {
     # True when the file on disk is what the manifest renders; line ends are not compared.
     param([Parameter(Mandatory)] [string] $Path, [Parameter(Mandatory)] [string] $Rendered)
@@ -394,6 +444,7 @@ function Invoke-CliDocBuild {
 
     $manifestPath = Join-Path $Root 'docs/cli-commands.json'
     $documentPath = Join-Path $Root 'docs/CLI.md'
+    $storePath = Join-Path $Root 'msix/cli-commands.store.json'
     try {
         $manifest = Read-CliManifest -Path $manifestPath
     }
@@ -411,6 +462,12 @@ function Invoke-CliDocBuild {
     }
 
     $rendered = ConvertTo-CliDocMarkdown -Manifest $manifest
+    try { $store = ConvertTo-CliStoreManifest -Manifest $manifest }
+    catch {
+        Write-Output "build-cli-doc: $($_.Exception.Message)"
+        Write-Output 'build-cli-doc: FAIL (the Store variant cannot be rendered; nothing was written)'
+        return 1
+    }
     $count = @($manifest.commands).Count
     if ($Check) {
         if (-not (Test-CliDocCurrent -Path $documentPath -Rendered $rendered)) {
@@ -418,11 +475,19 @@ function Invoke-CliDocBuild {
             Write-Output 'build-cli-doc: FAIL (docs/CLI.md is stale)'
             return 1
         }
-        Write-Output "build-cli-doc: PASS ($count commands, docs/CLI.md current)"
+        if (-not (Test-CliDocCurrent -Path $storePath -Rendered $store)) {
+            Write-Output 'build-cli-doc: msix/cli-commands.store.json is not what docs/cli-commands.json renders - run tools/Build-CliDoc.ps1 and commit both.'
+            Write-Output 'build-cli-doc: FAIL (the Store variant is stale)'
+            return 1
+        }
+        Write-Output "build-cli-doc: PASS ($count commands, docs/CLI.md current, Store variant current)"
         return 0
     }
 
-    [System.IO.File]::WriteAllText($documentPath, $rendered, (New-Object System.Text.UTF8Encoding $false))
-    Write-Output "build-cli-doc: PASS (wrote docs/CLI.md, $count commands)"
+    $utf8 = New-Object System.Text.UTF8Encoding $false
+    [System.IO.File]::WriteAllText($documentPath, $rendered, $utf8)
+    New-Item -ItemType Directory -Path (Split-Path $storePath -Parent) -Force | Out-Null
+    [System.IO.File]::WriteAllText($storePath, $store, $utf8)
+    Write-Output "build-cli-doc: PASS (wrote docs/CLI.md, $count commands, and the Store variant)"
     return 0
 }

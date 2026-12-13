@@ -52,7 +52,7 @@ exit __EXIT__
 function New-Case([string] $Name, [int] $Exit, [string] $Output, [string] $Version = '26.0723.0957', [bool] $WithIdentity = $true) {
     $dir = Join-Path $work $Name
     New-Item -ItemType Directory -Path (Join-Path $dir 'msix') -Force | Out-Null
-    Set-Content -LiteralPath (Join-Path $dir 'Directory.Build.props') -Value "<Project><PropertyGroup><Version>$Version</Version></PropertyGroup></Project>"
+    Set-Content -LiteralPath (Join-Path $dir 'Directory.Build.props') -Value "<Project><PropertyGroup><Version>$Version</Version></PropertyGroup><PropertyGroup Condition=`"false`"><DefineConstants>X</DefineConstants></PropertyGroup></Project>"
     if ($WithIdentity) { Copy-Item -LiteralPath (Join-Path $root 'msix/identity.json') -Destination (Join-Path $dir 'msix') }
     $stub = Join-Path $dir 'stub/Store-Preflight.ps1'
     New-Item -ItemType Directory -Path (Split-Path $stub -Parent) -Force | Out-Null

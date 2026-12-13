@@ -12,7 +12,7 @@ public sealed partial class ExchangeDirectoryState
     /// <summary>`capabilities` lists `e2e-v1`, and `e2eKey` is `{v: 1, kem}` with a 65-byte P-256 point; an unusable key reads as none.</summary>
     private static (bool HasCapability, byte[]? Key) ReadE2e(JsonElement device)
     {
-        var hasCapability = ReadStrings(device, "capabilities").Contains("e2e-v1", StringComparer.Ordinal);
+        var hasCapability = ReadCapabilities(device).Contains("e2e-v1", StringComparer.Ordinal);
         if (!device.TryGetProperty("e2eKey", out var key) || key.ValueKind != JsonValueKind.Object
             || !key.TryGetProperty("v", out var version) || version.ValueKind != JsonValueKind.Number
             || !version.TryGetInt32(out var v) || v != 1
@@ -24,6 +24,26 @@ public sealed partial class ExchangeDirectoryState
         }
 
         return (hasCapability, point);
+    }
+
+    /// <summary>The record's `capabilities`, when it is an array of readable strings; an unknown value is ignored (6.1).</summary>
+    private static IReadOnlyList<string> ReadCapabilities(JsonElement device)
+    {
+        if (!device.TryGetProperty("capabilities", out var list) || list.ValueKind != JsonValueKind.Array)
+        {
+            return [];
+        }
+
+        var values = new List<string>();
+        foreach (var value in list.EnumerateArray())
+        {
+            if (ReadStringValue(value) is { } text)
+            {
+                values.Add(text);
+            }
+        }
+
+        return values;
     }
 
     private static DateTimeOffset? ReadLastSeen(JsonElement device) =>
@@ -71,6 +91,15 @@ public static class ExchangeRecipients
             ? ExchangeSealedState.KeyChanged
             : ExchangeSealedState.None;
     }
+
+    /// <summary>
+    /// DEVICE-EXCHANGE 1.34 item HQ: when sealing has no eligible recipient, distinguish an account whose directory
+    /// lists no other device (`no-other-device`) from one whose other devices lack a usable key (`e2e-missing`).
+    /// </summary>
+    public static ExchangeSealedState NoRecipientState(IEnumerable<ExchangeDeviceRecord>? devices, string selfDeviceId) =>
+        devices is not null && !devices.Any(device => !string.Equals(device.DeviceId, selfDeviceId, StringComparison.Ordinal))
+            ? ExchangeSealedState.NoOtherDevice
+            : ExchangeSealedState.E2eMissing;
 
     /// <summary>
     /// The recipients of a box from <paramref name="selfDeviceId"/>: every other listed device in a trusted state,

@@ -24,8 +24,9 @@
       links      every relative link and style sheet resolves; every #anchor names an id of its target; a
                  link between pages never leaves the locale; an address of the product site resolves against
                  docs/ (offline), and no other address appears
-      assets     sza-kit.css beside the pages is byte-identical to docs/assets/sza-kit.css and help.css to
-                 help/templates/help.css
+      assets     sza-kit.css beside the pages is byte-identical to docs/assets/sza-kit.css, help.css to
+                 help/templates/help.css, and uikit/{tokens.css,glyphs.css,sza-uikit.css,sza-uikit.js} to
+                 docs/assets/uikit/* (PAGE-STYLE 3.15, STRWIN-0350)
       baseline   help/help-baseline.txt holds no line that its copy at HEAD does not (CHECK-BASELINE item B); a
                  line the working file added is named. Without git, a commit or a committed copy the comparison is
                  skipped and the verdict line says "baseline not compared with HEAD"
@@ -58,10 +59,12 @@ function Has([object] $Object, [string] $Name) {
 $mapFile = Join-Path $Root 'help/help-map.json'
 if (-not (Test-Path -LiteralPath $mapFile)) { Stop-Unverified 'no help/help-map.json' }
 if (-not (Test-Path -LiteralPath $Help)) { Stop-Unverified "no $Help - run tools/help/build-help.ps1" }
-# The two sources the generated copies beside the pages are compared with: without one there is nothing to compare against.
+# The sources the generated copies beside the pages are compared with: without one there is nothing to compare against.
 $kit = Join-Path $Root 'docs/assets/sza-kit.css'
 $layer = Join-Path $Root 'help/templates/help.css'
-foreach ($source in $kit, $layer) {
+$uikitRuntimeFiles = @('tokens.css', 'glyphs.css', 'sza-uikit.css', 'sza-uikit.js')
+$uikitSources = @($uikitRuntimeFiles | ForEach-Object { Join-Path $Root "docs/assets/uikit/$_" })
+foreach ($source in @($kit, $layer) + $uikitSources) {
     if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { Stop-Unverified "no $source - the source of a generated copy" }
 }
 try { $map =Get-Content -LiteralPath $mapFile -Raw -Encoding utf8 | ConvertFrom-Json -Depth 30 }
@@ -112,7 +115,7 @@ $noPicture = @($baseline | Where-Object { $_ -match '^shot (\S+)$' } | ForEach-O
 
 $written = @($map.surfaces | Where-Object { $_.form -in 'page', 'both' -and $_.help -notin $unwritten } | ForEach-Object { $_.help })
 $expected = @($written) + @($map.index)
-$locales = @(Get-ChildItem -LiteralPath $Help -Directory | ForEach-Object { $_.Name } | Sort-Object)
+$locales = @(Get-ChildItem -LiteralPath $Help -Directory | Where-Object { $_.Name -ne 'uikit' } | ForEach-Object { $_.Name } | Sort-Object)
 if ($locales.Count -eq 0) { Fail 'pages: docs/help holds no locale folder' }
 if ($locales -notcontains $map.sourceLocale) { Fail "pages: the source locale $($map.sourceLocale) has no folder" }
 $rightToLeft = @('ar', 'ur')
@@ -122,6 +125,12 @@ if (-not (Test-Path -LiteralPath (Join-Path $Help 'sza-kit.css'))) { Fail 'asset
 elseif ((Get-FileHash -LiteralPath $kit).Hash -ne (Get-FileHash -LiteralPath (Join-Path $Help 'sza-kit.css')).Hash) { Fail 'assets: sza-kit.css differs from docs/assets/sza-kit.css' }
 if (-not (Test-Path -LiteralPath (Join-Path $Help 'help.css'))) { Fail 'assets: help.css is not beside the pages' }
 elseif ((Get-FileHash -LiteralPath $layer).Hash -ne (Get-FileHash -LiteralPath (Join-Path $Help 'help.css')).Hash) { Fail 'assets: help.css differs from help/templates/help.css' }
+foreach ($uFile in $uikitRuntimeFiles) {
+    $srcUikit = Join-Path $Root "docs/assets/uikit/$uFile"
+    $dstUikit = Join-Path $Help "uikit/$uFile"
+    if (-not (Test-Path -LiteralPath $dstUikit -PathType Leaf)) { Fail "assets: uikit/$uFile is not beside the pages" }
+    elseif ((Get-FileHash -LiteralPath $srcUikit).Hash -ne (Get-FileHash -LiteralPath $dstUikit).Hash) { Fail "assets: uikit/$uFile differs from docs/assets/uikit/$uFile" }
+}
 
 # ------------------------------------------------------------------------------------------- pages
 $siteRoot = Join-Path $Root 'docs'
@@ -177,7 +186,26 @@ foreach ($locale in $locales) {
         if ($html -notmatch '<meta name="referrer" content="no-referrer">') { Fail "requests: $where does not withhold the referrer (rule 12)" }
         if ($html -notmatch '<meta name="robots" content="noindex">') { Fail "search: $where carries no noindex (CONTEXT-HELP item G, DOC-EXTERNAL-QUALITY item O)" }
         if ($markup -match '<(?!a )[^>]*\b(src|href)="https?:') { Fail "requests: $where loads something from another origin (rule 12)" }
-        if ($markup -match '@import|url\(' -or $html -match '<script[^>]*\bsrc=' -or $html -match 'fonts\.googleapis') { Fail "requests: $where imports a style, a script or a font (rule 12)" }
+        # STRWIN-0350 (PAGE-STYLE 3.15): only the vendored classic local script ../uikit/sza-uikit.js is allowed;
+        # any remote script, ES module, @import, url() or remote font remains forbidden (CONTEXT-HELP rule 12).
+        $badScripts = @([regex]::Matches($html, '<script\b[^>]*\bsrc\s*=\s*(?:"([^"]*)"|''([^'']*)'')') | Where-Object {
+            $srcVal = if ($_.Groups[1].Success) { $_.Groups[1].Value } else { $_.Groups[2].Value }
+            $srcVal -cne '../uikit/sza-uikit.js' -or $_.Value -match '\btype\s*=\s*["'']module["'']'
+        })
+        if ($markup -match '@import|url\(' -or $badScripts.Count -gt 0 -or $html -match 'fonts\.googleapis') { Fail "requests: $where imports a style, a script or a font (rule 12)" }
+        if ($html -match '\.\./sza-kit\.css') {
+            $pKit = $html.IndexOf('../sza-kit.css', [StringComparison]::Ordinal)
+            $pTok = $html.IndexOf('../uikit/tokens.css', [StringComparison]::Ordinal)
+            $pGly = $html.IndexOf('../uikit/glyphs.css', [StringComparison]::Ordinal)
+            $pUk  = $html.IndexOf('../uikit/sza-uikit.css', [StringComparison]::Ordinal)
+            $pHlp = $html.IndexOf('../help.css', [StringComparison]::Ordinal)
+            if (-not ($pKit -ge 0 -and $pKit -lt $pTok -and $pTok -lt $pGly -and $pGly -lt $pUk -and $pUk -lt $pHlp)) {
+                Fail "assets: $where must link stylesheets in strict order (sza-kit.css -> uikit/tokens.css -> uikit/glyphs.css -> uikit/sza-uikit.css -> help.css)"
+            }
+            if ($html -notmatch '<script src="\.\./uikit/sza-uikit\.js" defer></script>') {
+                Fail "assets: $where must load classic ../uikit/sza-uikit.js with defer"
+            }
+        }
         if ($html -match '<img\b(?![^>]*\balt=)') { Fail "anatomy: $where has a picture with no alt text" }
 
         # The parts of rule 8, in order. The index is a different page: it has no screenshot and no order.

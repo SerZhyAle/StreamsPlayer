@@ -265,6 +265,120 @@ public sealed class CatalogPurgeTests
         Assert.Equal(0, CatalogPurge.CountImportedBank(new CatalogState { Channels = [] }));
     }
 
+    [Fact]
+    public void ClearBroadcastDatabase_ClearsAllChannelsCollectionsHistoryHiddenAndAtlasesWhileKeepingSettings()
+    {
+        var catalog = Channel("https://example.test/catalog", SourceOrigin.Catalog) with { Pinned = true, FaviconIndex = 1 };
+        var localCatalog = Channel("https://example.test/local", SourceOrigin.LocalCatalog) with { FaviconSource = FaviconSource.Imported, FaviconIndex = 0 };
+        var imported = Channel("https://example.test/imported", SourceOrigin.Imported);
+        var manual = Channel("rtsp://example.test/camera", SourceOrigin.Manual) with { Pinned = true };
+        var state = new CatalogState
+        {
+            Channels = [catalog, localCatalog, imported, manual],
+            Collections = [new ChannelCollection { Id = Guid.NewGuid(), Name = "Favorites", ChannelIds = [catalog.Id, manual.Id] }],
+            ListeningHistory =
+            [
+                new ListeningHistoryEntry
+                {
+                    ChannelId = manual.Id,
+                    Title = "Camera",
+                    MediaKind = MediaKind.Video,
+                    LastPlayedAt = Now
+                }
+            ],
+            HiddenCatalogUrls = ["https://example.test/hidden"],
+            AtlasFileName = "favicon-atlas-a.png",
+            SnapshotAtlasFileName = "favicon-atlas-b.png",
+            ImportedAtlasFileName = "favicon-atlas-c.png",
+            LastCatalogRefreshAt = Now,
+            AppliedSnapshotDate = Now.AddDays(-10),
+            ResumeChannelIds = [manual.Id],
+            Language = AppLanguage.Russian,
+            Theme = AppTheme.Dark,
+            TileSize = StreamTileSize.Large,
+            VideoBackend = MediaBackend.Flyleaf,
+            FrameFolder = @"C:\Captures\Frames",
+            VideoRecordingFolder = @"C:\Captures\Video",
+            AudioRecordingFolder = @"C:\Captures\Audio",
+            HideAdultContent = true,
+            ResumePlaybackOnStartup = true,
+            AcceptsRestrictedCommands = true,
+            AudioVolume = 75,
+            VideoVolume = 60
+        };
+
+        Assert.True(CatalogPurge.HasBroadcastDatabaseContent(state));
+
+        var result = CatalogPurge.ClearBroadcastDatabase(state);
+
+        Assert.Empty(result.State.Channels);
+        Assert.Empty(result.State.Collections);
+        Assert.Empty(result.State.ListeningHistory);
+        Assert.Empty(result.State.HiddenCatalogUrls);
+        Assert.Empty(result.State.ResumeChannelIds);
+        Assert.Null(result.State.AtlasFileName);
+        Assert.Null(result.State.SnapshotAtlasFileName);
+        Assert.Null(result.State.ImportedAtlasFileName);
+        Assert.Null(result.State.LastCatalogRefreshAt);
+        Assert.Null(result.State.AppliedSnapshotDate);
+        Assert.Equal([catalog.Id, localCatalog.Id, imported.Id, manual.Id], result.RemovedChannelIds);
+
+        Assert.Equal(AppLanguage.Russian, result.State.Language);
+        Assert.Equal(AppTheme.Dark, result.State.Theme);
+        Assert.Equal(StreamTileSize.Large, result.State.TileSize);
+        Assert.Equal(MediaBackend.Flyleaf, result.State.VideoBackend);
+        Assert.Equal(@"C:\Captures\Frames", result.State.FrameFolder);
+        Assert.Equal(@"C:\Captures\Video", result.State.VideoRecordingFolder);
+        Assert.Equal(@"C:\Captures\Audio", result.State.AudioRecordingFolder);
+        Assert.True(result.State.HideAdultContent);
+        Assert.True(result.State.ResumePlaybackOnStartup);
+        Assert.True(result.State.AcceptsRestrictedCommands);
+        Assert.Equal(75, result.State.AudioVolume);
+        Assert.Equal(60, result.State.VideoVolume);
+        Assert.False(CatalogPurge.HasBroadcastDatabaseContent(result.State));
+    }
+
+    [Fact]
+    public void ClearBroadcastDatabase_WhenAlreadyEmptyIsANoOp()
+    {
+        var state = new CatalogState
+        {
+            Language = AppLanguage.Ukrainian,
+            Theme = AppTheme.Light
+        };
+
+        Assert.False(CatalogPurge.HasBroadcastDatabaseContent(state));
+
+        var result = CatalogPurge.ClearBroadcastDatabase(state);
+
+        Assert.Same(state, result.State);
+        Assert.Empty(result.RemovedChannelIds);
+    }
+
+    [Fact]
+    public void ClearBroadcastDatabase_ClearsOrphanedDatabaseDataWhenChannelListIsEmpty()
+    {
+        var state = new CatalogState
+        {
+            Channels = [],
+            Collections = [new ChannelCollection { Id = Guid.NewGuid(), Name = "Empty" }],
+            HiddenCatalogUrls = ["https://example.test/hidden"],
+            AtlasFileName = "favicon-atlas-a.png",
+            LastCatalogRefreshAt = Now
+        };
+
+        Assert.True(CatalogPurge.HasBroadcastDatabaseContent(state));
+
+        var result = CatalogPurge.ClearBroadcastDatabase(state);
+
+        Assert.Empty(result.RemovedChannelIds);
+        Assert.Empty(result.State.Collections);
+        Assert.Empty(result.State.HiddenCatalogUrls);
+        Assert.Null(result.State.AtlasFileName);
+        Assert.Null(result.State.LastCatalogRefreshAt);
+        Assert.False(CatalogPurge.HasBroadcastDatabaseContent(result.State));
+    }
+
     private static StreamChannel Channel(string url, SourceOrigin origin) => new()
     {
         Id = Guid.NewGuid(),

@@ -1,3 +1,4 @@
+using System.Windows;
 using StreamsPlayer.Core;
 
 namespace StreamsPlayer.App;
@@ -135,6 +136,33 @@ public partial class PlayerWindow
         _isMuted = muted;
         _backend.Mute = muted;
         UpdateMuteButton();
+    }
+
+    /// <summary>STRWIN-0342, <c>window set --id</c>: full screen holds the window maximized, so it is left first.</summary>
+    internal void SetStateForCommand(WindowState state)
+    {
+        if (_fullscreen)
+        {
+            ExitFullscreen();
+        }
+
+        WindowState = state;
+    }
+
+    /// <summary>STRWIN-0342, <c>window full-screen</c>: the window's own full screen, entered or left once.</summary>
+    internal void SetFullScreenForCommand(bool enabled)
+    {
+        if (_fullscreen == enabled)
+        {
+            return;
+        }
+
+        if (enabled && WindowState == WindowState.Minimized)
+        {
+            WindowState = WindowState.Normal;
+        }
+
+        ToggleFullscreen();
     }
 
     private void NotifySettled(bool live, string? reason = null, PlaybackReachability reachability = PlaybackReachability.NotProbed) =>

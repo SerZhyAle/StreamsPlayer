@@ -28,8 +28,11 @@ internal sealed partial class ExchangeSourceService
     /// </summary>
     internal bool CanCast => MayBroadcast && (!FeaturesKnown || Features.Contains("cast", StringComparer.Ordinal));
 
-    /// <summary>Raised once per authenticated session, after `welcome`: the producer re-establishes its broadcasts (item H - publish again after every welcome).</summary>
+    /// <summary>Raised once per authenticated session, after `welcome` and control queue setup: the producer re-establishes its broadcasts (item H, item DT).</summary>
     internal event Action? SessionOnline;
+
+    /// <summary>Raised on the control stream's keepalive schedule while authenticated so scheduled broadcast retries run without a background timer (item DT).</summary>
+    internal event Action? SessionKeepalive;
 
     /// <summary>Raised when the session ends, any way it ended. A lost connection is visible, never silent (constraint 6).</summary>
     internal event Action? SessionOffline;
@@ -39,6 +42,9 @@ internal sealed partial class ExchangeSourceService
 
     /// <summary>The server asks this device to bridge a tunnel to its own broadcast (7.5): the handler owns the data stream and the byte pump.</summary>
     internal Action<ExchangeTunnelOpen, CancellationToken>? TunnelRequested;
+
+    /// <summary>DEVICE-EXCHANGE 1.34 item HR / LIVE-BROADCAST 1.11 item AC: best-effort server hint that a relay listener attached.</summary>
+    internal event Action<string>? BroadcastKeyframeHintReceived;
 
     // One bounded queue of envelopes the producer posts while the read loop owns the stream: broadcast
     // start, update and end, cast and cast-stop. A write that cannot be handed over is refused at once,
@@ -177,7 +183,6 @@ internal sealed partial class ExchangeSourceService
 
         Features = features;
         FeaturesKnown = true;
-        SessionOnline?.Invoke();
     }
 
     private void AnswerBroadcastStart(System.Text.Json.JsonElement root, string? reason)

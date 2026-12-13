@@ -50,6 +50,8 @@
   if(l==='uk')l='ua';
   if(l!=='ru'&&l!=='en'&&l!=='ua'){var n=(navigator.language||'en').toLowerCase();l=n.indexOf('ru')==0?'ru':n.indexOf('uk')==0?'ua':'en';}
   document.documentElement.setAttribute('data-lang',l);
+  var p=matchMedia('(pointer: coarse)').matches?'touch':'pointer';
+  document.documentElement.setAttribute('data-ui-profile',p);
 }catch(e){}})();
     </script>
     <script>
@@ -101,7 +103,7 @@
           shared = localStorage.getItem("sza-lang");
           further = localStorage.getItem("streamsplayer-locale") || "";
         } catch (error) {
-          // No storage: the browser's own preference decides below.
+          // No storage: stay on the English root (PAGE-STYLE 3.11).
         }
         if (shared === "uk") {
           shared = "ua";
@@ -115,19 +117,6 @@
           target = parts[0];
         } else if (shared) {
           target = shared === "ua" ? "uk" : shared;
-        } else {
-          // Walk the visitor's preference list in order and match on the base subtag, so de-AT
-          // reaches the German page. The table comes from the generated page, never from a list
-          // written here.
-          var preferred = navigator.languages && navigator.languages.length
-            ? navigator.languages
-            : [navigator.language || "en"];
-          for (var i = 0; i < preferred.length && !target; i += 1) {
-            var base = String(preferred[i]).toLowerCase().split("-")[0];
-            if (urls[base]) {
-              target = base;
-            }
-          }
         }
         if (target && target !== "en" && urls[target]) {
           window.location.replace(urls[target]);
@@ -136,9 +125,13 @@
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&amp;family=Plus+Jakarta+Sans:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../assets/sza-kit.css">
+    <link rel="stylesheet" href="../assets/uikit/tokens.css">
+    <link rel="stylesheet" href="../assets/uikit/glyphs.css">
+    <link rel="stylesheet" href="../assets/uikit/sza-uikit.css">
     <link rel="stylesheet" href="../style.css">
+    <script src="../assets/uikit/sza-uikit.js" defer></script>
     <script src="../assets/wave-particles.js" defer></script>
     <script src="../site.js" defer></script>
   </head>
@@ -150,7 +143,7 @@
 
     <header class="site-header">
       <a class="brand" href="../fr/">
-        <img src="../assets/streamsplayer-icon-256.png" alt="" width="30" height="30">
+        <img src="../help/product-96.png" alt="Icône de STREAMS Player" width="30" height="30">
         <span>STREAMS Player<span class="brand-dot">.</span></span>
       </a>
       <nav class="header-links" aria-label="Navigation principale">
@@ -163,8 +156,8 @@
         <a href="../support.html" data-lang="en" lang="en" hreflang="en" title="English">EN</a>
         <a href="../uk/support.html" data-lang="ua" lang="uk" hreflang="uk" title="Українська">UA</a>
       </div>
-      <button class="theme-button" id="themeButton" type="button" aria-label="Changer le thème de couleur"><svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12 22c5.52 0 10-4.48 10-10S17.52 2 12 2 2 6.48 2 12s4.48 10 10 10zm1-17.93c3.94.49 7 3.85 7 7.93s-3.05 7.44-7 7.93V4.07z" fill="currentColor"/></svg><span>Thème</span></button>
-      <a class="button button-primary button-small" href="https://github.com/SerZhyAle/StreamsPlayer">GitHub</a>
+      <button class="theme-btn" id="themeButton" type="button" aria-label="Changer le thème de couleur" title="Changer le thème de couleur"><svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12 22c5.52 0 10-4.48 10-10S17.52 2 12 2 2 6.48 2 12s4.48 10 10 10zm1-17.93c3.94.49 7 3.85 7 7.93s-3.05 7.44-7 7.93V4.07z" fill="currentColor"/></svg></button>
+      <a class="btn" href="https://github.com/SerZhyAle/StreamsPlayer">Code sur GitHub<svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M19,19H5V5h7V3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2v-7h-2v7zM14,3v2h3.59l-9.83,9.83 1.41,1.41L19,6.41V10h2V3h-7z" fill="currentColor"/></svg></a>
     </header>
     <nav class="container language-row" aria-label="Langue du site">
       <ul class="language-list">
@@ -196,14 +189,15 @@
         <section class="privacy-section" id="support-bug" aria-labelledby="bug-title">
           <h2 id="bug-title">Signaler un bug</h2>
           <p>Ouvrez un ticket (issue) sur GitHub. Le formulaire demande ce qui s'est passé, les étapes qui y ont mené, la version de STREAMS Player et la version de Windows. Vous trouverez la version de l'application dans la fenêtre <svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M19.14,12.94c0.04,-0.3 0.06,-0.61 0.06,-0.94c0,-0.32 -0.02,-0.64 -0.07,-0.94l2.03,-1.58c0.18,-0.14 0.23,-0.41 0.12,-0.61l-1.92,-3.32c-0.12,-0.22 -0.37,-0.29 -0.59,-0.22l-2.39,0.96c-0.5,-0.38 -1.03,-0.7 -1.62,-0.94L14.4,2.81c-0.04,-0.24 -0.24,-0.41 -0.48,-0.41h-3.84c-0.24,0 -0.43,0.17 -0.47,0.41L9.25,5.35C8.66,5.59 8.12,5.92 7.63,6.29L5.24,5.33c-0.22,-0.08 -0.47,0 -0.59,0.22L2.74,8.87C2.62,9.08 2.66,9.34 2.86,9.48l2.03,1.58C4.84,11.36 4.8,11.69 4.8,12s0.02,0.64 0.07,0.94l-2.03,1.58c-0.18,0.14 -0.23,0.41 -0.12,0.61l1.92,3.32c0.12,0.22 0.37,0.29 0.59,0.22l2.39,-0.96c0.5,0.38 1.03,0.7 1.62,0.94l0.36,2.54c0.05,0.24 0.24,0.41 0.48,0.41h3.84c0.24,0 0.44,-0.17 0.47,-0.41l0.36,-2.54c0.59,-0.24 1.13,-0.56 1.62,-0.94l2.39,0.96c0.22,0.08 0.47,0 0.59,-0.22l1.92,-3.32c0.12,-0.22 0.07,-0.47 -0.12,-0.61L19.14,12.94zM12,15.6c-1.98,0 -3.6,-1.62 -3.6,-3.6s1.62,-3.6 3.6,-3.6s3.6,1.62 3.6,3.6S13.98,15.6 12,15.6z" fill="currentColor"/></svg> Paramètres, sur la page À propos. Si une chaîne précise est concernée, nommez-la. Un ticket exige un compte GitHub gratuit ; si vous n'en avez pas, utilisez l'adresse plus bas sur cette page.</p>
-          <div class="button-group">
-            <a class="button button-primary button-small" href="https://github.com/SerZhyAle/StreamsPlayer/issues/new/choose">Signaler sur GitHub</a>
+          <div class="btn-row">
+            <a class="btn btn-primary" href="https://github.com/SerZhyAle/StreamsPlayer/issues/new/choose">Signaler sur GitHub<svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M19,19H5V5h7V3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2v-7h-2v7zM14,3v2h3.59l-9.83,9.83 1.41,1.41L19,6.41V10h2V3h-7z" fill="currentColor"/></svg></a>
+            <a class="btn btn-ghost" href="../help/en/index.html">Aide des fenêtres</a>
           </div>
         </section>
 
         <section class="privacy-section" id="support-logs" aria-labelledby="logs-title">
           <h2 id="logs-title">Signaler un problème avec les journaux</h2>
-          <p>Ouvrez Paramètres depuis l’icône d’engrenage dans l’en-tête (ou depuis l’entrée « Paramètres de la bibliothèque » du menu <svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12,8c1.1,0 2,-0.9 2,-2s-0.9,-2 -2,-2 -2,0.9 -2,2 0.9,2 2,2zM12,10c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2zM12,16c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2z" fill="currentColor"/></svg> Actions) et appuyez sur « Envoyer les journaux à l’auteur » sur la page À propos. L’application rassemble les journaux de diagnostic des dix derniers lancements avec un résumé de votre version, de Windows et des paramètres dans le dossier défini sous « Dossier des images » sur la page Fichiers des Paramètres (Téléchargements si aucun n’est défini), puis ouvre votre messagerie avec le message prêt. La confirmation affiche le chemin complet et peut ouvrir ce dossier à votre demande ; vous joignez l’archive et appuyez sur Envoyer.</p>
+          <p>Ouvrez Paramètres depuis l’icône d’engrenage dans l’en-tête (ou depuis l’entrée « Paramètres de la bibliothèque » du menu <svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12,8c1.1,0 2,-0.9 2,-2s-0.9,-2 -2,-2 -2,0.9 -2,2 0.9,2 2,2zM12,10c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2zM12,16c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2z" fill="currentColor"/></svg> Actions) et appuyez sur « Envoyer les journaux à l’auteur » sur la page À propos. L’application rassemble les journaux de diagnostic expurgés des dix derniers lancements avec un résumé de votre version, de Windows et des paramètres, puis ouvre une fenêtre de vérification avant envoi où vous pouvez contrôler le nom du fichier, sa taille, la liste des entrées et leur contenu avant tout envoi. Après confirmation, elle essaie d’abord d’ouvrir votre messagerie de bureau avec l’archive déjà jointe ; si aucune n’est disponible, elle enregistre l’archive dans le dossier défini sous « Dossier des images » sur la page Fichiers des Paramètres (Téléchargements si aucun n’est défini), copie le fichier dans le presse-papiers, l’affiche dans l’Explorateur et n’ouvre un message prêt que si un gestionnaire de messagerie est enregistré. Annuler dans la fenêtre de vérification ou de messagerie supprime l’archive temporaire sans toucher aux fichiers déjà enregistrés.</p>
         </section>
 
         <section class="privacy-section" id="support-stream" aria-labelledby="stream-title">
@@ -214,8 +208,8 @@
         <section class="privacy-section" id="support-warning" aria-labelledby="warning-title">
           <h2 id="warning-title">Windows vous a averti</h2>
           <p>Si Windows a arrêté le programme d'installation avec un écran « Windows a protégé votre ordinateur », c'est Microsoft Defender SmartScreen qui réagit à un fichier qu'il ne connaît pas encore. Ce n'est pas le signalement de quelque chose trouvé dans le fichier. La page d'aide à l'installation explique ce que signifie cet écran et sur quoi cliquer exactement.</p>
-          <div class="button-group">
-            <a class="button button-ghost button-small" href="trust.html">Windows vous a averti ? Sur quoi cliquer</a>
+          <div class="btn-row">
+            <a class="btn btn-ghost" href="trust.html">Windows vous a averti ? Sur quoi cliquer</a>
           </div>
         </section>
 
@@ -243,6 +237,8 @@
           <a href="https://serzhyale.github.io/CyrFlip/"><b>CyrFlip</b><span>Correcteur de disposition de clavier pour Windows</span></a>
           <a href="https://serzhyale.github.io/doc-html-translate/"><b>doc-html-translate</b><span>Convertisseur de livres numériques pour Windows</span></a>
           <a href="https://serzhyale.github.io/FileDO/"><b>FileDO</b><span>Outil en ligne de commande pour le stockage sous Windows</span></a>
+          <a href="https://serzhyale.github.io/StreamsPlayer_Android/"><b>StreamsPlayer</b><span>Lecteur de flux pour Android et Wear OS</span></a>
+          <a href="https://serzhyale.github.io/Filler_Android/"><b>Filler</b><span>Outil de remplissage de stockage pour Android et Wear OS</span></a>
           <a href="https://serzhyale.github.io/OneClickRunner/"><b>OneClickRunner</b><span>Lanceur de la zone de notification pour Windows</span></a>
           <a href="https://serzhyale.github.io/universal-agent-kit/"><b>Universal Agent Kit</b><span>Méthode de développement avec l'IA</span></a>
           <a href="https://serzhyale.github.io/DeviceInfo_Android/"><b>DeviceInfo</b><span>Informations sur l'appareil pour Android et Wear OS</span></a>
@@ -254,12 +250,14 @@
         <span>© 2026 <a href="https://sza.od.ua/">Serhii Zhyhunenko</a></span>
         <span class="footer-links">
           <a href="../fr/#distribution">Télécharger</a>
-          <a href="https://github.com/SerZhyAle/StreamsPlayer/blob/main/README.md">Documentation</a>
+          <a href="https://serzhyale.github.io/StreamsPlayer/fr/guide.html">Documentation</a>
+          <a href="../help/en/index.html">Aide des fenêtres</a>
           <a href="privacy.html">Confidentialité</a>
           <a href="trust.html">Aide à l'installation</a>
           <a href="whats-new.html">Nouveautés</a>
           <a href="support.html">Assistance</a>
-          <a href="https://github.com/SerZhyAle">GitHub</a>
+          <a href="https://github.com/SerZhyAle/StreamsPlayer/issues">Signaler un problème</a>
+          <a href="https://github.com/SerZhyAle">SerZhyAle sur GitHub</a>
           <a dir="ltr" href="mailto:sza@ukr.net">sza@ukr.net</a>
         </span>
       </div>
@@ -267,6 +265,6 @@
         <p>Cette page a été traduite automatiquement et n'a pas été relue par un locuteur natif.</p>
       </div>
     </footer>
-    <button class="to-top" id="toTop" type="button" aria-label="Retour en haut"><svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,11h3v10h2V11h3l-4,-4 -4,4zM4,3v2h16V3H4z" fill="currentColor"/></svg></button>
+    <button class="to-top" id="toTop" type="button" title="Retour en haut" aria-label="Retour en haut"><svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,11h3v10h2V11h3l-4,-4 -4,4zM4,3v2h16V3H4z" fill="currentColor"/></svg></button>
   </body>
 </html>

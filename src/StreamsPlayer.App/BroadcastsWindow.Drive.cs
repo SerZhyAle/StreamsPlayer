@@ -41,7 +41,11 @@ public partial class BroadcastsWindow
     private void DriveChanged()
     {
         if (!_driveClosed && !Dispatcher.HasShutdownStarted)
-            Dispatcher.BeginInvoke(() => { if (!_driveClosed) Rebuild(); });
+            Dispatcher.BeginInvoke(() => HandlerBoundary.Run(nameof(DriveChanged), () =>
+            {
+                if (!_driveClosed) Rebuild();
+                return Task.CompletedTask;
+            }));
     }
 
     private async Task PollDriveAsync()

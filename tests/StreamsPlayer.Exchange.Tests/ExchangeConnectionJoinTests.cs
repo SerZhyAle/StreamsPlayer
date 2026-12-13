@@ -22,7 +22,8 @@ public sealed partial class ExchangeLoopRecoveryTests
             service.InspectCertificateAsync("localhost", server.Port, expected));
         Assert.Equal(expected, refusal.Previous);
         Assert.Equal(presented, refusal.Presented);
-        Assert.Equal("ExchangeStringCertificateMismatch", service.EnrollmentOutcomeKey);
+        Assert.Equal(ExchangeFailureRows.CertificateNotNamed, refusal.FailureRow);
+        Assert.Equal(ExchangeFailureRows.CertificateNotNamed.MessageKey, service.EnrollmentOutcomeKey);
         Assert.Null(service.Account.Pin);
         Assert.Null(service.PresentedFingerprint);
         Assert.Null(new ExchangeAccountStore(scope.Path).Load().Pin);
@@ -30,6 +31,25 @@ public sealed partial class ExchangeLoopRecoveryTests
         await Assert.ThrowsAsync<ExchangeCertificateException>(() => service.EnrollAsync("localhost", server.Port,
             "test-login", false, secret, expected, requireImportedPin: true));
         Assert.All(secret, c => Assert.Equal('\0', c));
+        server.ThrowIfScriptFailed();
+    }
+
+    [Fact]
+    public async Task ImportedPinMismatch_ForHeldServerEntry_IsCertificateChanged()
+    {
+        using var certificate = Certificate();
+        using var otherCertificate = Certificate();
+        using var scope = new TestDirectory();
+        await using var server = new ScriptedServer(certificate, AssertNoEnvelope);
+        scope.Save(Account(server.Port, otherCertificate));
+        var service = new ExchangeSourceService(scope.Path);
+        var expected = ExchangeProtocol.Fingerprint(otherCertificate.RawData);
+
+        var refusal = await Assert.ThrowsAsync<ExchangeCertificateException>(() =>
+            service.InspectCertificateAsync("localhost", server.Port, expected));
+
+        Assert.Equal(ExchangeFailureRows.CertificateChanged, refusal.FailureRow);
+        Assert.Equal(ExchangeFailureRows.CertificateChanged.MessageKey, service.EnrollmentOutcomeKey);
         server.ThrowIfScriptFailed();
     }
 

@@ -8,11 +8,15 @@
 #   [[installdir]] - the per-user install folder, %LOCALAPPDATA%\Programs\StreamsPlayer
 #   [[languages]] - how many interface languages ship (rendered from the language registry, never typed)
 #   [[windows]]   - the minimum Windows, as the site names it (rendered from the project, never typed)
+#   [[android-sibling]] - localized link to the StreamsPlayer for Android landing (label from android-sibling-name)
 # machine-note is rendered only on machine-translated pages (every language except en, ru and uk),
 # but the key is present in every file so the key sets stay comparable.
 
+@@site-name
+STREAMS Player
+
 @@title-home
-STREAMS Player - internet radio, live video and RTSP for Windows
+STREAMS Player - radio, live video and RTSP for Windows
 
 @@description-home
 STREAMS Player for Windows: browse and play internet radio, live video and RTSP streams.
@@ -39,12 +43,13 @@ How to use
 Privacy
 
 @@header-github
-GitHub
+Source on GitHub
+
+@@footer-github
+SerZhyAle on GitHub
 
 @@theme-label
 Switch color theme
-@@theme-name
-Theme
 
 @@lang-label
 Site language
@@ -126,6 +131,15 @@ STREAMS Player is an independent Windows desktop app for internet radio, live vi
 
 @@what-p2
 The point is calm: a player that stays a player. The catalog refreshes only when you ask, your manually added and imported streams are never overwritten by an update, and no account is required and there is no advertising, analytics, or author-run service. What runs on your PC is what you started.
+
+@@streams-note
+The catalog lists streams that other people run - to ask for one to be taken down, write to [[email]].
+
+@@android-sibling-name
+StreamsPlayer for Android
+
+@@what-android-sibling
+On an Android phone and a Wear OS watch, the same catalog and the same playlist files play in [[android-sibling]].
 
 @@features-title
 What it can do
@@ -271,8 +285,6 @@ Pick, play or receive a broadcast
 @@use-2-text
 Browse the catalog, filter or search, then select a channel. Radio starts in the main window; video and RTSP open in the player window. An ordinary launch starts nothing; turn on Resume playback on startup in [[glyph:app.settings]] Settings and it brings back whatever was playing when you last closed the app.
 
-Broadcasts of your own files come from Fast Media Sorter & Sharing for Windows and its 64-bit viewer. In the 64-bit viewer, right-click a video or audio file or its folder and choose Broadcast. Share Manager exports a .spres file, QR code or quick link for import in StreamsPlayer. A folder is one playlist channel with a frozen list; Refresh replaces that list and Revoke stops its link. The HTTP gateway has its own switch, off by default. Each token grants read-only access to one broadcast and normally expires after 24 hours. HTTP is unencrypted: share the document privately and keep internet access off unless you need it.
-
 
 @@use-3-title
 Open any URL directly
@@ -290,7 +302,7 @@ Open a saved channel's [[glyph:nav.more]] three-dot menu and use Copy launch com
 Report a problem with the logs
 
 @@use-5-text
-Open Settings from the gear button in the header, or from the Library settings entry of the [[glyph:nav.more]] Operations menu, and press Send logs to the author on the About page. The app packs the diagnostic logs of the last ten launches with a short summary of your version, Windows and settings into the folder chosen in the Frames folder setting on the Files page of Settings (Downloads if none is chosen), then opens your mail program with the message ready. The confirmation shows the complete path and can open that folder when you ask; you attach the archive and press Send.
+Open Settings from the gear button in the header, or from the Library settings entry of the [[glyph:nav.more]] Operations menu, and press Send logs to the author on the About page. The app packs the redacted diagnostic logs of the last ten launches with a short summary of your version, Windows and settings, and opens a pre-send review window where you can check the file name, size, entry list and contents before anything is sent. After you confirm, it first tries to open your desktop mail client with the archive already attached; if none is available, it saves the archive to the folder chosen in the Frames folder setting on the Files page of Settings (Downloads if none is chosen), copies the file to the clipboard, reveals it in Explorer, and opens a prepared message only if a mail handler is registered. Cancelling the review or mail window discards the temporary archive without touching existing saved files.
 @@use-6-title
 Exchange media between your devices
 
@@ -339,8 +351,6 @@ Network access
 @@privacy-network
 The application connects only on your action, and only to the place that action needs: the public stream catalog and the optional preview pack offered after it, downloaded from GitHub when you import the catalog or accept the pack; the provider of a stream you play, record or open About channel for, or whose video preview refreshes while Grid mode is visible; a phone or watch you imported, running Fast Media Sorter & Organizer for Android, reached directly on your local network; and, only if you ask for them in Settings on the Playback page, the optional FFmpeg libraries for the FlyleafLib engine, downloaded from a third-party GitHub project (BtbN/FFmpeg-Builds). Each request goes straight to that destination and is subject to its policies; none passes through a service run by the author. A TV schedule is downloaded only from the address you enter yourself in Settings on the Library page, once each time you press Download schedule, and never in the background. The optional Exchange source in Exchange server settings connects to your own server over TLS. Signing in sends your login, password or pairing code, device identity, product version and receiver capabilities; this program signs in only and never creates an account. Later connections use the device identity and device token. It holds one control connection with keepalives and reconnects while enabled; disabling it closes the connection. Import a connection string, a file or a QR picture in Exchange server settings, or paste or drop one in the main window. A connection string carries the server address and an optional certificate fingerprint, with no secret; an invitation inside it is checked and dropped, never sent or kept. Reading it only fills the form. The server's address and port are under Details in the form: check them before entering your password or pairing code; neither is kept. A supplied fingerprint must match, with no trust prompt. Without one, you approve the server fingerprint before signing in; a certificate renewed with the same key is accepted, and any other change needs your approval. Changing the account's password sends the old and the new password to your server once and keeps neither. Save as STANDARD sends the appearance, playback and interface settings you choose to your server, where its operator can read them, and Read STANDARD fetches them back; both run only when you press them, and folders, audio devices, window positions, history, passwords and keys are never sent. No local agent or second program is needed.  When a broadcast plays through your exchange server with a pinned certificate, that one stream is forwarded by a temporary local proxy on 127.0.0.1 which exists only while the broadcast plays and is reachable only from this device. Broadcasting: the application can send four sources of this PC live - a microphone you choose, the sound the PC is playing, one whole monitor you choose and a camera you choose, the screen and the camera each optionally carrying one sound (the microphone or the system sound) in the same broadcast - to the exchange server of your own account or over your local network, only when you allow it in Settings and start each source yourself; it is off until then, nothing is captured while it is off, and the Broadcast button in the main window turns red while a source is live, and the Broadcast window, with a stop for each source, names the monitor or camera that is live. Video is H.264 up to 1280x720 at 30 frames per second, about 2 Mbit/s, made with Windows’ own encoder; no component is added. Everything on the chosen monitor is sent, including notifications and passwords, and content that Windows protects may come out blank. A PC signed in to a server only as a guest does not broadcast. Listeners connect over your local network, if you enable it, or through your exchange server. You can limit the number of listeners. Each direct listener uses this PC’s upload; through the exchange server this PC sends one copy for all listeners. A broadcast link, file or QR code you hand out carries the title, addresses and keys that open the broadcast, and never the password. In Settings you choose how the password is made: a random password for each broadcast (the default), one you set (1 to 64 characters, kept only in the Windows secret store of your Windows account), or none, in which case anyone who gets the link can watch and listen. A change while you broadcast revokes the previous password at once. The Share menu of the Broadcast window copies the link, copies the password, shows the link as a QR code for a phone to scan and saves the descriptor file. Treat the link as a secret and share it only with people you choose. The account directory carries those keys in an encrypted box.
 
-In the 64-bit viewer, right-click a video or audio file or its folder and choose Broadcast. Share Manager exports a .spres file, QR code or quick link for import in StreamsPlayer. A folder is one playlist channel with a frozen list; Refresh replaces that list and Revoke stops its link. The HTTP gateway has its own switch, off by default. Each token grants read-only access to one broadcast and normally expires after 24 hours. HTTP is unencrypted: share the document privately and keep internet access off unless you need it.
-
 
 @@privacy-exchange-title
 Exchange server, broadcasting and encryption
@@ -370,7 +380,7 @@ How to delete an account
 Commands from other programs
 
 @@privacy-commands
-STREAMS Player takes commands on its command line from scripts, scheduled tasks, shortcuts and other programs that run on this PC, in your Windows account and session only; it opens no network port for this. A command is carried to the copy that is already running, and the answer comes back to the program that asked. Commands that only control the player - show, play, pause, resume, stop, close, set the volume, add a stream, stop a broadcast, ask whether it is running - are always accepted. Commands that read your data (list what is playing now), write it (record into a folder the caller names) or send it off this PC (start a broadcast of the microphone, the sound, the screen or a camera) are refused until you turn on the Settings switch "Let other programs ask STREAMS Player to work with my files, screen, clipboard or the network". That switch is off by default and no command can turn it on. A broadcast started by a command also needs "Allow this PC to broadcast" in Settings and goes only where the Broadcast window's own start sends it - the local network and your exchange server as Settings allow; no other command sends your data off this PC.
+STREAMS Player takes commands on its command line from scripts, scheduled tasks, shortcuts and other programs that run on this PC, in your Windows account and session only; it opens no network port for this. A command is carried to the copy that is already running, and the answer comes back to the program that asked. Commands that only control the player - show, play, pause, resume, stop, close, set the volume, add a stream, stop a broadcast, ask whether it is running - are always accepted. Commands that read your data (list what is playing now), write it (record into a folder the caller names) or send it off this PC (start a broadcast of the microphone, the sound, the screen or a camera) are refused until you turn on the Settings switch "Let other programs ask STREAMS Player to work with my files, screen, clipboard or the network". That switch is off by default and no command can turn it on. A broadcast started by a command also needs "Allow this PC to broadcast" in Settings and goes only where the Broadcast window's own start sends it - the local network and your exchange server as Settings allow; no other command sends your data off this PC. The same switch covers the commands that take a screenshot of the whole screen into your screenshots folder, open a broadcast resource file by its path, or control this PC's power and screen. A command from another device of your account takes a separate way: it is accepted only after you turn on listening and grant that device that kind of command, and a screenshot is answered with the path of the file, not with the picture. The builds downloaded from GitHub or installed with winget can also run one terminal command sent by a device you granted that kind to: it runs under your Windows account and never as administrator, its output goes back to that device sealed, and its text is kept whole in the log on this PC. The Microsoft Store build does not contain it.
 
 @@privacy-site-title
 This website
@@ -423,7 +433,7 @@ It is a caution about a file Windows does not know yet, not a report of somethin
 Why it appears for this app
 
 @@trust-why-1
-The installer, the portable ZIP and the winget package of STREAMS Player are not code-signed. A code-signing certificate costs hundreds of dollars a year, and for a free app with no income we chose not to buy one for now. That is a decision, not an oversight - and for an unsigned file, a warning is exactly what Windows should show.
+The installer, the portable ZIP and the winget package of STREAMS Player are not code-signed. A code-signing certificate costs hundreds of dollars a year, and for a free app with no income we chose not to buy one. That is a decision, not an oversight - and for an unsigned file, a warning is exactly what Windows should show.
 
 @@trust-why-2
 SmartScreen also weighs reputation: the more people run the same file without trouble, the sooner Windows recognizes it and the warning stops. Every release is a new file that starts from zero, which is why the warning can come back after an update and why it fades as a release is used.
@@ -600,6 +610,12 @@ Android and Wear OS hiking kit
 @@type-android-sorter
 Android media sorter
 
+@@type-android-stream-player
+Android and Wear OS stream player
+
+@@type-android-storage-filler
+Android and Wear OS storage filler
+
 @@type-ebook-converter
 Windows ebook converter
 
@@ -638,3 +654,114 @@ If you use the portable ZIP, first unpack it into a folder you will keep - for e
 
 @@trust-admin-4
 Whichever way you install, the installer also sets .spres files - a broadcast saved by Fast Media Sorter - to open in STREAMS Player. That setting is written for your account only, needs no administrator rights, and Uninstall removes it together with the app; the Microsoft Store version declares the same file type in its package.
+
+@@nav-help
+Window help
+
+@@footer-issues
+Report an issue
+
+@@title-guide
+Guide - install, play and manage streams - STREAMS Player
+
+@@description-guide
+The on-site manual: install STREAMS Player, find a channel, play radio, live video and RTSP, add your own streams, use the command line and send the logs.
+
+@@guide-eyebrow
+Documentation
+
+@@guide-title
+Guide
+
+@@guide-intro
+Every task in one manual: install the player, fill the channel list, find a station, play radio, live video and RTSP, keep your own streams at hand, drive the player from the command line, and send the logs when something goes wrong. The subject index lists the sections; the glossary explains the terms.
+
+@@guide-readme-link
+The full README on GitHub
+
+@@guide-subjects-title
+Subject index
+
+@@guide-first-run-title
+First run
+
+@@guide-first-run-text
+On a first launch with an empty list the app offers the copy of the catalog that ships inside it, so the channel list fills with no internet at all; applying it is your choice and the app says how old that copy is. The interface speaks [[languages]] languages, the theme follows the system unless you choose your own, and nothing downloads in the background - the catalog refresh runs only when you ask for it.
+
+@@guide-find-title
+Find a channel
+
+@@guide-find-text
+Browse the catalog and narrow it: filter by category, topic, language, country or media type, search from the title line at any time, and pin what you want kept at the top. The three buttons beside Filters and sorting keep video, audio or only your own channels in one click. A channel you made something of - a pin, a collection, a playback mark, listening history or a chosen icon - is not deleted when the catalog stops listing it, so nothing of yours is lost.
+
+@@guide-cli-title
+The command line
+
+@@guide-cli-text
+StreamsPlayerCli.exe, installed beside the player, gives scripts, shortcuts and other programs [[commands]] commands - status, playback, record, broadcast and more; commands --json lists them all. Commands that only control the player work at once; commands that read your data, write it or send it off this PC are refused until you allow them in Settings, and no command can turn that on for you.
+
+@@guide-cli-link
+Command-line reference
+
+@@guide-glossary-title
+Glossary
+
+@@guide-term-1-name
+Stream
+
+@@guide-term-1-def
+A radio, live video or RTSP address the player can open. Radio plays in the main window; live video and RTSP open in the player window.
+
+@@guide-term-2-name
+Catalog
+
+@@guide-term-2-def
+The published list of channels the app starts from, read from the shared FastMediaSorter stream bank. It refreshes only when you choose.
+
+@@guide-term-3-name
+Channel
+
+@@guide-term-3-def
+One row of your list: a named stream from the catalog, one you added by address, or one you imported.
+
+@@guide-term-4-name
+Pin
+
+@@guide-term-4-def
+A channel fixed to the top of the list, so it stays within reach.
+
+@@guide-term-5-name
+Collection
+
+@@guide-term-5-def
+A named group of channels you gathered yourself; the player keeps each channel in every collection you put it in.
+
+@@guide-term-6-name
+Playlist
+
+@@guide-term-6-def
+A file that carries channels in the M3U form; Settings (Library) imports and exports it.
+
+@@guide-term-7-name
+Live broadcast
+
+@@guide-term-7-def
+What a phone or watch running Fast Media Sorter & Organizer sends to this PC in real time; the media exchange portal explains the ways to receive it.
+
+@@guide-term-8-name
+Exchange server
+
+@@guide-term-8-def
+A private server you or someone you trust runs, connecting your devices. It passes on what they send and cannot open it: the content is encrypted on your device.
+
+@@guide-term-9-name
+RTSP
+
+@@guide-term-9-def
+The protocol many network cameras and monitoring streams speak; such an address opens in the player window.
+
+@@guide-term-10-name
+M3U8
+
+@@guide-term-10-def
+The file form of an HTTP live video stream (HLS); like any stream address it plays without the catalog.

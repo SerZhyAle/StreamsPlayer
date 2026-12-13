@@ -11,6 +11,9 @@
 # machine-note is rendered only on machine-translated pages (every language except en, ru and uk),
 # but the key is present in every file so the key sets stay comparable.
 
+@@site-name
+STREAMS Player
+
 @@title-home
 STREAMS Player - radio sur Internet, vidéo en direct et RTSP pour Windows
 
@@ -39,12 +42,13 @@ Utilisation
 Confidentialité
 
 @@header-github
-GitHub
+Code sur GitHub
+
+@@footer-github
+SerZhyAle sur GitHub
 
 @@theme-label
 Changer le thème de couleur
-@@theme-name
-Thème
 
 @@lang-label
 Langue du site
@@ -126,6 +130,15 @@ STREAMS Player est une application de bureau Windows indépendante pour la radio
 
 @@what-p2
 L'idée, c'est le calme : un lecteur qui reste un lecteur. Le catalogue ne s'actualise que si vous le demandez, les flux que vous ajoutez à la main ou importez ne sont jamais écrasés par une mise à jour, et il n'y a aucun compte obligatoire, ni publicité, ni analyse d'usage, ni service géré par l'auteur. Sur votre PC, seul tourne ce que vous avez lancé.
+
+@@streams-note
+Le catalogue recense des flux gérés par d'autres personnes - pour demander le retrait de l'un d'eux, écrivez à [[email]].
+
+@@android-sibling-name
+StreamsPlayer pour Android
+
+@@what-android-sibling
+Sur un téléphone Android et une montre Wear OS, le même catalogue et les mêmes fichiers de liste de lecture sont lus dans [[android-sibling]].
 
 @@features-title
 Ce qu'il sait faire
@@ -271,8 +284,6 @@ Choisir, lire ou recevoir une diffusion
 @@use-2-text
 Parcourez le catalogue, filtrez ou cherchez, puis sélectionnez une chaîne. La radio démarre dans la fenêtre principale ; la vidéo et le RTSP s'ouvrent dans la fenêtre du lecteur. Un lancement ordinaire ne lit rien ; activez « Reprendre la lecture au démarrage » dans les [[glyph:app.settings]] réglages et le lancement retrouve ce qui était en cours de lecture à la dernière fermeture.
 
-Les diffusions de vos propres fichiers viennent de Fast Media Sorter & Sharing for Windows et de son lecteur 64 bits. Dans le lecteur 64 bits, faites un clic droit sur une vidéo, un fichier audio ou son dossier et choisissez la diffusion. Share Manager exporte un fichier .spres, un code QR ou un lien rapide pour StreamsPlayer. Un dossier devient un canal avec une liste figée ; Actualiser remplace la liste et Révoquer désactive le lien. La passerelle HTTP a son propre interrupteur, désactivé par défaut. Chaque jeton permet seulement de lire une diffusion, normalement pendant 24 heures. HTTP n’est pas chiffré : partagez le document en privé et activez internet seulement si nécessaire.
-
 
 @@use-3-title
 Ouvrir n'importe quelle URL directement
@@ -290,7 +301,7 @@ Ouvrez le menu [[glyph:nav.more]] à trois points d'une chaîne enregistrée et 
 Signaler un problème avec les journaux
 
 @@use-5-text
-Ouvrez Paramètres depuis l’icône d’engrenage dans l’en-tête (ou depuis l’entrée « Paramètres de la bibliothèque » du menu [[glyph:nav.more]] Actions) et appuyez sur « Envoyer les journaux à l’auteur » sur la page À propos. L’application rassemble les journaux de diagnostic des dix derniers lancements avec un résumé de votre version, de Windows et des paramètres dans le dossier défini sous « Dossier des images » sur la page Fichiers des Paramètres (Téléchargements si aucun n’est défini), puis ouvre votre messagerie avec le message prêt. La confirmation affiche le chemin complet et peut ouvrir ce dossier à votre demande ; vous joignez l’archive et appuyez sur Envoyer.
+Ouvrez Paramètres depuis l’icône d’engrenage dans l’en-tête (ou depuis l’entrée « Paramètres de la bibliothèque » du menu [[glyph:nav.more]] Actions) et appuyez sur « Envoyer les journaux à l’auteur » sur la page À propos. L’application rassemble les journaux de diagnostic expurgés des dix derniers lancements avec un résumé de votre version, de Windows et des paramètres, puis ouvre une fenêtre de vérification avant envoi où vous pouvez contrôler le nom du fichier, sa taille, la liste des entrées et leur contenu avant tout envoi. Après confirmation, elle essaie d’abord d’ouvrir votre messagerie de bureau avec l’archive déjà jointe ; si aucune n’est disponible, elle enregistre l’archive dans le dossier défini sous « Dossier des images » sur la page Fichiers des Paramètres (Téléchargements si aucun n’est défini), copie le fichier dans le presse-papiers, l’affiche dans l’Explorateur et n’ouvre un message prêt que si un gestionnaire de messagerie est enregistré. Annuler dans la fenêtre de vérification ou de messagerie supprime l’archive temporaire sans toucher aux fichiers déjà enregistrés.
 @@use-6-title
 Échangez des médias entre vos appareils
 
@@ -339,8 +350,6 @@ Accès au réseau
 @@privacy-network
 L’application ne se connecte que lors de vos actions et uniquement vers les destinations nécessaires : le catalogue public de flux et le pack d’aperçus facultatif sur GitHub lors de l’importation ; le fournisseur d’un flux que vous lisez, enregistrez ou consultez dans « À propos de la chaîne », ou dont l’aperçu s’actualise en mode grille ; un appareil équipé de Fast Media Sorter & Organizer for Android sur votre réseau local ; et, uniquement si vous les demandez dans Paramètres sur la page Lecture, les bibliothèques FFmpeg facultatives pour le moteur FlyleafLib (BtbN/FFmpeg-Builds). Chaque requête va directement à destination ; aucun intermédiaire n’est géré par l’auteur. Le programme TV est téléchargé uniquement depuis l’adresse saisie dans Paramètres sur la page Bibliothèque, une seule fois lors du clic sur « Télécharger le programme », et jamais en arrière-plan. La source d’échange facultative dans les paramètres du serveur d’échange se connecte à votre serveur par TLS. Elle envoie l’identifiant et le mot de passe ou le code d’association une fois pour l’inscription, puis l’identité de l’appareil, la version du produit, ses capacités de réception et son jeton. Elle maintient une connexion de contrôle avec messages de présence et reconnexions tant qu’elle est activée ; la désactiver ferme la connexion. Importez une chaîne ou un fichier dans les paramètres du serveur d’échange, ou collez-le ou déposez-le dans la fenêtre principale. Il contient l’adresse du serveur et une empreinte facultative, aucun secret. Sa lecture remplit seulement le formulaire. Vérifiez l’adresse avant de saisir le mot de passe ou le code à chaque inscription ; ils ne sont pas conservés. L’empreinte fournie doit correspondre, sans demande de confiance. Sans elle, approuvez l’empreinte avant l’inscription ; les changements ultérieurs demandent votre accord. Aucun agent local ni second programme n’est nécessaire.  Lorsqu'une diffusion est lue via votre serveur d’échange avec un certificat épinglé, ce flux passe par un serveur mandataire local temporaire sur 127.0.0.1 qui n'existe que pendant la lecture de la diffusion et n'est accessible que depuis cet appareil. Diffusion : l’application peut envoyer en direct quatre sources de ce PC - un microphone de votre choix, le son que le PC joue, un moniteur entier de votre choix et une caméra de votre choix, l’écran et la caméra pouvant chacun porter un son (le microphone ou le son du système) dans la même diffusion - vers le serveur d’échange de votre propre compte ou par votre réseau local, uniquement quand vous l’autorisez dans les paramètres et démarrez vous-même chaque source ; avant cela c’est désactivé, rien n’est capté tant que c’est désactivé, et le bouton « Diffusion » de la fenêtre principale devient rouge pendant qu’une source est en direct, et la fenêtre « Diffusion », avec un bouton d’arrêt pour chaque source, nomme le moniteur ou la caméra qui est en direct. La vidéo est en H.264 jusqu’à 1280x720 à 30 images par seconde, environ 2 Mbit/s, produite par l’encodeur propre à Windows ; aucun composant n’est ajouté. Tout ce qui se trouve sur le moniteur choisi est envoyé, y compris les notifications et les mots de passe, et le contenu que Windows protège peut apparaître vide. Un PC connecté à un serveur uniquement en tant qu’invité ne diffuse pas. Les auditeurs se connectent par votre réseau local, si vous l’activez, ou par votre serveur d’échange. Vous pouvez limiter leur nombre. Chaque auditeur connecté directement utilise le débit sortant de ce PC ; par le serveur d’échange, ce PC envoie une copie pour tous les auditeurs. Le lien, le fichier ou le code QR de la diffusion que vous remettez porte le titre, les adresses et les clés qui ouvrent la diffusion, et jamais le mot de passe. Dans les paramètres, vous choisissez comment le mot de passe est créé : aléatoire pour chaque diffusion (par défaut), défini par vous (de 1 à 64 caractères, conservé uniquement dans le magasin de secrets Windows de votre compte Windows) ou aucun, auquel cas toute personne qui reçoit le lien peut regarder et écouter. Un changement pendant la diffusion révoque aussitôt l’ancien mot de passe. Le menu « Partager » de la fenêtre « Diffusion » copie le lien, copie le mot de passe, affiche le lien sous forme de code QR à scanner avec un téléphone et enregistre le fichier de descripteur. Traitez le lien comme un secret et ne le partagez qu’avec les personnes de votre choix. Le répertoire du compte porte ces clés dans une boîte chiffrée.
 
-Dans le lecteur 64 bits, faites un clic droit sur une vidéo, un fichier audio ou son dossier et choisissez la diffusion. Share Manager exporte un fichier .spres, un code QR ou un lien rapide pour StreamsPlayer. Un dossier devient un canal avec une liste figée ; Actualiser remplace la liste et Révoquer désactive le lien. La passerelle HTTP a son propre interrupteur, désactivé par défaut. Chaque jeton permet seulement de lire une diffusion, normalement pendant 24 heures. HTTP n’est pas chiffré : partagez le document en privé et activez internet seulement si nécessaire.
-
 
 @@privacy-exchange-title
 Serveur d’échange, diffusion et chiffrement
@@ -370,7 +379,7 @@ Comment supprimer un compte
 Commandes d’autres programmes
 
 @@privacy-commands
-STREAMS Player accepte des commandes en ligne de commande venant de scripts, de tâches planifiées, de raccourcis et d’autres programmes qui s’exécutent sur ce PC, uniquement dans votre compte et votre session Windows ; il n’ouvre aucun port réseau pour cela. Une commande est transmise à la copie déjà en cours d’exécution, et la réponse revient au programme qui l’a envoyée. Les commandes qui ne font que piloter le lecteur - afficher, lire, mettre en pause, reprendre, arrêter, fermer, régler le volume, ajouter un flux, arrêter une diffusion, demander s’il est en cours d’exécution - sont toujours acceptées. Les commandes qui lisent vos données (lister ce qui est lu maintenant), les écrivent (enregistrer dans un dossier nommé par l’appelant) ou les envoient hors de ce PC (démarrer une diffusion du microphone, du son, de l’écran ou d’une caméra) sont refusées tant que vous n’activez pas dans les paramètres l’option « Autoriser d'autres programmes à demander à STREAMS Player de travailler avec mes fichiers, l'écran, le presse-papiers ou le réseau ». Elle est désactivée par défaut et aucune commande ne peut l’activer. Une diffusion démarrée par une commande exige aussi « Autoriser ce PC à diffuser » dans les paramètres et ne va que là où l’envoie le démarrage depuis la fenêtre « Diffusion » elle-même - le réseau local et votre serveur d’échange, selon ce que permettent les paramètres ; aucune autre commande n’envoie vos données hors de ce PC.
+STREAMS Player accepte des commandes en ligne de commande venant de scripts, de tâches planifiées, de raccourcis et d’autres programmes qui s’exécutent sur ce PC, uniquement dans votre compte et votre session Windows ; il n’ouvre aucun port réseau pour cela. Une commande est transmise à la copie déjà en cours d’exécution, et la réponse revient au programme qui l’a envoyée. Les commandes qui ne font que piloter le lecteur - afficher, lire, mettre en pause, reprendre, arrêter, fermer, régler le volume, ajouter un flux, arrêter une diffusion, demander s’il est en cours d’exécution - sont toujours acceptées. Les commandes qui lisent vos données (lister ce qui est lu maintenant), les écrivent (enregistrer dans un dossier nommé par l’appelant) ou les envoient hors de ce PC (démarrer une diffusion du microphone, du son, de l’écran ou d’une caméra) sont refusées tant que vous n’activez pas dans les paramètres l’option « Autoriser d'autres programmes à demander à STREAMS Player de travailler avec mes fichiers, l'écran, le presse-papiers ou le réseau ». Elle est désactivée par défaut et aucune commande ne peut l’activer. Une diffusion démarrée par une commande exige aussi « Autoriser ce PC à diffuser » dans les paramètres et ne va que là où l’envoie le démarrage depuis la fenêtre « Diffusion » elle-même - le réseau local et votre serveur d’échange, selon ce que permettent les paramètres ; aucune autre commande n’envoie vos données hors de ce PC. La même option vaut aussi pour les commandes qui enregistrent une capture de tout l’écran dans votre dossier de captures, ouvrent un fichier de ressources de diffusion par son chemin ou pilotent l’alimentation et l’écran de ce PC. Une commande venant d’un autre appareil de votre compte suit une voie distincte : elle n’est acceptée qu’après que vous avez activé l’écoute et accordé à cet appareil ce type de commande, et une capture d’écran reçoit en réponse le chemin du fichier, pas l’image. Les versions téléchargées sur GitHub ou installées avec winget peuvent aussi exécuter une commande de terminal envoyée par un appareil auquel vous avez accordé ce type : elle s’exécute sous votre compte Windows et jamais en tant qu’administrateur, sa sortie retourne chiffrée à cet appareil, et son texte est conservé en entier dans le journal sur ce PC. La version du Microsoft Store ne la contient pas.
 
 @@privacy-site-title
 Ce site web
@@ -423,7 +432,7 @@ C'est une mise en garde à propos d'un fichier que Windows ne connaît pas encor
 Pourquoi il apparaît pour cette application
 
 @@trust-why-1
-Le programme d'installation, le ZIP portable et le paquet winget de STREAMS Player ne sont pas signés numériquement. Un certificat de signature de code coûte des centaines de dollars par an, et pour une application gratuite sans revenus, nous avons choisi de ne pas en acheter pour l'instant. C'est une décision, pas un oubli - et pour un fichier non signé, un avertissement est exactement ce que Windows doit afficher.
+Le programme d'installation, le ZIP portable et le paquet winget de STREAMS Player ne sont pas signés numériquement. Un certificat de signature de code coûte des centaines de dollars par an, et pour une application gratuite sans revenus, nous avons choisi de ne pas en acheter. C'est une décision, pas un oubli - et pour un fichier non signé, un avertissement est exactement ce que Windows doit afficher.
 
 @@trust-why-2
 SmartScreen tient aussi compte de la réputation : plus il y a de personnes qui exécutent le même fichier sans problème, plus vite Windows le reconnaît et plus vite l'avertissement cesse. Chaque version est un nouveau fichier qui repart de zéro - c'est pourquoi l'avertissement peut revenir après une mise à jour, et pourquoi il s'estompe à mesure qu'une version est utilisée.
@@ -600,6 +609,12 @@ Kit de randonnée pour Android et Wear OS
 @@type-android-sorter
 Trieur de médias pour Android
 
+@@type-android-stream-player
+Lecteur de flux pour Android et Wear OS
+
+@@type-android-storage-filler
+Outil de remplissage de stockage pour Android et Wear OS
+
 @@type-ebook-converter
 Convertisseur de livres numériques pour Windows
 
@@ -638,3 +653,114 @@ Si vous utilisez le ZIP portable, décompressez-le d'abord dans un dossier que v
 
 @@trust-admin-4
 Quel que soit le mode d'installation, le programme d'installation associe aussi les fichiers .spres - des diffusions enregistrées par Fast Media Sorter - à STREAMS Player. Ce réglage est écrit pour votre compte seulement, ne demande aucun droit d'administrateur et Désinstaller le retire avec l'application ; la version du Microsoft Store déclare le même type de fichier dans son paquet.
+
+@@nav-help
+Aide des fenêtres
+
+@@footer-issues
+Signaler un problème
+
+@@title-guide
+Guide - installer, lire et gérer des flux - STREAMS Player
+
+@@description-guide
+Le manuel du site : installez STREAMS Player, trouvez une chaîne, écoutez la radio, lisez la vidéo en direct et le RTSP, ajoutez vos propres flux, servez-vous de la ligne de commande et envoyez les journaux.
+
+@@guide-eyebrow
+Documentation
+
+@@guide-title
+Guide
+
+@@guide-intro
+Toutes les tâches dans un seul manuel : installer le lecteur, remplir la liste des chaînes, trouver une station, écouter la radio, regarder la vidéo en direct et le RTSP, garder vos propres flux à portée de main, piloter le lecteur depuis la ligne de commande et envoyer les journaux quand quelque chose cloche. L'index des matières liste les sections; le glossaire explique les termes.
+
+@@guide-readme-link
+Le README complet sur GitHub
+
+@@guide-subjects-title
+Index des matières
+
+@@guide-first-run-title
+Premier lancement
+
+@@guide-first-run-text
+Au premier lancement, quand la liste est vide, l'application propose la copie du catalogue embarquée avec elle, et la liste des chaînes se remplit sans aucun internet; l'appliquer reste votre choix et l'application dit l'âge de cette copie. L'interface parle [[languages]] langues, le thème suit le système si vous n'en choisissez pas un, et rien ne se télécharge en arrière-plan - le catalogue ne se rafraîchit que quand vous le demandez.
+
+@@guide-find-title
+Trouver une chaîne
+
+@@guide-find-text
+Parcourez le catalogue et resserrez : filtrez par catégorie, sujet, langue, pays et type de média, cherchez depuis la ligne de titre à tout moment et épinglez en haut ce que vous voulez garder sous la main. Les trois boutons à côté des filtres et du tri ne gardent en un clic que la vidéo, que l'audio ou que vos propres chaînes. Une chaîne à laquelle vous avez donné quelque chose - épinglée, dans une collection, une marque de lecture, un historique d'écoute ou une icône choisie - n'est pas supprimée quand le catalogue cesse de la lister, elle est mise de côté, et rien de vous n'est perdu.
+
+@@guide-cli-title
+La ligne de commande
+
+@@guide-cli-text
+StreamsPlayerCli.exe, installé à côté du lecteur, donne aux scripts, raccourcis et autres programmes [[commands]] commandes - status, playback, record, broadcast et d'autres; commands --json les liste toutes. Les commandes qui ne font que piloter le lecteur agissent aussitôt; celles qui lisent vos données, les écrivent ou les envoient depuis ce PC sont refusées jusqu'à ce que vous les autorisiez dans les paramètres, et aucune commande ne peut l'activer à votre place.
+
+@@guide-cli-link
+Référence de la ligne de commande
+
+@@guide-glossary-title
+Glossaire
+
+@@guide-term-1-name
+Flux
+
+@@guide-term-1-def
+Une adresse de radio, de vidéo en direct ou de RTSP que le lecteur peut ouvrir. La radio joue dans la fenêtre principale; la vidéo en direct et le RTSP s'ouvrent dans la fenêtre du lecteur.
+
+@@guide-term-2-name
+Catalogue
+
+@@guide-term-2-def
+La liste publiée de chaînes dont l'application part, lue dans la banque de flux partagée de FastMediaSorter. Elle ne se rafraîchit que quand vous le choisissez.
+
+@@guide-term-3-name
+Chaîne
+
+@@guide-term-3-def
+Une ligne de votre liste : un flux nommé du catalogue, un ajouté par adresse ou un importé.
+
+@@guide-term-4-name
+Épingle
+
+@@guide-term-4-def
+Une chaîne fixée en haut de la liste pour l'avoir toujours sous la main.
+
+@@guide-term-5-name
+Collection
+
+@@guide-term-5-def
+Un groupe nommé de chaînes que vous avez rassemblées; le lecteur garde chaque chaîne dans toutes les collections où vous l'avez mise.
+
+@@guide-term-6-name
+Liste de lecture
+
+@@guide-term-6-def
+Un fichier qui porte des chaînes sous forme M3U; Paramètres (Bibliothèque) l'importe et l'exporte.
+
+@@guide-term-7-name
+Diffusion en direct
+
+@@guide-term-7-def
+Ce qu'un téléphone ou une montre sous Fast Media Sorter & Organizer envoie vers ce PC en temps réel; le portail d'échange de médias explique les façons de le recevoir.
+
+@@guide-term-8-name
+Serveur d'échange
+
+@@guide-term-8-def
+Un serveur privé que vous ou quelqu'un en qui vous avez confiance faites tourner et qui relie vos appareils. Il relaie ce qu'ils envoient et ne peut pas l'ouvrir : le contenu est chiffré sur votre appareil.
+
+@@guide-term-9-name
+RTSP
+
+@@guide-term-9-def
+Le protocole que parlent beaucoup de caméras réseau et de flux de surveillance; une telle adresse s'ouvre dans la fenêtre du lecteur.
+
+@@guide-term-10-name
+M3U8
+
+@@guide-term-10-def
+La forme fichier d'un flux HTTP de vidéo en direct (HLS); comme toute adresse de flux, il se lit sans le catalogue.

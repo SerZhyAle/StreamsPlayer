@@ -20,10 +20,12 @@ public enum ToolsAction
     ExportAll,
     ExportPinned,
     ManageHidden,
+    StreamPreferences,
     ApplyCatalogSnapshot,
     DeleteDownloaded,
     ImportCatalogFromFile,
     DeleteImportedCatalog,
+    ClearBroadcastDatabase,
     SendLogsToAuthor,
     InstallVideoComponents,
     RemoveVideoComponents,
@@ -63,6 +65,9 @@ public partial class MainWindow
                 case ToolsAction.ManageHidden:
                     await ShowHiddenChannelsAsync(owner);
                     break;
+                case ToolsAction.StreamPreferences:
+                    await EditStreamPreferencesAsync(owner);
+                    break;
                 case ToolsAction.ApplyCatalogSnapshot:
                     await ApplyBundledSnapshotAsync(owner);
                     break;
@@ -74,6 +79,9 @@ public partial class MainWindow
                     break;
                 case ToolsAction.DeleteImportedCatalog:
                     await DeleteImportedCatalogAsync(owner);
+                    break;
+                case ToolsAction.ClearBroadcastDatabase:
+                    await ClearBroadcastDatabaseAsync(owner);
                     break;
                 case ToolsAction.SendLogsToAuthor:
                     await SendLogsToAuthorAsync(owner);
@@ -142,7 +150,7 @@ public partial class MainWindow
             return;
         }
 
-        await ShowPreviewAndApplyAsync(Path.GetFileName(dialog.FileName), text, owner);
+        await ShowPreviewAndApplyAsync(Path.GetFileName(dialog.FileName), text, owner, dialog.FileName);
     }
 
     private async Task ImportFromUrlAsync(Window owner)
@@ -169,7 +177,7 @@ public partial class MainWindow
         // window would sit over that button for the whole download (the TV-schedule download made the
         // same move in SP-0128). The Settings window closes itself through CloseForRunningAction, so every
         // dialog below is owned by this window, never by the one the action closed.
-        (owner as SettingsWindow)?.CloseForRunningAction();
+        KitSettingsSession.ForWindow(owner)?.CloseForRunningAction();
         await RunImportUrlDownloadAsync(prompt.PlaylistUrl);
     }
 
@@ -231,14 +239,19 @@ public partial class MainWindow
         await WhenCatalogShownAsync(() => ShowPreviewAndApplyAsync(CatalogUrlIdentity.Redact(playlistUrl), text, this));
     }
 
-    private async Task ShowPreviewAndApplyAsync(string sourceLabel, string text, Window owner)
+    private async Task ShowPreviewAndApplyAsync(string sourceLabel, string text, Window owner, string? fileName = null)
     {
         var existing = new HashSet<string>(_state.Channels.Select(channel => channel.Url), StringComparer.Ordinal);
-        var preview = await Task.Run(() => M3uPlaylistParser.Analyze(text, existing));
+        var preview = await Task.Run(() => M3uPlaylistParser.Analyze(text, existing, fileName));
 
         if (preview.Status != M3uImportStatus.Ok)
         {
-            var key = preview.Status == M3uImportStatus.HlsManifest ? "ImportHlsManifest" : "ImportEmpty";
+            var key = preview.Status switch
+            {
+                M3uImportStatus.HlsManifest => "ImportHlsManifest",
+                M3uImportStatus.JsonCarrierUnread => "ImportJsonCarrierUnread",
+                _ => "ImportEmpty"
+            };
             _log.Event("IMPORT SKIP", $"status={preview.Status}");
             MessageBox.Show(owner, LocalizationService.Get(key), LocalizationService.Get("ImportListPlain"),
                 MessageBoxButton.OK, MessageBoxImage.Information);

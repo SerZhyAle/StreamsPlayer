@@ -1,11 +1,13 @@
 {
-  "summary": "Choose which devices in your account can control this player, answer requests and read the recent history.",
-  "lead": "Open this window from External control on the Exchange server page of Settings. You can open it before you sign in or turn on listening. Changes take effect as soon as they are saved.",
+  "summary": "Control your other devices from the Control others view, and in Who controls this one choose which devices can control this player, answer requests and read the recent history.",
+  "lead": "Open this window from External control on the Exchange server page of Settings. The window has two views: Control others and Who controls this one. When you turn listening on from Settings, it opens on Who controls this one; otherwise it opens on the view you used last. Changes take effect immediately.",
   "order": [
-    "Turn on {@remote-listening} on this PC.",
-    "Find your other device under {@remote-controllers} and allow it.",
-    "Choose whether the device must ask you before it sends a command.",
-    "Use {@remote-consent} to answer a request, or {@remote-log} to see how it ended."
+    "In Control others, pick an online device under Devices you can control; its current state fills in below the picker.",
+    "Under Commands, press a button or drag a slider to run an action immediately, or open a command ending in .. to fill its fields and Send.",
+    "List commands such as Broadcasts Show display active items with row buttons so you can stop or act on a row without typing an ID; commands the target does not permit sit disabled under Not allowed on that device.",
+    "Switch to Who controls this one and turn on {@remote-listening} on this PC.",
+    "Allow your other device under {@remote-controllers} and choose whether it must ask you before running a command.",
+    "Answer incoming prompts in {@remote-consent} or inspect recent activity in {@remote-log}."
   ],
   "elements": [
     {
@@ -34,6 +36,8 @@
       "one": "Chooses which of your devices may send commands.",
       "full": [
         "Listening must be on and the other device must be signed in to the same account. Allow a device to give it Safe commands with Always allow. Choose No access to take away a kind of command, or Ask each time to approve it on this PC.",
+        "Every other kind starts at No access. The kind that reads your data lets a device see what plays here, open a saved resource file on this PC by its path and take screenshots.",
+        "Where the list has a kind for commands that run your terminal text on this PC, grant it only to a device you trust with everything your Windows account can do. The Microsoft Store edition does not have that kind.",
         "A device that leaves the account or changes its key loses its access."
       ]
     },
@@ -43,7 +47,10 @@
       "control": "CommandsSection",
       "one": "Lists the commands that another device can ask this player to run.",
       "full": [
-        "Open the section to see each command and its kind. Commands that always need an answer on this PC say so."
+        "Open the section to see each command and its kind. Commands that always need an answer on this PC say so.",
+        "Among them are pausing and resuming, the next and previous station, the state and full screen of a window, opening a saved resource file by its full path on this PC, and a screenshot. A screenshot is a picture of the whole screen saved in the screenshot folder of Settings; the other device gets the path of the file, not the picture. It cannot be taken while this PC is locked.",
+        "A power command that passed the grants shows a countdown on this PC before it runs; anyone present can cancel it, and so can a command from another device.",
+        "A terminal command, in the editions that have it, runs one command in the Windows command shell under your account, never as administrator. It is stopped when its time limit runs out, when you take the access away or when the app closes. A copy of the app started as administrator does not offer it."
       ]
     },
     {
@@ -52,7 +59,7 @@
       "control": "LogSection",
       "one": "Shows the newest 20 requests, most recent first.",
       "full": [
-        "Open the full log to see all the requests still kept on this PC. The log keeps up to 500 entries. It records what happened and omits the values of the arguments, such as a stream address. The log stays on this PC."
+        "Open the full log to see all the requests still kept on this PC. The log keeps up to 500 entries. It records what happened and omits the values of the arguments, such as a stream address. The one exception is the text of a terminal command, which is kept whole, so a secret typed into such a command stays in the log. The log stays on this PC."
       ]
     }
   ],
@@ -60,6 +67,10 @@
     {
       "help": "settings",
       "note": "Where you connect to your exchange server."
+    },
+    {
+      "site": "guide-command-line",
+      "note": "Command-line control and device permissions."
     }
   ]
 }

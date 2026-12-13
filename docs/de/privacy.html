@@ -50,6 +50,8 @@
   if(l==='uk')l='ua';
   if(l!=='ru'&&l!=='en'&&l!=='ua'){var n=(navigator.language||'en').toLowerCase();l=n.indexOf('ru')==0?'ru':n.indexOf('uk')==0?'ua':'en';}
   document.documentElement.setAttribute('data-lang',l);
+  var p=matchMedia('(pointer: coarse)').matches?'touch':'pointer';
+  document.documentElement.setAttribute('data-ui-profile',p);
 }catch(e){}})();
     </script>
     <script>
@@ -101,7 +103,7 @@
           shared = localStorage.getItem("sza-lang");
           further = localStorage.getItem("streamsplayer-locale") || "";
         } catch (error) {
-          // No storage: the browser's own preference decides below.
+          // No storage: stay on the English root (PAGE-STYLE 3.11).
         }
         if (shared === "uk") {
           shared = "ua";
@@ -115,19 +117,6 @@
           target = parts[0];
         } else if (shared) {
           target = shared === "ua" ? "uk" : shared;
-        } else {
-          // Walk the visitor's preference list in order and match on the base subtag, so de-AT
-          // reaches the German page. The table comes from the generated page, never from a list
-          // written here.
-          var preferred = navigator.languages && navigator.languages.length
-            ? navigator.languages
-            : [navigator.language || "en"];
-          for (var i = 0; i < preferred.length && !target; i += 1) {
-            var base = String(preferred[i]).toLowerCase().split("-")[0];
-            if (urls[base]) {
-              target = base;
-            }
-          }
         }
         if (target && target !== "en" && urls[target]) {
           window.location.replace(urls[target]);
@@ -136,9 +125,13 @@
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&amp;family=Plus+Jakarta+Sans:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../assets/sza-kit.css">
+    <link rel="stylesheet" href="../assets/uikit/tokens.css">
+    <link rel="stylesheet" href="../assets/uikit/glyphs.css">
+    <link rel="stylesheet" href="../assets/uikit/sza-uikit.css">
     <link rel="stylesheet" href="../style.css">
+    <script src="../assets/uikit/sza-uikit.js" defer></script>
     <script src="../assets/wave-particles.js" defer></script>
     <script src="../site.js" defer></script>
   </head>
@@ -150,7 +143,7 @@
 
     <header class="site-header">
       <a class="brand" href="../de/">
-        <img src="../assets/streamsplayer-icon-256.png" alt="" width="30" height="30">
+        <img src="../help/product-96.png" alt="Symbol von STREAMS Player" width="30" height="30">
         <span>STREAMS Player<span class="brand-dot">.</span></span>
       </a>
       <nav class="header-links" aria-label="Hauptnavigation">
@@ -162,8 +155,8 @@
         <a href="../privacy.html" data-lang="en" lang="en" hreflang="en" title="English">EN</a>
         <a href="../uk/privacy.html" data-lang="ua" lang="uk" hreflang="uk" title="Українська">UA</a>
       </div>
-      <button class="theme-button" id="themeButton" type="button" aria-label="Farbthema wechseln"><svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12 22c5.52 0 10-4.48 10-10S17.52 2 12 2 2 6.48 2 12s4.48 10 10 10zm1-17.93c3.94.49 7 3.85 7 7.93s-3.05 7.44-7 7.93V4.07z" fill="currentColor"/></svg><span>Design</span></button>
-      <a class="button button-primary button-small" href="https://github.com/SerZhyAle/StreamsPlayer">GitHub</a>
+      <button class="theme-btn" id="themeButton" type="button" aria-label="Farbthema wechseln" title="Farbthema wechseln"><svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12 22c5.52 0 10-4.48 10-10S17.52 2 12 2 2 6.48 2 12s4.48 10 10 10zm1-17.93c3.94.49 7 3.85 7 7.93s-3.05 7.44-7 7.93V4.07z" fill="currentColor"/></svg></button>
+      <a class="btn" href="https://github.com/SerZhyAle/StreamsPlayer">GitHub-Quellcode<svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M19,19H5V5h7V3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2v-7h-2v7zM14,3v2h3.59l-9.83,9.83 1.41,1.41L19,6.41V10h2V3h-7z" fill="currentColor"/></svg></a>
     </header>
     <nav class="container language-row" aria-label="Sprache der Website">
       <ul class="language-list">
@@ -188,9 +181,7 @@
       <div class="privacy-card">
         <section class="privacy-section">
           <h2>Netzwerkzugriff</h2>
-          <p>Die Anwendung verbindet sich nur auf Ihre Aktion hin und nur mit dem Ort, den diese Aktion erfordert: dem öffentlichen Stream-Katalog und dem optionalen Vorschau-Paket auf GitHub beim Importieren oder Annehmen; dem Anbieter eines Streams, den Sie abspielen, aufnehmen oder für den Sie «Über den Kanal» öffnen, oder dessen Videovorschau im Rastermodus aktualisiert wird; einem Telefon oder einer Uhr mit Fast Media Sorter &amp; Organizer for Android in Ihrem lokalen Netzwerk; und, nur wenn Sie diese in den Einstellungen auf der Seite «Wiedergabe» anfordern, den optionalen FFmpeg-Bibliotheken für die FlyleafLib-Engine von GitHub (BtbN/FFmpeg-Builds). Jede Anfrage geht direkt an dieses Ziel und unterliegt dessen Richtlinien; keine läuft über einen vom Autor betriebenen Dienst. Ein TV-Programm wird nur von der Adresse heruntergeladen, die Sie selbst in den Einstellungen auf der Seite «Bibliothek» eingeben, jeweils einmal beim Drücken von «Programm herunterladen» und niemals im Hintergrund. Die optionale Austauschquelle in den Austauschserver-Einstellungen verbindet sich über TLS mit Ihrem eigenen Server. Zur Registrierung sendet sie Anmeldename und Passwort oder Kopplungscode, danach Geräteidentität, Produktversion, Empfangsfähigkeiten und Gerätetoken. Solange sie aktiviert ist, hält sie eine Kontrollverbindung mit Lebenszeichen und Wiederverbindung; Deaktivieren schließt sie. Importieren Sie eine Verbindungszeichenfolge oder Datei in den Austauschserver-Einstellungen oder fügen Sie sie im Hauptfenster ein. Sie enthält die Serveradresse und einen optionalen Zertifikatfingerabdruck, kein Geheimnis. Lesen füllt nur das Formular. Prüfen Sie die Adresse vor jeder Registrierung mit Passwort oder Kopplungscode; beides wird nicht gespeichert. Ein mitgelieferter Fingerabdruck muss ohne Rückfrage übereinstimmen. Ohne ihn bestätigen Sie den Fingerabdruck vor der Registrierung; spätere Zertifikatänderungen brauchen Ihre Zustimmung. Kein lokaler Agent oder zweites Programm ist nötig.  Läuft eine Übertragung über Ihren Austauschserver mit gepinntem Zertifikat, leitet ein temporärer lokaler Proxy auf 127.0.0.1 genau diesen einen Stream weiter; er existiert nur, während die Broadcast läuft, und ist nur von diesem Gerät aus erreichbar. Übertragen: Die Anwendung kann vier Quellen dieses PCs live senden - ein von Ihnen gewähltes Mikrofon, den Klang, den der PC wiedergibt, einen von Ihnen gewählten Monitor als Ganzes und eine von Ihnen gewählte Kamera, wobei Bildschirm und Kamera jeweils einen Ton (das Mikrofon oder den Systemton) in derselben Übertragung mitführen können - an den Exchange-Server Ihres eigenen Kontos oder über Ihr lokales Netzwerk, und zwar nur, wenn Sie es in den Einstellungen erlauben und jede Quelle selbst starten; bis dahin ist es aus, es wird nichts aufgezeichnet, solange es aus ist, und während eine Quelle live ist, wird die Schaltfläche „Übertragung“ im Hauptfenster rot, und das Fenster „Übertragung“ mit einem Stopp für jede Quelle nennt den Monitor oder die Kamera, die live ist. Das Video ist H.264 mit bis zu 1280x720 bei 30 Bildern pro Sekunde, etwa 2 Mbit/s, erzeugt vom eigenen Encoder von Windows; es wird keine Komponente hinzugefügt. Alles auf dem gewählten Monitor wird gesendet, auch Benachrichtigungen und Passwörter, und von Windows geschützte Inhalte können leer erscheinen. Ein PC, der nur als Gast bei einem Server angemeldet ist, überträgt nicht. Hörer verbinden sich über Ihr lokales Netzwerk, wenn Sie es aktivieren, oder über Ihren Austauschserver. Sie können die Zahl der Hörer begrenzen. Jeder direkt verbundene Hörer nutzt den Upload dieses PCs; über den Austauschserver sendet dieser PC eine Kopie für alle Hörer. Ein Link, eine Datei oder ein QR-Code der Übertragung, die Sie weitergeben, trägt den Titel, die Adressen und die Schlüssel, die die Übertragung öffnen, und nie das Passwort. In den Einstellungen wählen Sie, wie das Passwort entsteht: zufällig für jede Übertragung (Standard), von Ihnen festgelegt (1 bis 64 Zeichen, nur im Windows-Geheimnisspeicher Ihres Windows-Kontos abgelegt) oder keines - dann kann jeder, der den Link erhält, zusehen und zuhören. Eine Änderung während der Übertragung widerruft das bisherige Passwort sofort. Das Menü „Teilen“ des Fensters „Übertragung“ kopiert den Link, kopiert das Passwort, zeigt den Link als QR-Code zum Scannen mit einem Telefon und speichert die Deskriptordatei. Behandeln Sie den Link als Geheimnis und geben Sie ihn nur an Personen weiter, die Sie auswählen. Das Verzeichnis Ihres Kontos trägt diese Schlüssel in einer verschlüsselten Box.
-
-Klicken Sie im 64-Bit-Betrachter mit der rechten Maustaste auf ein Video, eine Audiodatei oder deren Ordner und wählen Sie die Übertragung. Share Manager exportiert eine .spres-Datei, einen QR-Code oder einen Schnelllink für StreamsPlayer. Ein Ordner wird zu einem Kanal mit einer festen Wiedergabeliste; Aktualisieren ersetzt die Liste, Widerrufen deaktiviert den Link. Das HTTP-Gateway hat einen eigenen Schalter und ist standardmäßig aus. Jeder Token erlaubt nur das Lesen einer Übertragung, gewöhnlich für 24 Stunden. HTTP ist unverschlüsselt: Geben Sie das Dokument privat weiter und aktivieren Sie den Internetzugang nur bei Bedarf.</p>
+          <p>Die Anwendung verbindet sich nur auf Ihre Aktion hin und nur mit dem Ort, den diese Aktion erfordert: dem öffentlichen Stream-Katalog und dem optionalen Vorschau-Paket auf GitHub beim Importieren oder Annehmen; dem Anbieter eines Streams, den Sie abspielen, aufnehmen oder für den Sie «Über den Kanal» öffnen, oder dessen Videovorschau im Rastermodus aktualisiert wird; einem Telefon oder einer Uhr mit Fast Media Sorter &amp; Organizer for Android in Ihrem lokalen Netzwerk; und, nur wenn Sie diese in den Einstellungen auf der Seite «Wiedergabe» anfordern, den optionalen FFmpeg-Bibliotheken für die FlyleafLib-Engine von GitHub (BtbN/FFmpeg-Builds). Jede Anfrage geht direkt an dieses Ziel und unterliegt dessen Richtlinien; keine läuft über einen vom Autor betriebenen Dienst. Ein TV-Programm wird nur von der Adresse heruntergeladen, die Sie selbst in den Einstellungen auf der Seite «Bibliothek» eingeben, jeweils einmal beim Drücken von «Programm herunterladen» und niemals im Hintergrund. Die optionale Austauschquelle in den Austauschserver-Einstellungen verbindet sich über TLS mit Ihrem eigenen Server. Zur Registrierung sendet sie Anmeldename und Passwort oder Kopplungscode, danach Geräteidentität, Produktversion, Empfangsfähigkeiten und Gerätetoken. Solange sie aktiviert ist, hält sie eine Kontrollverbindung mit Lebenszeichen und Wiederverbindung; Deaktivieren schließt sie. Importieren Sie eine Verbindungszeichenfolge oder Datei in den Austauschserver-Einstellungen oder fügen Sie sie im Hauptfenster ein. Sie enthält die Serveradresse und einen optionalen Zertifikatfingerabdruck, kein Geheimnis. Lesen füllt nur das Formular. Prüfen Sie die Adresse vor jeder Registrierung mit Passwort oder Kopplungscode; beides wird nicht gespeichert. Ein mitgelieferter Fingerabdruck muss ohne Rückfrage übereinstimmen. Ohne ihn bestätigen Sie den Fingerabdruck vor der Registrierung; spätere Zertifikatänderungen brauchen Ihre Zustimmung. Kein lokaler Agent oder zweites Programm ist nötig.  Läuft eine Übertragung über Ihren Austauschserver mit gepinntem Zertifikat, leitet ein temporärer lokaler Proxy auf 127.0.0.1 genau diesen einen Stream weiter; er existiert nur, während die Broadcast läuft, und ist nur von diesem Gerät aus erreichbar. Übertragen: Die Anwendung kann vier Quellen dieses PCs live senden - ein von Ihnen gewähltes Mikrofon, den Klang, den der PC wiedergibt, einen von Ihnen gewählten Monitor als Ganzes und eine von Ihnen gewählte Kamera, wobei Bildschirm und Kamera jeweils einen Ton (das Mikrofon oder den Systemton) in derselben Übertragung mitführen können - an den Exchange-Server Ihres eigenen Kontos oder über Ihr lokales Netzwerk, und zwar nur, wenn Sie es in den Einstellungen erlauben und jede Quelle selbst starten; bis dahin ist es aus, es wird nichts aufgezeichnet, solange es aus ist, und während eine Quelle live ist, wird die Schaltfläche „Übertragung“ im Hauptfenster rot, und das Fenster „Übertragung“ mit einem Stopp für jede Quelle nennt den Monitor oder die Kamera, die live ist. Das Video ist H.264 mit bis zu 1280x720 bei 30 Bildern pro Sekunde, etwa 2 Mbit/s, erzeugt vom eigenen Encoder von Windows; es wird keine Komponente hinzugefügt. Alles auf dem gewählten Monitor wird gesendet, auch Benachrichtigungen und Passwörter, und von Windows geschützte Inhalte können leer erscheinen. Ein PC, der nur als Gast bei einem Server angemeldet ist, überträgt nicht. Hörer verbinden sich über Ihr lokales Netzwerk, wenn Sie es aktivieren, oder über Ihren Austauschserver. Sie können die Zahl der Hörer begrenzen. Jeder direkt verbundene Hörer nutzt den Upload dieses PCs; über den Austauschserver sendet dieser PC eine Kopie für alle Hörer. Ein Link, eine Datei oder ein QR-Code der Übertragung, die Sie weitergeben, trägt den Titel, die Adressen und die Schlüssel, die die Übertragung öffnen, und nie das Passwort. In den Einstellungen wählen Sie, wie das Passwort entsteht: zufällig für jede Übertragung (Standard), von Ihnen festgelegt (1 bis 64 Zeichen, nur im Windows-Geheimnisspeicher Ihres Windows-Kontos abgelegt) oder keines - dann kann jeder, der den Link erhält, zusehen und zuhören. Eine Änderung während der Übertragung widerruft das bisherige Passwort sofort. Das Menü „Teilen“ des Fensters „Übertragung“ kopiert den Link, kopiert das Passwort, zeigt den Link als QR-Code zum Scannen mit einem Telefon und speichert die Deskriptordatei. Behandeln Sie den Link als Geheimnis und geben Sie ihn nur an Personen weiter, die Sie auswählen. Das Verzeichnis Ihres Kontos trägt diese Schlüssel in einer verschlüsselten Box.</p>
         </section>
         <section class="privacy-section" id="exchange">
           <h2>Austauschserver, Übertragen und Verschlüsselung</h2>
@@ -201,13 +192,13 @@ Klicken Sie im 64-Bit-Betrachter mit der rechten Maustaste auf ein Video, eine A
           <p>Die Kamera dieses PCs wird auf zwei Arten benutzt, jede nur für eines. Erstens: um einen Verbindungs-QR zu lesen, wenn Sie in den Einstellungen auf „Mit der Kamera scannen“ drücken. Solange das Scan-Fenster geöffnet ist, wird das Bild nur im Arbeitsspeicher angesehen, um den QR zu finden; es wird nie gespeichert, gesendet oder protokolliert, und die Kamera wird freigegeben, sobald das Fenster geschlossen wird. Meldet Windows keine Kamera, wird diese Schaltfläche nicht angeboten. Zweitens wird das Bild der gewählten Kamera übertragen. Sie können die Übertragung im Fenster „Übertragung“ oder mit „broadcast start --source camera“ starten, wenn Sie in den Einstellungen den Datenversand durch Befehle erlaubt haben. Das Bild wird auf diesem PC kodiert und als diese Übertragung gesendet, und die Kamera wird freigegeben, wenn die Übertragung endet.</p>
           <p>Dieses Programm meldet sich an und legt nie ein Konto an. Ein Konto wird in Fast Media Sorter &amp; Organizer for Android gelöscht oder indem Sie die Person bitten, die den Server betreibt; das Austauschportal erklärt, wie. Das Abmelden auf diesem Gerät entfernt dieses Gerät, nicht das Konto.</p>
           <p>Die Google-Anmeldung ist freiwillig und fordert nur drive.appdata an. Google erhält Anmelde- und API-Anfragen an accounts.google.com, oauth2.googleapis.com und www.googleapis.com. Gelesen werden nur Gerätenamen (fmsx-device-*) und Übertragungsankündigungen (fmsx-broadcast-*) in den verborgenen App-Daten. Dieser PC schreibt und erneuert seine Ankündigungen beim Senden und entfernt sie danach; Medien laufen nie über Drive. Die Liste wird nur im geöffneten, nicht minimierten Fenster abgefragt. Das Aktualisierungstoken ist für Ihren Windows-Benutzer geschützt. Die Abmeldung löscht es und fordert Google zum Widerruf auf; ein Fehler wird gemeldet. Ankündigungen bleiben ohne zusätzliche Ende-zu-Ende-Verschlüsselung in Ihrem Google-Konto.</p>
-          <div class="button-group">
-            <a class="button button-ghost button-small" href="https://serzhyale.github.io/FastMediaSorter_mob_v2/docs/media-exchange-portal/account-deletion.html">So löschen Sie ein Konto</a>
+          <div class="btn-row">
+            <a class="btn btn-ghost" href="https://serzhyale.github.io/FastMediaSorter_mob_v2/docs/media-exchange-portal/account-deletion.html">So löschen Sie ein Konto<svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M19,19H5V5h7V3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2v-7h-2v7zM14,3v2h3.59l-9.83,9.83 1.41,1.41L19,6.41V10h2V3h-7z" fill="currentColor"/></svg></a>
           </div>
         </section>
         <section class="privacy-section" id="commands">
           <h2>Befehle anderer Programme</h2>
-          <p>STREAMS Player nimmt Befehle auf der Befehlszeile von Skripten, geplanten Aufgaben, Verknüpfungen und anderen Programmen an, die auf diesem PC laufen, nur in Ihrem Windows-Konto und Ihrer Sitzung; dafür wird kein Netzwerkport geöffnet. Ein Befehl wird an die bereits laufende Kopie übergeben, und die Antwort geht an das Programm zurück, das gefragt hat. Befehle, die nur den Player steuern - anzeigen, abspielen, pausieren, fortsetzen, stoppen, schließen, die Lautstärke einstellen, einen Stream hinzufügen, eine Übertragung beenden, fragen, ob er läuft - werden immer angenommen. Befehle, die Ihre Daten lesen (auflisten, was gerade läuft), schreiben (in einen vom Aufrufer genannten Ordner aufnehmen) oder von diesem PC wegsenden (eine Übertragung des Mikrofons, des Tons, des Bildschirms oder einer Kamera starten), werden abgelehnt, bis Sie in den Einstellungen den Schalter „Anderen Programmen erlauben, STREAMS Player mit meinen Dateien, dem Bildschirm, der Zwischenablage oder dem Netzwerk arbeiten zu lassen“ einschalten. Er ist standardmäßig aus, und kein Befehl kann ihn einschalten. Eine per Befehl gestartete Übertragung braucht außerdem „Übertragen von diesem PC erlauben“ in den Einstellungen und geht nur dorthin, wohin auch der Start im Fenster „Übertragung“ selbst sie schickt - ins lokale Netzwerk und an Ihren Austauschserver, soweit die Einstellungen es erlauben; kein anderer Befehl sendet Ihre Daten von diesem PC weg.</p>
+          <p>STREAMS Player nimmt Befehle auf der Befehlszeile von Skripten, geplanten Aufgaben, Verknüpfungen und anderen Programmen an, die auf diesem PC laufen, nur in Ihrem Windows-Konto und Ihrer Sitzung; dafür wird kein Netzwerkport geöffnet. Ein Befehl wird an die bereits laufende Kopie übergeben, und die Antwort geht an das Programm zurück, das gefragt hat. Befehle, die nur den Player steuern - anzeigen, abspielen, pausieren, fortsetzen, stoppen, schließen, die Lautstärke einstellen, einen Stream hinzufügen, eine Übertragung beenden, fragen, ob er läuft - werden immer angenommen. Befehle, die Ihre Daten lesen (auflisten, was gerade läuft), schreiben (in einen vom Aufrufer genannten Ordner aufnehmen) oder von diesem PC wegsenden (eine Übertragung des Mikrofons, des Tons, des Bildschirms oder einer Kamera starten), werden abgelehnt, bis Sie in den Einstellungen den Schalter „Anderen Programmen erlauben, STREAMS Player mit meinen Dateien, dem Bildschirm, der Zwischenablage oder dem Netzwerk arbeiten zu lassen“ einschalten. Er ist standardmäßig aus, und kein Befehl kann ihn einschalten. Eine per Befehl gestartete Übertragung braucht außerdem „Übertragen von diesem PC erlauben“ in den Einstellungen und geht nur dorthin, wohin auch der Start im Fenster „Übertragung“ selbst sie schickt - ins lokale Netzwerk und an Ihren Austauschserver, soweit die Einstellungen es erlauben; kein anderer Befehl sendet Ihre Daten von diesem PC weg. Derselbe Schalter gilt auch für die Befehle, die einen Screenshot des gesamten Bildschirms in Ihren Screenshot-Ordner legen, eine Übertragungs-Ressourcendatei über ihren Pfad öffnen oder Energie und Bildschirm dieses PCs steuern. Ein Befehl von einem anderen Gerät Ihres Kontos nimmt einen eigenen Weg: Er wird erst angenommen, nachdem Sie den Empfang eingeschaltet und diesem Gerät diese Art von Befehlen erlaubt haben, und auf einen Screenshot antwortet der PC mit dem Pfad der Datei, nicht mit dem Bild. Die von GitHub geladenen oder mit winget installierten Builds können außerdem einen Terminalbefehl ausführen, den ein Gerät schickt, dem Sie diese Art erlaubt haben: Er läuft unter Ihrem Windows-Konto und nie als Administrator, seine Ausgabe geht versiegelt an dieses Gerät zurück, und sein Text bleibt vollständig im Protokoll auf diesem PC. Der Build aus dem Microsoft Store enthält ihn nicht.</p>
         </section>
         <section class="privacy-section">
           <h2>Diese Website</h2>
@@ -220,10 +211,10 @@ Klicken Sie im 64-Bit-Betrachter mit der rechten Maustaste auf ein Video, eine A
         <section class="privacy-section">
           <h2>Kontakt</h2>
           <p>Fragen können im Issue-Tracker auf GitHub gestellt oder an <span dir="ltr">sza@ukr.net</span> gesendet werden.</p>
-          <div class="button-group">
-            <a class="button button-ghost button-small" href="support.html">Support</a>
-            <a class="button button-ghost button-small" href="https://github.com/SerZhyAle/StreamsPlayer/issues">GitHub issues</a>
-            <a class="button button-primary button-small" href="mailto:sza@ukr.net">Email</a>
+          <div class="btn-row">
+            <a class="btn btn-ghost" href="support.html">Support</a>
+            <a class="btn btn-ghost" href="https://github.com/SerZhyAle/StreamsPlayer/issues">GitHub issues<svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M19,19H5V5h7V3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2v-7h-2v7zM14,3v2h3.59l-9.83,9.83 1.41,1.41L19,6.41V10h2V3h-7z" fill="currentColor"/></svg></a>
+            <a class="btn btn-primary" href="mailto:sza@ukr.net">Email</a>
           </div>
         </section>
       </div>
@@ -241,6 +232,8 @@ Klicken Sie im 64-Bit-Betrachter mit der rechten Maustaste auf ein Video, eine A
           <a href="https://serzhyale.github.io/CyrFlip/"><b>CyrFlip</b><span>Tastaturlayout-Korrektur für Windows</span></a>
           <a href="https://serzhyale.github.io/doc-html-translate/"><b>doc-html-translate</b><span>E-Book-Konverter für Windows</span></a>
           <a href="https://serzhyale.github.io/FileDO/"><b>FileDO</b><span>Speicher-Kommandozeilenwerkzeug für Windows</span></a>
+          <a href="https://serzhyale.github.io/StreamsPlayer_Android/"><b>StreamsPlayer</b><span>Stream-Player für Android und Wear OS</span></a>
+          <a href="https://serzhyale.github.io/Filler_Android/"><b>Filler</b><span>Speicherfüller für Android und Wear OS</span></a>
           <a href="https://serzhyale.github.io/OneClickRunner/"><b>OneClickRunner</b><span>Tray-Starter für Windows</span></a>
           <a href="https://serzhyale.github.io/universal-agent-kit/"><b>Universal Agent Kit</b><span>KI-Entwicklungsmethode</span></a>
           <a href="https://serzhyale.github.io/DeviceInfo_Android/"><b>DeviceInfo</b><span>Geräteinformationen für Android und Wear OS</span></a>
@@ -252,12 +245,14 @@ Klicken Sie im 64-Bit-Betrachter mit der rechten Maustaste auf ein Video, eine A
         <span>© 2026 <a href="https://sza.od.ua/">Serhii Zhyhunenko</a></span>
         <span class="footer-links">
           <a href="../de/#distribution">Download</a>
-          <a href="https://github.com/SerZhyAle/StreamsPlayer/blob/main/README.md">Dokumentation</a>
+          <a href="https://serzhyale.github.io/StreamsPlayer/de/guide.html">Dokumentation</a>
+          <a href="../help/en/index.html">Fensterhilfe</a>
           <a href="privacy.html">Datenschutz</a>
           <a href="trust.html">Installationshilfe</a>
           <a href="whats-new.html">Was ist neu</a>
           <a href="support.html">Support</a>
-          <a href="https://github.com/SerZhyAle">GitHub</a>
+          <a href="https://github.com/SerZhyAle/StreamsPlayer/issues">Problem melden</a>
+          <a href="https://github.com/SerZhyAle">SerZhyAle auf GitHub</a>
           <a dir="ltr" href="mailto:sza@ukr.net">sza@ukr.net</a>
         </span>
       </div>
@@ -265,6 +260,6 @@ Klicken Sie im 64-Bit-Betrachter mit der rechten Maustaste auf ein Video, eine A
         <p>Diese Seite wurde maschinell übersetzt und nicht von einem Muttersprachler geprüft.</p>
       </div>
     </footer>
-    <button class="to-top" id="toTop" type="button" aria-label="Nach oben"><svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,11h3v10h2V11h3l-4,-4 -4,4zM4,3v2h16V3H4z" fill="currentColor"/></svg></button>
+    <button class="to-top" id="toTop" type="button" title="Nach oben" aria-label="Nach oben"><svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,11h3v10h2V11h3l-4,-4 -4,4zM4,3v2h16V3H4z" fill="currentColor"/></svg></button>
   </body>
 </html>

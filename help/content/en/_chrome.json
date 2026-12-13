@@ -14,7 +14,18 @@
   "pillWindow": "Window",
   "pillSite": "Site",
   "pillGuide": "Guide",
-  "site": { "use": "How to use", "support": "Support", "privacy": "Privacy" , "account-deletion": "How to delete an account" },
+  "site": {
+    "guide": "Guide",
+    "guide-first-run": "First run",
+    "guide-find": "Find a channel",
+    "guide-play": "Pick, play or receive a broadcast",
+    "guide-command-line": "The command line",
+    "guide-exchange": "Exchange media between your devices",
+    "guide-logs": "Report a problem with the logs",
+    "support": "Support",
+    "privacy": "Privacy",
+    "account-deletion": "How to delete an account"
+  },
   "support": "Ask a question or report a problem",
   "footerWritten": "Written against {product} {version}, {date}.",
   "indexTitle": "Help",
@@ -26,7 +37,7 @@
   ],
   "indexWindowsHeading": "Windows",
   "indexRelated": [
-    { "site": "use", "note": "The whole task, from the first start to your own playlists." },
+    { "site": "guide", "note": "The on-site manual: install, find channels, play, use the command line and send logs." },
     { "site": "support", "note": "How to report a problem and what to send." },
     { "site": "privacy", "note": "What stays on your computer and what goes over the network." }
   ]

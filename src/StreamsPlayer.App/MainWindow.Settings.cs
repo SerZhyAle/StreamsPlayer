@@ -43,22 +43,13 @@ public partial class MainWindow
     {
         try
         {
-            var dialog = new SettingsWindow(this, RunToolsActionAsync, () => _tvSchedule, initialPage)
-            {
-                Owner = this
-            };
-            if (exchangeConnection is not null)
-            {
-                dialog.FillExchangeConnection(exchangeConnection);
-                dialog.Loaded += (_, _) => MessageBox.Show(dialog, LocalizationService.Get("ExchangeStringOpened"),
-                    LocalizationService.Get("ExchangeTitle"), MessageBoxButton.OK, MessageBoxImage.Information);
-            }
-            if (focusExchangeSignIn)
-            {
-                dialog.FocusExchangeSignIn();
-            }
-
-            dialog.ShowDialog();
+            KitSettingsShell.ShowModal(
+                this,
+                RunToolsActionAsync,
+                () => _tvSchedule,
+                initialPage,
+                exchangeConnection,
+                focusExchangeSignIn);
             if (_externalControlAfterSettings is { } showControllers)
             {
                 _externalControlAfterSettings = null;
@@ -256,6 +247,7 @@ public partial class MainWindow
         {
             CaptureKind.StreamVideo => state with { VideoRecordingFolder = folder, CaptureFoldersSchema = CaptureFolderChoices.CurrentSchema },
             CaptureKind.StreamAudio => state with { AudioRecordingFolder = folder, CaptureFoldersSchema = CaptureFolderChoices.CurrentSchema },
+            CaptureKind.Screenshot => state with { ScreenshotFolder = folder, CaptureFoldersSchema = CaptureFolderChoices.CurrentSchema },
             _ => state with { FrameFolder = folder, CaptureFoldersSchema = CaptureFolderChoices.CurrentSchema }
         });
     }

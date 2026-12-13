@@ -237,8 +237,21 @@ public partial class PlayerWindow : Window
         }
 
         RefreshWindowTitle();
+        ReservePlayerButtonWidths();
+        UiProfileService.Changed += ReservePlayerButtonWidths;
         Loaded += PlayerWindow_Loaded;
         Closed += PlayerWindow_Closed;
+    }
+
+    private void ReservePlayerButtonWidths()
+    {
+        if (_closing)
+        {
+            return;
+        }
+
+        ButtonStateWidth.Reserve(MuteButton, "Mute", "Unmute");
+        ButtonStateWidth.Reserve(FullscreenButton, "Fullscreen", "ExitFullscreen");
     }
 
     internal void ApplyAudioOutputSettings(string? deviceId, AudioChannelMode channelMode)
@@ -268,6 +281,7 @@ public partial class PlayerWindow : Window
         RefreshSignalHealthText(); // SP-0045: the stripe's tooltip is assigned, not bound, so it replays here
         RefreshInterruptionNotice(); // SP-0072: same reason - one of its states carries numbers
         ApplyNowPlaying(); // SP-0073: same reason - the line wraps untranslated broadcast text in a translated one
+        ReservePlayerButtonWidths();
     }
 
     // Stream name first so the taskbar button identifies the broadcast even when heavily truncated.
@@ -1441,6 +1455,7 @@ public partial class PlayerWindow : Window
     internal void ApplyControlsPin(bool pinned)
     {
         _controlsPinned = pinned;
+        PinControlsButton.IsChecked = pinned;
         PinControlsButton.Style = (Style)FindResource(pinned
             ? "PlayerOverlayControlsPinnedGlyphButton"
             : "PlayerOverlayControlsUnpinnedGlyphButton");
@@ -1507,6 +1522,7 @@ public partial class PlayerWindow : Window
     private void PlayerWindow_Closed(object? sender, EventArgs e)
     {
         _closing = true; // stop any pending background reconnect
+        UiProfileService.Changed -= ReservePlayerButtonWidths;
         _sessionCts.Cancel(); // abort any in-flight recovery backoff so the old stream never restarts
         StopFollowingBroadcast(); // SP-0250: the directory is followed only while a window plays
         _wake?.Dispose(); // release the idle-sleep + display hold for this video session

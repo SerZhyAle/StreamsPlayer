@@ -29,6 +29,8 @@
     <PackageReference Include="VideoLAN.LibVLC.Windows" Version="3.0.23.1" />
     <!-- SP-0221: reads the connection QR out of a picture (managed, Apache-2.0, no native binary). -->
     <PackageReference Include="ZXing.Net" Version="0.16.10" />
+    <!-- STRWIN-0353 (Q340-1): shared SZA Windows UI kit consumed as a pinned versioned package from packages/uikit. -->
+    <PackageReference Include="Sza.UiKit" Version="0.6.0" />
   </ItemGroup>
 
   <!-- The country flags of the catalog's country facet (CountryFlags). Compiled into the assembly so they
@@ -49,7 +51,7 @@
        executable as help\<locale>\<page>.html. The zip, the installer and the MSIX are all made from one publish
        folder, so this one item reaches the three of them; HelpService looks in AppContext.BaseDirectory\help. -->
   <ItemGroup>
-    <Content Include="..\..\docs\help\**\*.html;..\..\docs\help\*.css;..\..\docs\help\*.png"
+    <Content Include="..\..\docs\help\**\*.html;..\..\docs\help\**\*.css;..\..\docs\help\**\*.js;..\..\docs\help\*.png"
              Link="help\%(RecursiveDir)%(Filename)%(Extension)"
              CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
@@ -101,6 +103,8 @@
          the WPF Application and its dictionaries exist. App.xaml stays the ApplicationDefinition; its generated Main is
          simply not the one that runs. -->
     <StartupObject>StreamsPlayer.App.Program</StartupObject>
+    <!-- STRWIN-0320 (WINDOWS-UI section 5, APP-SETTINGS rule 7): embed PerMonitorV2 DPI awareness in the executable. -->
+    <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon Condition="Exists('..\..\assets\streamsplayer.ico')">..\..\assets\streamsplayer.ico</ApplicationIcon>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

@@ -1,5 +1,5 @@
 {
-  "source": "DEVICE-EXCHANGE 1.5 section 9 items CZ (messages) and CY (ladder), the amendment of 2026-10-17 (format-unsupported), 1.12 item EP (settings refusals) and the amendment of 2026-10-26 item DY (ended); SP-0225, SP-0260, SP-0281",
+  "source": "DEVICE-EXCHANGE 1.5 section 9 items CZ (messages) and CY (ladder), the amendment of 2026-10-17 (format-unsupported), 1.12 item EP (settings refusals), the amendment of 2026-10-26 item DY (ended), and 1.34 section 58 item HQ (certificate-not-named, step 13); SP-0225, SP-0260, SP-0281, STRWIN-0372",
   "rows": [
     {
       "code": "bad-credentials",
@@ -232,6 +232,14 @@
       "en": "The broadcast has ended.",
       "ru": "Трансляция закончилась.",
       "uk": "Трансляція закінчилася."
+    },
+    {
+      "code": "certificate-not-named",
+      "kind": "local",
+      "step": "invitation",
+      "en": "This is not the server the connection was made for.",
+      "ru": "Это не тот сервер, для которого сделано это подключение.",
+      "uk": "Це не той сервер, для якого створено це підключення."
     }
   ],
   "steps": [
@@ -335,9 +343,9 @@
       "number": 13,
       "id": "invitation",
       "applies": "any",
-      "en": "Check the invitation or ask for a new one: each works once, and this one may be wrong, used or withdrawn.",
-      "ru": "Проверьте приглашение или попросите новое: каждое работает один раз, а это может быть неверным, уже использованным или отозванным.",
-      "uk": "Перевірте запрошення або попросіть нове: кожне працює один раз, а це може бути неправильним, уже використаним або відкликаним."
+      "en": "Check the invitation or ask for a new one: this one may be wrong, already used or withdrawn.",
+      "ru": "Проверьте приглашение или попросите новое: это может быть неверным, уже использованным или отозванным.",
+      "uk": "Перевірте запрошення або попросіть нове: це може бути неправильним, уже використаним або відкликаним."
     },
     {
       "number": 14,

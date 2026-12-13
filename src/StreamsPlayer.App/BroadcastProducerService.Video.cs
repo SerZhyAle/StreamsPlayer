@@ -100,6 +100,7 @@ internal sealed partial class BroadcastProducerService
             capture.Failed += failure => OnCaptureFailed(state, failure);
         }
         lan.LanListenerCountChanged += count => OnLanListenerCount(state, count);
+        lan.ListenerAdmitted += video.RequestKeyframe;
         Changed?.Invoke();
         if (!Settings.Allowed || IsGuestOnly)
         {

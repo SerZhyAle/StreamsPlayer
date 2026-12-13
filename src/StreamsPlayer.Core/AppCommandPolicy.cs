@@ -60,6 +60,9 @@ public static class AppCommandMessages
 {
     public const string Product = "STREAMS Player";
 
+    /// <summary>ABOUT-PAGE 1.1 rule 6: author credit line printed in the command-line help/command list.</summary>
+    public const string AuthorLine = "Author: Serhii Zhyhunenko - https://sza.od.ua";
+
     private const int MaximumEchoLength = 40;
 
     public static string UnknownVerb(string verb) =>
@@ -71,6 +74,8 @@ public static class AppCommandMessages
     public static string MissingValue(string option) => $"The option --{option} needs a value.";
 
     public static string MissingOption(string option, string verb) => $"The command \"{verb}\" needs the option --{option}.";
+
+    public static string RepeatedOption(string option, string verb) => $"The command \"{verb}\" takes the option --{option} once.";
 
     public static string BadValue(string option, string kind) =>
         $"The value of --{option} is not a valid {kind}.";
@@ -92,6 +97,22 @@ public static class AppCommandMessages
     public const string NothingToQuit = Product + " is not running; there was nothing to close.";
 
     public const string Busy = Product + " is busy - a dialog is open or it is closing; try again when it is free.";
+
+    /// <summary>STRWIN-0341 / REMOTE-CONTROL rule 12: a second power request while one countdown stands.</summary>
+    public const string BusyPower = "A power action is already waiting on this device; cancel it or let it finish.";
+
+    /// <summary>STRWIN-0341 / rule 22: a power action ran.</summary>
+    public static string PowerDone(string action) => $"The device was asked to {action}, and it accepted.";
+
+    /// <summary>STRWIN-0341 / rule 22: submitted, completion cannot be observed across suspend or shutdown.</summary>
+    public static string PowerAccepted(string action) => $"The device accepted the request to {action}.";
+
+    /// <summary>STRWIN-0341 / rule 22: the OS or a blocking application refused; nothing was forced.</summary>
+    public static string PowerFailed(string action) => $"The device refused to {action}; nothing was forced.";
+
+    /// <summary>The cancellable countdown has no place on the screen, so the action is not taken (section 5b).</summary>
+    public static string PowerNotShown(string action) =>
+        $"The device did not {action}: it cannot show the countdown a person could stop.";
 
     public const string NotResponding = Product + " did not take the command in time; it may be busy.";
 

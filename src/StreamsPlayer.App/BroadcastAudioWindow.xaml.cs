@@ -1,5 +1,8 @@
 using System.Windows;
+using System.Windows.Controls;
 using StreamsPlayer.Core;
+using Sza.UiKit.Lists;
+using Sza.UiKit.Model;
 
 namespace StreamsPlayer.App;
 
@@ -20,7 +23,14 @@ public partial class BroadcastAudioWindow : Window
     internal BroadcastAudioWindow(StreamChannel channel, BroadcastAudioSession session, int volume)
     {
         InitializeComponent();
+        KitDialogHelper.ApplyKitDialogSurface(this);
+        TitleText.SetResourceReference(TextBlock.ForegroundProperty, "Theme.TextPrimary");
+        StateText.SetResourceReference(TextBlock.ForegroundProperty, "Theme.TextMuted");
+        RecordingText.SetResourceReference(TextBlock.ForegroundProperty, "Theme.TextMuted");
+        VolumeSlider.SetResourceReference(FrameworkElement.StyleProperty, "Kit.Slider");
         _session = session;
+        // After the session: the menu asks every command whether it can run while it is being built.
+        ContextMenu = BuildAudioContextMenu();
         _title = StreamTitleFormatter.Display(channel.Title);
         Title = _title;
         TitleText.Text = _title;
@@ -71,7 +81,69 @@ public partial class BroadcastAudioWindow : Window
     }
 
     /// <summary>APP-SETTINGS rule 5: the state line is formatted in code, so a language switch re-renders it (SP-0247).</summary>
-    internal void RefreshLocalization() => Refresh();
+    internal void RefreshLocalization()
+    {
+        ContextMenu = BuildAudioContextMenu();
+        Refresh();
+    }
+
+    /// <summary>
+    /// The kit asks <c>Visible</c> once, while it builds the menu, and <c>CanRun</c> at every opening, so a command whose
+    /// turn comes and goes is always in the menu and is only dimmed.
+    /// </summary>
+    private ContextMenu BuildAudioContextMenu() =>
+        KitMenus.Create(
+        [
+            new KitCommand("play", LocalizationService.Get("Play"), _ =>
+            {
+                _session.Start();
+                return Task.CompletedTask;
+            })
+            {
+                Glyph = "media.play",
+                Rank = CommandRank.Primary,
+                LiveCaption = () => LocalizationService.Get(
+                    _session.State == BroadcastLegState.Ended ? "BroadcastReconnect" : "Play"),
+                CanRun = _ => !_session.IsActive
+            },
+            new KitCommand("stop", LocalizationService.Get("Stop"), _ =>
+            {
+                _session.Stop();
+                return Task.CompletedTask;
+            })
+            {
+                Glyph = "media.stop",
+                CanRun = _ => _session.IsActive
+            },
+            new KitCommand("record", LocalizationService.Get("Record"), _ =>
+            {
+                Record_Click(this, new RoutedEventArgs());
+                return Task.CompletedTask;
+            })
+            {
+                Glyph = "media.record",
+                LiveCaption = () => LocalizationService.Get(_session.IsRecording ? "StopRecord" : "Record"),
+                CanRun = _ => RecordButton.IsEnabled
+            },
+            new KitCommand("diagnose", LocalizationService.Get("ExchangeDiagnose"), _ =>
+            {
+                Diagnose_Click(this, new RoutedEventArgs());
+                return Task.CompletedTask;
+            })
+            {
+                Glyph = "app.settings",
+                CanRun = _ => DiagnoseButton.Visibility == Visibility.Visible
+            },
+            new KitCommand("close", LocalizationService.Get("Close"), _ =>
+            {
+                Close();
+                return Task.CompletedTask;
+            })
+            {
+                Glyph = "action.cancel",
+                StartsGroup = true
+            }
+        ]);
 
     private void Refresh()
     {

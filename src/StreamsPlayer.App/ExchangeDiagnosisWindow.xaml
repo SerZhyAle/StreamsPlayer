@@ -1,7 +1,8 @@
 <Window x:Class="StreamsPlayer.App.ExchangeDiagnosisWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        FlowDirection="{DynamicResource UiFlowDirection}" Title="{DynamicResource ExchangeDiagnosisTitle}" Width="560"
+        xmlns:local="clr-namespace:StreamsPlayer.App"
+        FlowDirection="{DynamicResource UiFlowDirection}" FontSize="{DynamicResource UiFontSize}" Title="{DynamicResource ExchangeDiagnosisTitle}" Width="560"
         SizeToContent="Height" MinHeight="260" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner" Background="{DynamicResource WindowBackground}">
     <StackPanel Margin="18">
@@ -28,7 +29,7 @@
             </StackPanel>
         </Expander>
         <WrapPanel HorizontalAlignment="Right" Margin="0,12,0,0">
-            <Button Style="{StaticResource SettingsLinkButton}" Content="{DynamicResource MediaExchange}" Click="ExchangeHelp_Click"
+            <local:LinkButton Style="{StaticResource SettingsLinkButton}" Content="{DynamicResource MediaExchange}" Click="ExchangeHelp_Click"
                     ToolTip="{DynamicResource MediaExchangeTip}" AutomationProperties.Name="{DynamicResource MediaExchange}" Margin="4,3" />
             <Button x:Name="NextButton" Style="{StaticResource SettingsGlyphButton}" Content="{DynamicResource ExchangeDiagnosisNext}"
                     Click="Next_Click" Margin="4,3" Visibility="Collapsed" />

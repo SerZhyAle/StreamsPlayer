@@ -4,14 +4,15 @@
     build-site.ps1. Every function is pure: it returns the text and writes nothing, so tools/site/Test-SiteDiscovery.ps1
     can run it against a fixture.
 
-    Not emitted, on purpose (PAGE-CONTENT: no claim the page cannot demonstrate; SITE-EXPERIENCE rule 13: no page
-    names a version it did not render from the landing's source):
-      softwareVersion                    the landing resolves its release at run time
+    Not emitted, on purpose (PAGE-CONTENT: no claim the page cannot demonstrate):
       aggregateRating / ratingValue      the product has no rating it can demonstrate
+
+    Emitted from tools/site/release-manifest.json on the landing (SITE-EXPERIENCE 0.6 rule 13, STRWIN-0039 Assumed F63/F3):
+      softwareVersion                    passed via -SoftwareVersion on SoftwareApplication only
 
     Dot-source it:
         . "$PSScriptRoot/SiteDiscovery.ps1"
-        $json = Get-JsonLd -Page $page -Pages $pages -Deck $deck -Language $language -Canonical $canonical -BaseUrl $BaseUrl -ScreenshotDirectory $dir
+        $json = Get-JsonLd -Page $page -Pages $pages -Deck $deck -Language $language -Canonical $canonical -BaseUrl $BaseUrl -ScreenshotDirectory $dir -SoftwareVersion $release.Version
         $sitemap = New-SitemapXml -Pages $pages -Languages $languages -BaseUrl $BaseUrl
 #>
 
@@ -64,12 +65,18 @@ function Get-JsonLd {
         [Parameter(Mandatory)] [string] $Canonical,
         [Parameter(Mandatory)] [string] $BaseUrl,
         # docs/assets/screens, where tools/site/export-site-screenshots.ps1 writes grid-<dictionary-code>.jpg.
-        [Parameter(Mandatory)] [string] $ScreenshotDirectory
+        [Parameter(Mandatory)] [string] $ScreenshotDirectory,
+        # STRWIN-0039 F3 (SITE-EXPERIENCE 0.6 rule 13): release version from release-manifest.json for SoftwareApplication.
+        [string] $SoftwareVersion = ''
     )
 
     $name = $Deck.Values["title-$($Page.Name)"]
     $description = $Deck.Values["description-$($Page.Name)"]
     $inLanguage = Get-HrefLang -Language $Language
+    # STRWIN-0039 F17 (owner quiz decision 2026-12-02): the site's own name follows its locale's deck - the
+    # RU and UK pages carry their localized name here too, not only in titles and descriptions. A deck that
+    # predates the key (the discovery fixture, an older caller) keeps the English name.
+    $siteName = if ($Deck.Values.Contains('site-name')) { [string] $Deck.Values['site-name'] } else { 'STREAMS Player' }
 
     if ($Page.Name -eq 'home') {
         $screenshotFile = "grid-$($Language.DictionaryCode).jpg"
@@ -91,7 +98,7 @@ function Get-JsonLd {
         $data = [ordered]@{
             '@context'            = 'https://schema.org'
             '@type'               = 'SoftwareApplication'
-            'name'                = 'STREAMS Player'
+            'name'                = $siteName
             'description'         = $description
             'url'                 = $Canonical
             'inLanguage'          = $inLanguage
@@ -99,17 +106,20 @@ function Get-JsonLd {
             'screenshot'          = "${BaseUrl}assets/screens/$screenshotFile"
             'applicationCategory' = 'MultimediaApplication'
             'operatingSystem'     = 'Windows'
-            # A durable address - the newest release, whichever it is - never a versioned asset.
-            'downloadUrl'         = "$repository/releases/latest"
-            # SP-0259: the store page installs it signed and updates it; the same address the landing links.
-            'installUrl'          = 'https://apps.microsoft.com/detail/9NBTD5SXB8TB'
-            'releaseNotes'        = $related['whatsnew']
-            'softwareHelp'        = [ordered]@{ '@type' = 'CreativeWork'; 'url' = $related['support'] }
-            'isAccessibleForFree' = $true
-            'license'             = "$repository/blob/main/LICENSE"
-            'author'              = [ordered]@{ '@type' = 'Person'; 'name' = 'Serhii Zhyhunenko'; 'url' = 'https://github.com/SerZhyAle' }
-            'offers'              = [ordered]@{ '@type' = 'Offer'; 'price' = '0'; 'priceCurrency' = 'USD' }
         }
+        if (-not [string]::IsNullOrWhiteSpace($SoftwareVersion)) {
+            $data['softwareVersion'] = $SoftwareVersion
+        }
+        # A durable address - the newest release, whichever it is - never a versioned asset.
+        $data['downloadUrl'] = "$repository/releases/latest"
+        # SP-0259: the store page installs it signed and updates it; the same address the landing links.
+        $data['installUrl'] = 'https://apps.microsoft.com/detail/9NBTD5SXB8TB'
+        $data['releaseNotes'] = $related['whatsnew']
+        $data['softwareHelp'] = [ordered]@{ '@type' = 'CreativeWork'; 'url' = $related['support'] }
+        $data['isAccessibleForFree'] = $true
+        $data['license'] = "$repository/blob/main/LICENSE"
+        $data['author'] = [ordered]@{ '@type' = 'Person'; 'name' = 'Serhii Zhyhunenko'; 'url' = 'https://github.com/SerZhyAle' }
+        $data['offers'] = [ordered]@{ '@type' = 'Offer'; 'price' = '0'; 'priceCurrency' = 'USD' }
     } else {
         $data = [ordered]@{
             '@context'    = 'https://schema.org'
@@ -118,7 +128,7 @@ function Get-JsonLd {
             'description' = $description
             'url'         = $Canonical
             'inLanguage'  = $inLanguage
-            'isPartOf'    = [ordered]@{ '@type' = 'WebSite'; 'name' = 'STREAMS Player'; 'url' = $BaseUrl }
+            'isPartOf'    = [ordered]@{ '@type' = 'WebSite'; 'name' = $siteName; 'url' = $BaseUrl }
         }
     }
 

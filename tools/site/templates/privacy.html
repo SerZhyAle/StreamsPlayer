@@ -11,7 +11,7 @@
 
     <header class="site-header">
       <a class="brand" href="{{page.home}}">
-        <img src="{{page.base}}assets/streamsplayer-icon-256.png" alt="" width="30" height="30">
+        <img src="{{page.base}}help/product-96.png" alt="{{t.icon-alt}}" width="30" height="30">
         <span>STREAMS Player<span class="brand-dot">.</span></span>
       </a>
       <nav class="header-links" aria-label="{{t.nav-label}}">
@@ -19,8 +19,8 @@
         <a class="header-link" href="{{page.privacy}}" aria-current="page">{{t.nav-privacy}}</a>
       </nav>
 {{include:switcher}}
-      <button class="theme-button" id="themeButton" type="button" aria-label="{{t.theme-label}}">{{glyph:app.theme}}<span>{{t.theme-name}}</span></button>
-      <a class="button button-primary button-small" href="https://github.com/SerZhyAle/StreamsPlayer">{{t.header-github}}</a>
+      <button class="theme-btn" id="themeButton" type="button" aria-label="{{t.theme-label}}" title="{{t.theme-label}}">{{glyph:app.theme}}</button>
+      <a class="btn" href="https://github.com/SerZhyAle/StreamsPlayer">{{t.header-github}}{{glyph:nav.open-external}}</a>
     </header>
 {{include:languagerow}}
 
@@ -43,8 +43,8 @@
           <p>{{t.privacy-exchange-camera}}</p>
           <p>{{t.privacy-exchange-account}}</p>
           <p>{{t.privacy-drive}}</p>
-          <div class="button-group">
-            <a class="button button-ghost button-small" href="{{page.exchangeAccountDeletion}}">{{t.privacy-exchange-portal}}</a>
+          <div class="btn-row">
+            <a class="btn btn-ghost" href="{{page.exchangeAccountDeletion}}">{{t.privacy-exchange-portal}}{{glyph:nav.open-external}}</a>
           </div>
         </section>
         <section class="privacy-section" id="commands">
@@ -62,10 +62,10 @@
         <section class="privacy-section">
           <h2>{{t.privacy-contact-title}}</h2>
           <p>{{t.privacy-contact}}</p>
-          <div class="button-group">
-            <a class="button button-ghost button-small" href="{{page.support}}">{{t.nav-support}}</a>
-            <a class="button button-ghost button-small" href="https://github.com/SerZhyAle/StreamsPlayer/issues">GitHub issues</a>
-            <a class="button button-primary button-small" href="mailto:{{contact.email}}">Email</a>
+          <div class="btn-row">
+            <a class="btn btn-ghost" href="{{page.support}}">{{t.nav-support}}</a>
+            <a class="btn btn-ghost" href="https://github.com/SerZhyAle/StreamsPlayer/issues">GitHub issues{{glyph:nav.open-external}}</a>
+            <a class="btn btn-primary" href="mailto:{{contact.email}}">Email</a>
           </div>
         </section>
       </div>

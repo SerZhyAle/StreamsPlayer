@@ -69,6 +69,7 @@ public sealed class CatalogCountriesTests
     [InlineData("Neverland")]
     [InlineData("XYZ")]
     [InlineData("D3")]
+    [InlineData("ZZ")]
     public void ToCode_AnswersNullForWhatItCannotResolve(string? value) =>
         Assert.Null(CatalogCountries.ToCode(value));
 }

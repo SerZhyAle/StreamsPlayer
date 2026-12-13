@@ -1,11 +1,12 @@
 using System.IO;
 using System.Windows;
+using Microsoft.Win32;
 using StreamsPlayer.Core;
 
 namespace StreamsPlayer.App;
 
 /// <summary>
-/// SP-0231 (<c>UI-SIZING</c> 1.1): holds the interface profile the user chose and publishes the measurements
+/// SP-0231 (<c>UI-SIZING</c> 1.5): holds the interface profile the user chose and publishes the measurements
 /// every covered component shares as application resources.
 /// </summary>
 /// <remarks>
@@ -18,11 +19,18 @@ namespace StreamsPlayer.App;
 /// </remarks>
 public static class UiProfileService
 {
+    private const string AccessibilityKey = @"Software\Microsoft\Accessibility";
+    private const string TextScaleFactorValue = "TextScaleFactor";
+
     private static UiProfileStore? _store;
+    private static double _textScale = 1.0;
 
     public static UiProfile Current { get; private set; } = UiProfile.Default;
 
     public static UiMetrics Metrics { get; private set; } = UiMetricsResolver.Resolve(UiProfile.Default);
+
+    /// <summary>The OS text-scale multiplier read at startup (1.0 when unset or out of bounds).</summary>
+    public static double TextScale => _textScale;
 
     /// <summary>
     /// Raised on the UI thread after the resources were replaced. A window that sizes itself from the profile
@@ -34,7 +42,26 @@ public static class UiProfileService
     public static void Initialize(string dataDirectory)
     {
         _store = new UiProfileStore(dataDirectory);
+        _textScale = ReadSystemTextScale();
         Set(_store.LoadSync());
+    }
+
+    private static double ReadSystemTextScale()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(AccessibilityKey);
+            if (key?.GetValue(TextScaleFactorValue) is int percent and >= 100 and <= 500)
+            {
+                return percent / 100.0;
+            }
+        }
+        catch (Exception exception)
+        {
+            HandlerBoundary.Report(nameof(UiProfileService), exception, notifyUser: false);
+        }
+
+        return 1.0;
     }
 
     /// <summary>
@@ -74,7 +101,7 @@ public static class UiProfileService
     private static void Set(UiProfile profile)
     {
         Current = profile;
-        Metrics = UiMetricsResolver.Resolve(profile);
+        Metrics = UiMetricsResolver.Resolve(profile, _textScale);
         if (Application.Current is { } application)
         {
             Publish(application.Resources, Metrics);
@@ -88,8 +115,8 @@ public static class UiProfileService
     [
         "UiScale", "UiFontSize", "UiFontProduct", "UiFontTitle", "UiFontHeading", "UiTargetHeight", "UiButtonPaddingX", "UiGlyphSize", "UiGlyphGap", "UiCornerRadius",
         "UiBorderWidth", "UiButtonGap", "UiSemanticGroupGap", "UiCheckBoxBox", "UiMarkerSize", "UiNavRowHeight",
-        "UiNavGlyphSize", "UiNavIndent", "UiBorderThickness", "UiOptionCellMargin", "UiOptionHeadingMargin", "UiInlineGapAfter",
-        "UiInlineGapBefore", "UiMarkerMargin", "UiGroupBodyMargin", "UiSiblingGroupMargin"
+        "UiNavGlyphSize", "UiNavIndent", "UiBorderThickness", "UiButtonPadding", "UiButtonMargin", "UiGlyphGapMargin", "UiTrailingMarkerMargin", "UiSemanticGroupMargin",
+        "UiOptionCellMargin", "UiOptionHeadingMargin", "UiInlineGapAfter", "UiInlineGapBefore", "UiMarkerMargin", "UiGroupBodyMargin", "UiSiblingGroupMargin"
     ];
 
     internal static void Publish(ResourceDictionary resources, UiMetrics metrics)
@@ -113,6 +140,12 @@ public static class UiProfileService
         resources["UiNavGlyphSize"] = metrics.NavGlyphSize;
         resources["UiNavIndent"] = metrics.NavIndent;
         resources["UiBorderThickness"] = new Thickness(metrics.BorderWidth);
+        var buttonPaddingY = Math.Round(6 * metrics.Scale, MidpointRounding.AwayFromZero);
+        resources["UiButtonPadding"] = new Thickness(metrics.ButtonPaddingX, buttonPaddingY, metrics.ButtonPaddingX, buttonPaddingY);
+        resources["UiButtonMargin"] = new Thickness(Math.Round(metrics.ButtonGap / 2.0, MidpointRounding.AwayFromZero));
+        resources["UiGlyphGapMargin"] = new Thickness(0, 0, metrics.GlyphGap, 0);
+        resources["UiTrailingMarkerMargin"] = new Thickness(metrics.GlyphGap, 0, 0, 0);
+        resources["UiSemanticGroupMargin"] = new Thickness(metrics.SemanticGroupGap, 0, 0, 0);
         resources["UiOptionCellMargin"] = new Thickness(metrics.OptionCellGap, 0, 0, 0);
         resources["UiOptionHeadingMargin"] = new Thickness(0, metrics.OptionHeadingGap, 0, 0);
         resources["UiInlineGapAfter"] = new Thickness(0, 0, metrics.OptionInlineGap, 0);

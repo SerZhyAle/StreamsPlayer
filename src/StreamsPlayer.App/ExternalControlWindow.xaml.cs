@@ -3,13 +3,15 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
 using StreamsPlayer.Core;
+using Sza.UiKit.Controls;
 
 namespace StreamsPlayer.App;
 
-public partial class ExternalControlWindow : Window, IHelpContext
+public partial class ExternalControlWindow : Window
 {
+    // STRWIN-0342: the verbs this running copy offers, so a class row and a T4 line appear only for what it answers.
     private static readonly AppCommandEntry[] RemoteCommands =
-        AppCommandManifest.Embedded.Commands.Where(command => command.Remote is not null).ToArray();
+        AppRemoteSurface.Manifest.Commands.Where(command => command.Remote is not null).ToArray();
 
     private static readonly string[] DisplayedClasses = RemoteRiskClass.All
         .Where(risk => RemoteCommands.Any(command => command.Risk == risk)).ToArray();
@@ -20,17 +22,25 @@ public partial class ExternalControlWindow : Window, IHelpContext
     private readonly DispatcherTimer _consentTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private RemoteConsentQuestion? _question;
     private RemoteConnectionState _connectionState;
-    private string? _lastHelpAnchor;
-
-    string? IHelpContext.HelpSectionAnchor => _lastHelpAnchor;
+    private KitLogView? _kitFullLog;
+    private int _activeView;
     private bool _closed;
 
     private ExternalControlWindow() => InitializeComponent();
 
-    internal ExternalControlWindow(MainWindow host, RemoteCommandTarget target, SettingsWindowRectangle? placement) : this()
+    internal ExternalControlWindow(
+        MainWindow host,
+        RemoteCommandTarget target,
+        SettingsWindowRectangle? placement,
+        int initialView = 0,
+        string? rememberedDeviceId = null) : this()
     {
         Owner = _host = host;
         _target = target;
+        _selectedDeviceId = rememberedDeviceId;
+        KitDialogHelper.ApplyKitDialogSurface(this);
+        ApplyKitControls();
+        SetActiveView(initialView == 1 ? 1 : 0);
         if (placement is { IsUsable: true })
         {
             WindowStartupLocation = WindowStartupLocation.Manual;
@@ -38,6 +48,7 @@ public partial class ExternalControlWindow : Window, IHelpContext
             ApplyPlacement(ScreenPlacement.Fit(wanted, MonitorWorkArea.Around(wanted, host), MinWidth, MinHeight));
         }
 
+        StartController();
         _consentTimer.Tick += (_, _) => ShowCountdown();
         _target.PresentationChanged += PresentationChanged;
         _target.ConsentChanged += ConsentChanged;
@@ -47,6 +58,8 @@ public partial class ExternalControlWindow : Window, IHelpContext
         RefreshCommands();
         RefreshLog();
     }
+
+    internal int ActiveViewIndex => _activeView;
 
     protected override void OnSourceInitialized(EventArgs e)
     {
@@ -62,6 +75,7 @@ public partial class ExternalControlWindow : Window, IHelpContext
     {
         _closed = true;
         _consentTimer.Stop();
+        StopController();
         if (_target is { } target)
         {
             target.PresentationChanged -= PresentationChanged;
@@ -99,9 +113,38 @@ public partial class ExternalControlWindow : Window, IHelpContext
         Activate();
         if (showControllers)
         {
+            SetActiveView(1);
             ControllersSection.IsExpanded = true;
             ControllersSection.BringIntoView();
             ControllersSection.Focus();
+        }
+    }
+
+    private void ViewControl_Click(object sender, RoutedEventArgs e) => SetActiveView(0);
+
+    private void ViewThis_Click(object sender, RoutedEventArgs e) => SetActiveView(1);
+
+    private void SetActiveView(int viewIndex)
+    {
+        _activeView = viewIndex == 1 ? 1 : 0;
+        var controlActive = _activeView == 0;
+        ControlViewPanel.Visibility = controlActive ? Visibility.Visible : Visibility.Collapsed;
+        ThisDeviceViewPanel.Visibility = controlActive ? Visibility.Collapsed : Visibility.Visible;
+        StyleViewTab(ViewControlButton, controlActive);
+        StyleViewTab(ViewThisButton, !controlActive);
+    }
+
+    private static void StyleViewTab(Button tab, bool selected)
+    {
+        tab.FontWeight = selected ? FontWeights.SemiBold : FontWeights.Normal;
+        tab.SetResourceReference(Control.ForegroundProperty, selected ? "TextBrush" : "MutedBrush");
+        if (selected)
+        {
+            tab.SetResourceReference(Control.BorderBrushProperty, "AccentBrush");
+        }
+        else
+        {
+            tab.BorderBrush = System.Windows.Media.Brushes.Transparent;
         }
     }
 
@@ -140,6 +183,8 @@ public partial class ExternalControlWindow : Window, IHelpContext
             ? Visibility.Visible : Visibility.Collapsed;
         ExchangeAction.SetResourceReference(ContentControl.ContentProperty,
             _connectionState == RemoteConnectionState.SignInAgain ? "RemoteSignInAgain" : "RemoteOpenExchange");
+        RefusalOptInButton.Visibility = !settings.Listening && !settings.RefusalOfferAsked && Target.HasRefusedWhileOff
+            ? Visibility.Visible : Visibility.Collapsed;
         RefreshControllers(settings);
     }
 
@@ -160,7 +205,7 @@ public partial class ExternalControlWindow : Window, IHelpContext
     }
 
     private void ExchangeAction_Click(object sender, RoutedEventArgs e) =>
-        _host?.OpenSettings(SettingsWindow.ExchangePageIndex, focusExchangeSignIn: _connectionState == RemoteConnectionState.SignInAgain);
+        _host?.OpenSettings(KitSettingsShell.ExchangePageIndex, focusExchangeSignIn: _connectionState == RemoteConnectionState.SignInAgain);
 
     private void RefreshConsent()
     {
@@ -182,6 +227,9 @@ public partial class ExternalControlWindow : Window, IHelpContext
         ConsentSection.IsExpanded = true;
         ConsentTitle.Text = RemoteControlText.Title(question);
         ConsentCommand.Text = RemoteControlText.Command(question);
+        var terminal = RemoteControlText.TerminalText(question);
+        ConsentTerminalBox.Text = terminal ?? string.Empty;
+        ConsentTerminalBox.Visibility = terminal is null ? Visibility.Collapsed : Visibility.Visible;
         ConsentKind.Text = RemoteControlText.Kind(question);
     }
 
@@ -211,9 +259,34 @@ public partial class ExternalControlWindow : Window, IHelpContext
         var entries = Target.LatestLog(recentCount);
         RecentRequests.ItemsSource = entries.Select(FormatLogLine).ToArray();
         LogEmpty.Visibility = entries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        if (FullLog.Visibility == Visibility.Visible)
+        if (FullLog.Visibility == Visibility.Visible || _kitFullLog?.Visibility == Visibility.Visible)
         {
             UpdateFullLog();
+        }
+    }
+
+    private void ApplyKitControls()
+    {
+        ConsentTerminalBox.SetResourceReference(FrameworkElement.StyleProperty, "Kit.ReadOnlyText");
+        FullLog.SetResourceReference(FrameworkElement.StyleProperty, "Kit.ReadOnlyText");
+        DevicePicker.SetResourceReference(FrameworkElement.StyleProperty, "Kit.ComboBox");
+        DeviceStateLine.SetResourceReference(TextBlock.ForegroundProperty, "Theme.TextMuted");
+        ChosenLoading.SetResourceReference(TextBlock.ForegroundProperty, "Theme.TextMuted");
+        ControllersState.SetResourceReference(TextBlock.ForegroundProperty, "Theme.TextMuted");
+        LogEmpty.SetResourceReference(TextBlock.ForegroundProperty, "Theme.TextMuted");
+        DevicesEmpty.SetResourceReference(TextBlock.ForegroundProperty, "Theme.TextMuted");
+        SentEmpty.SetResourceReference(TextBlock.ForegroundProperty, "Theme.TextMuted");
+
+        if (FullLog.Parent is Panel logParent)
+        {
+            _kitFullLog = new KitLogView(LocalizationService.Get("RemoteOpenLog"))
+            {
+                MaxHeight = 240,
+                Visibility = Visibility.Collapsed,
+                Margin = new Thickness(0, 4, 0, 0)
+            };
+            var index = logParent.Children.IndexOf(FullLog);
+            logParent.Children.Insert(index + 1, _kitFullLog);
         }
     }
 
@@ -227,8 +300,35 @@ public partial class ExternalControlWindow : Window, IHelpContext
         return $"{RemoteControlText.Time(entry.At)} {device} - {summary}: {RemoteControlText.Outcome(entry.Outcome)}";
     }
 
+    private void RefusalOptIn_Click(object sender, RoutedEventArgs e) =>
+        HandlerBoundary.Run(nameof(RefusalOptIn_Click), OfferRefusalOptInAsync);
+
+    private async Task OfferRefusalOptInAsync()
+    {
+        if (_host is null)
+        {
+            return;
+        }
+
+        await _host.OfferRefusalRemoteOptInAsync(this);
+        if (!_closed)
+        {
+            RefreshState();
+        }
+    }
+
     private void OpenLog_Click(object sender, RoutedEventArgs e)
     {
+        if (_kitFullLog is { } kitLog)
+        {
+            FullLog.Visibility = Visibility.Collapsed;
+            kitLog.Visibility = Visibility.Visible;
+            UpdateFullLog();
+            kitLog.Focus();
+            kitLog.BringIntoView();
+            return;
+        }
+
         FullLog.Visibility = Visibility.Visible;
         UpdateFullLog();
         FullLog.Focus();
@@ -238,22 +338,24 @@ public partial class ExternalControlWindow : Window, IHelpContext
     private void UpdateFullLog()
     {
         var entries = Target.LatestLog(RemoteCommandLog.MaximumEntries);
+        if (_kitFullLog is { } kitLog)
+        {
+            kitLog.Clear();
+            kitLog.AppendLines(entries.Count == 0
+                ? [LocalizationService.Get("RemoteLogEmpty")]
+                : entries.Select(FormatFullLogLine));
+            return;
+        }
+
         FullLog.Text = entries.Count == 0 ? LocalizationService.Get("RemoteLogEmpty") :
             string.Join(Environment.NewLine, entries.Select(FormatFullLogLine));
     }
 
     private static string FormatFullLogLine(RemoteCommandLogEntry entry)
     {
-        var arguments = string.Join(" ", entry.Arguments ?? []);
+        // A kept command text is another device's: it is shown with every hidden character written out.
+        var arguments = string.Join(" ", (entry.Arguments ?? []).Select(VisibleText.Escape));
         return $"{FormatLogLine(entry)} [{entry.ControllerId}; {entry.RiskClass}; {entry.Exit}] {arguments}".TrimEnd();
-    }
-
-    private void Window_PreviewGotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
-    {
-        if (e.NewFocus is DependencyObject current && HelpService.FindAnchor(current, this) is { } anchor)
-        {
-            _lastHelpAnchor = anchor;
-        }
     }
 
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
@@ -266,4 +368,6 @@ public partial class ExternalControlWindow : Window, IHelpContext
     }
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
+
+    private void Guide_Click(object sender, RoutedEventArgs e) => GuideHelp.Open(this, GuideSection.CommandLine);
 }

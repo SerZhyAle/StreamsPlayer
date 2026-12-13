@@ -38,6 +38,21 @@ internal static class WakeGuard
     private static bool _enabled = true;
     private static int _systemHolds;
     private static int _displayHolds;
+    private static bool _commandHold;
+
+    /// <summary>
+    /// The hold of the command <c>device keep-awake</c>. It is the person's explicit order, so it counts next to the
+    /// playback holds and does not depend on <see cref="Enabled"/>, which is about playback only.
+    /// </summary>
+    public static bool CommandHold
+    {
+        get => _commandHold;
+        set
+        {
+            _commandHold = value;
+            Apply();
+        }
+    }
 
     /// <summary>Mirrors <c>CatalogState.KeepAwakeDuringPlayback</c>; recomputes the OS state on change.</summary>
     public static bool Enabled
@@ -77,6 +92,7 @@ internal static class WakeGuard
     {
         _systemHolds = 0;
         _displayHolds = 0;
+        _commandHold = false;
         SetThreadExecutionState(ExecutionState.Continuous);
     }
 
@@ -94,13 +110,14 @@ internal static class WakeGuard
     private static void Apply()
     {
         var flags = ExecutionState.Continuous;
-        if (_enabled && _systemHolds > 0)
+        if (_commandHold || (_enabled && _systemHolds > 0))
         {
             flags |= ExecutionState.SystemRequired;
-            if (_displayHolds > 0)
-            {
-                flags |= ExecutionState.DisplayRequired;
-            }
+        }
+
+        if (_enabled && _displayHolds > 0)
+        {
+            flags |= ExecutionState.DisplayRequired;
         }
 
         SetThreadExecutionState(flags);

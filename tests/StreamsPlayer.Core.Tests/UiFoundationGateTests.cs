@@ -141,18 +141,24 @@ public sealed class UiFoundationGateTests
     public void EveryGroupHeaderCaptionWrapsInsteadOfClipping()
     {
         var missing = new List<string>();
-        foreach (var file in AppSourceFile.LoadAll("SettingsWindow.xaml"))
+        foreach (var file in AppSourceFile.LoadAll("*.xaml"))
         {
             foreach (Match header in Regex.Matches(file.Text, @"<Expander\.Header>\s*(?<element><TextBlock\b[^>]*?/>)"))
             {
                 if (!header.Groups["element"].Value.Contains("TextWrapping=\"Wrap\"", StringComparison.Ordinal))
                 {
-                    missing.Add(header.Groups["element"].Value);
+                    missing.Add($"{file.Name}: {header.Groups["element"].Value}");
                 }
             }
         }
 
         Assert.True(missing.Count == 0, "Group header captions without TextWrapping: " + string.Join(" | ", missing));
+
+        var kitPages = AppSourceFile.LoadAll("KitSettings*Page*.cs");
+        Assert.NotEmpty(kitPages);
+        Assert.Contains(kitPages, file =>
+            file.Text.Contains("KitSettingsSession.Group(", StringComparison.Ordinal) ||
+            file.Text.Contains("KitSettingsSession.StaticGroup(", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -209,13 +215,90 @@ public sealed class UiFoundationGateTests
     [Fact]
     public void TheSettingsWindowUsesTheOptionRowWhereItHasAdopted()
     {
-        var settings = App("SettingsWindow.xaml");
-        var row = Regex.Match(settings, @"<local:BooleanOptionRow\b[^>]*?/>", RegexOptions.Singleline);
-        Assert.True(row.Success);
+        var kitPages = AppSourceFile.LoadAll("KitSettings*Page*.cs");
+        var kitBoolRows = kitPages.Sum(file => Regex.Matches(file.Masked, @"\b(?:AsyncBoolRow|BoolRow)\s*\(").Count);
+        Assert.True(kitBoolRows >= 10, $"Only {kitBoolRows} kit boolean option rows were found in KitSettings*Page*.cs.");
+        foreach (var file in kitPages)
+        {
+            Assert.DoesNotContain("AnimatedBackdropCheckBox", file.Text, StringComparison.Ordinal);
+            Assert.DoesNotContain("new CheckBox", file.Masked, StringComparison.Ordinal);
+        }
 
-        // Toggled, not Click: the row reports a user's activation only, so populating the page needs no guard flag.
-        Assert.Contains("Toggled=", row.Value);
-        Assert.DoesNotContain("Click=", row.Value);
-        Assert.DoesNotContain("AnimatedBackdropCheckBox", settings);
+        var session = App("KitSettingsSession.cs");
+        Assert.Contains("Apply = ApplyMode.AtOnce", session, StringComparison.Ordinal);
+
+        var nativeOptionWindows = new[] { "AddStreamWindow.xaml", "BroadcastAudioWindow.xaml", "ExternalControlWindow.xaml", "UiShowcaseWindow.xaml" };
+        foreach (var name in nativeOptionWindows)
+        {
+            var xaml = App(name);
+            var row = Regex.Match(xaml, @"<local:BooleanOptionRow\b[^>]*?/>", RegexOptions.Singleline);
+            Assert.True(row.Success, $"{name} has no BooleanOptionRow.");
+            // The Add stream form and the gallery apply nothing at a toggle: the form is read when it is confirmed.
+            if (name is not ("AddStreamWindow.xaml" or "UiShowcaseWindow.xaml"))
+            {
+                Assert.Contains("Toggled=", row.Value, StringComparison.Ordinal);
+            }
+
+            Assert.DoesNotContain("Click=", row.Value, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void ZeroBareCheckBoxesRemainOutsideBooleanOptionBoxTemplate()
+    {
+        var bare = new List<string>();
+        foreach (var file in AppSourceFile.LoadAll("*.xaml"))
+        {
+            if (file.Name == "App.xaml")
+            {
+                // App.xaml declares PART_Check inside BooleanOptionRow's template and nothing else.
+                var matches = Regex.Matches(file.Text, @"<CheckBox\b[^>]*>");
+                foreach (Match match in matches)
+                {
+                    if (!match.Value.Contains("x:Name=\"PART_Check\"", StringComparison.Ordinal))
+                    {
+                        bare.Add($"{file.Name}: {match.Value}");
+                    }
+                }
+
+                continue;
+            }
+
+            foreach (Match match in Regex.Matches(file.Text, @"<CheckBox\b"))
+            {
+                bare.Add($"{file.Name}:{match.Index}");
+            }
+        }
+
+        Assert.True(bare.Count == 0, "Bare CheckBox elements found: " + string.Join(", ", bare));
+
+        // Dependent Exchange options in kit Settings must declare disabledReason (BOOLEAN-OPTION 2.3).
+        var exchangeText = App("KitSettingsExchangePage.cs") + Environment.NewLine + App("KitSettingsExchangePage.Groups.cs");
+        foreach (var id in new[]
+                 {
+                     "exchange.enabled",
+                     "exchange.auto-accept",
+                     "exchange.settings.appearance",
+                     "exchange.settings.playback",
+                     "exchange.settings.interface"
+                 })
+        {
+            var match = Regex.Match(exchangeText, @"\b(?:AsyncBoolRow|BoolRow)\s*\(\s*""" + Regex.Escape(id) + @"""");
+            Assert.True(match.Success, $"Missing kit boolean option {id}.");
+            var call = BalancedCall(exchangeText, exchangeText.IndexOf('(', match.Index));
+            Assert.Contains("disabledReason:", call, StringComparison.Ordinal);
+        }
+    }
+
+    private static string BalancedCall(string text, int openParen)
+    {
+        var depth = 0;
+        for (var i = openParen; i < text.Length; i++)
+        {
+            if (text[i] == '(') depth++;
+            else if (text[i] == ')' && --depth == 0) return text[openParen..(i + 1)];
+        }
+
+        throw new InvalidOperationException("Unbalanced call parentheses.");
     }
 }

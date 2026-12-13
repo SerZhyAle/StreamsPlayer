@@ -29,17 +29,23 @@ try {
     # on three different timing tests. The verdict below still reads one TRX per project, so the contract is unchanged.
     $ordered = @($testProjects | Where-Object { $_ -match 'StreamsPlayer\.Core\.Tests' }) +
         @($testProjects | Where-Object { $_ -notmatch 'StreamsPlayer\.Core\.Tests' })
+    $groupNames = @($ordered | ForEach-Object { [System.IO.Path]::GetFileNameWithoutExtension($_) })
     $runnerExit = 0
     foreach ($project in $ordered) {
-        $arguments = @('test', $project, '-c', $Configuration, '--logger', 'trx', '--results-directory', $ResultsDirectory)
+        $groupName = [System.IO.Path]::GetFileNameWithoutExtension($project)
+        $arguments = @('test', $project, '-c', $Configuration, '--logger', "trx;LogFileName=$groupName.trx", '--results-directory', $ResultsDirectory)
         if ($NoBuild) { $arguments += '--no-build' }
         & dotnet @arguments
         # Every project runs even after one fails, as the solution run did: the verdict counts all of them.
         if ($LASTEXITCODE -ne 0 -and $runnerExit -eq 0) { $runnerExit = $LASTEXITCODE }
     }
-    $result = Get-TestResultSummary -Directory $ResultsDirectory -ExpectedFiles $expected -RunnerExitCode $runnerExit
+    $result = Get-TestResultSummary -Directory $ResultsDirectory -ExpectedFiles $expected -RunnerExitCode $runnerExit -ExpectedGroups $groupNames
+    $partialNote = if ($result.Partial) {
+        $ranList = if ($result.RanGroups.Count -gt 0) { $result.RanGroups -join ', ' } else { 'none' }
+        ", ran=[$ranList]"
+    } else { '' }
     # BUILD-EVIDENCE rule 1: the line names the configuration it judged, so a Debug run is never quoted as evidence about Release.
-    Write-Host "tests: $($result.Verdict) ($Configuration, run=$($result.Run) skipped=$($result.Skipped))"
+    Write-Host "tests: $($result.Verdict) ($Configuration, run=$($result.Run) skipped=$($result.Skipped)$partialNote)"
     exit $result.ExitCode
 }
 catch {

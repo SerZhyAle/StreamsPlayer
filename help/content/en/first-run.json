@@ -58,7 +58,7 @@
   "related": [
     { "help": "main", "note": "The main window, where the channels appear." },
     { "help": "settings", "note": "Where the channel list can be imported, refreshed or cleaned up later." },
-    { "site": "use", "note": "The whole task, from the first start to your own playlists." },
+    { "site": "guide-first-run", "note": "First-run catalog options and offline built-in list." },
     { "site": "support", "note": "How to report a problem and what to send." }
   ]
 }

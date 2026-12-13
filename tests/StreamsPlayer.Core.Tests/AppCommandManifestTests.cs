@@ -41,13 +41,25 @@ public sealed class AppCommandManifestTests
         Assert.Equal(
             ["play", "playback stop", "playback pause", "playback resume", "playback status", "volume set"],
             manifest.Commands.Skip(5).Take(6).Select(command => command.Name));
-        Assert.Equal("reads-user-data", manifest.Find("playback status")!.Risk);
-        // SP-0273: the two record verbs write the user's files and are the only other verbs above safe.
-        // STRWIN-0305: "broadcast start" sends the screen, a camera or the sound off the PC.
-        Assert.All(manifest.Commands.Where(command => command.Name is not ("playback status" or "record start" or "record stop" or "broadcast start")),
-            command => Assert.Equal("safe", command.Risk));
-        Assert.All(new[] { "record start", "record stop" }, verb => Assert.Equal("writes-user-data", manifest.Find(verb)!.Risk));
-        Assert.Equal("leaves-machine", manifest.Find("broadcast start")!.Risk);
+        // Every verb above safe: SP-0273 the record verbs, STRWIN-0305 "broadcast start", STRWIN-0341 the power verbs,
+        // STRWIN-0342 opening a file, the screenshot and the terminal command.
+        var aboveSafe = new Dictionary<string, string>
+        {
+            ["playback status"] = "reads-user-data",
+            ["record start"] = "writes-user-data",
+            ["record stop"] = "writes-user-data",
+            ["broadcast start"] = "leaves-machine",
+            ["device lock"] = "device-power",
+            ["device screen-off"] = "device-power",
+            ["device sleep"] = "device-power",
+            ["device hibernate"] = "device-power",
+            ["device restart"] = "device-power",
+            ["device shutdown"] = "device-power",
+            ["open file"] = "reads-user-data",
+            ["device screenshot"] = "reads-user-data",
+            ["device exec"] = "runs-code"
+        };
+        Assert.All(manifest.Commands, command => Assert.Equal(aboveSafe.GetValueOrDefault(command.Name, "safe"), command.Risk));
         Assert.Equal("start", manifest.Find("play")!.ColdStart);
         Assert.Equal("oneshot", manifest.Find("playback stop")!.ColdStart);
         Assert.All(new[] { "playback pause", "playback resume", "playback status", "volume set" },
@@ -56,7 +68,10 @@ public sealed class AppCommandManifestTests
         Assert.Equal(30_000, manifest.Find("playback resume")!.TimeoutMs);
         Assert.Equal(10_000, manifest.Find("playback stop")!.TimeoutMs);
         Assert.All(new[] { "playback pause", "playback status", "volume set" }, verb => Assert.Equal(5_000, manifest.Find(verb)!.TimeoutMs));
-        Assert.All(manifest.Commands.Skip(5), command => Assert.True(command.Idempotent, command.Name));
+        // A verb that suspends or ends the machine, steps or toggles, saves a new file or runs a command repeats its effect.
+        string[] repeats = ["device sleep", "device hibernate", "device restart", "device shutdown", "playback toggle",
+            "playback next", "playback previous", "device screenshot", "device exec"];
+        Assert.All(manifest.Commands.Skip(5), command => Assert.Equal(!repeats.Contains(command.Name), command.Idempotent));
     }
 
     [Fact]

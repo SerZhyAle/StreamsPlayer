@@ -72,9 +72,77 @@ internal static class HelpService
         return pages is not null && pageIndex >= 0 && pageIndex < pages.Count ? pages[pageIndex].Anchor : null;
     }
 
-    internal static void Open(Window owner, DependencyObject? from)
+    internal static bool Exists(string surfaceId, string? anchor = null)
     {
-        var target = Resolve(owner, from);
+        if (string.IsNullOrWhiteSpace(surfaceId))
+        {
+            return false;
+        }
+
+        var normalizedAnchor = string.IsNullOrWhiteSpace(anchor) ? null : anchor;
+        if (normalizedAnchor is not null && !IsKnownAnchor(surfaceId, normalizedAnchor))
+        {
+            return false;
+        }
+
+        return ResolveSurfaceOrPage(surfaceId, normalizedAnchor) is not null;
+    }
+
+    internal static void Open(string surfaceId, string? anchor = null)
+    {
+        if (string.IsNullOrWhiteSpace(surfaceId))
+        {
+            return;
+        }
+
+        OpenTarget(owner: null, ResolveSurfaceOrPage(surfaceId, string.IsNullOrWhiteSpace(anchor) ? null : anchor));
+    }
+
+    private static HelpTarget? ResolveSurfaceOrPage(string surfaceId, string? anchor)
+    {
+        var direct = HelpResolver.Resolve(Map.Value, surfaceId, anchor);
+        if (direct is not null)
+        {
+            return direct;
+        }
+
+        foreach (var surface in Map.Value.Surfaces)
+        {
+            foreach (var page in surface.Pages)
+            {
+                if (string.Equals(page.Id, surfaceId, StringComparison.Ordinal))
+                {
+                    return HelpResolver.Resolve(Map.Value, surface.Id, anchor ?? page.Anchor);
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static bool IsKnownAnchor(string surfaceId, string anchor)
+    {
+        if (anchor.StartsWith("e-", StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        if (Map.Value.Find(surfaceId) is { } directSurface)
+        {
+            return directSurface.Pages.Any(page => string.Equals(page.Anchor, anchor, StringComparison.Ordinal));
+        }
+
+        return Map.Value.Surfaces
+            .SelectMany(surface => surface.Pages)
+            .Any(page => string.Equals(page.Id, surfaceId, StringComparison.Ordinal)
+                && string.Equals(page.Anchor, anchor, StringComparison.Ordinal));
+    }
+
+    internal static void Open(Window owner, DependencyObject? from) =>
+        OpenTarget(owner, Resolve(owner, from));
+
+    private static void OpenTarget(Window? owner, HelpTarget? target)
+    {
         var root = Path.Combine(AppContext.BaseDirectory, HelpPageLocator.FolderName);
         var language = InterfaceLanguages.For(LocalizationService.CurrentLanguage).DictionaryCode;
         var relative = HelpPageLocator.Locate(
@@ -84,8 +152,17 @@ internal static class HelpService
         {
             // A build that shipped without its help: say so, and open nothing - the product never reaches for the
             // network to make up for it.
-            MessageBox.Show(owner, LocalizationService.Get("HelpUnavailable"), LocalizationService.Get("HelpName"),
-                MessageBoxButton.OK, MessageBoxImage.Information);
+            var unavailableText = LocalizationService.Get("HelpUnavailable");
+            var unavailableCaption = LocalizationService.Get("HelpName");
+            if (owner is not null)
+            {
+                MessageBox.Show(owner, unavailableText, unavailableCaption, MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            else
+            {
+                MessageBox.Show(unavailableText, unavailableCaption, MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+
             return;
         }
 
@@ -101,8 +178,16 @@ internal static class HelpService
         }
         catch (Exception exception) when (exception is Win32Exception or InvalidOperationException)
         {
-            MessageBox.Show(owner, LocalizationService.Get("SettingsOpenLinkFailed"),
-                LocalizationService.Get("SettingsOpenLinkFailedTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
+            var failedText = LocalizationService.Get("SettingsOpenLinkFailed");
+            var failedCaption = LocalizationService.Get("SettingsOpenLinkFailedTitle");
+            if (owner is not null)
+            {
+                MessageBox.Show(owner, failedText, failedCaption, MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+            else
+            {
+                MessageBox.Show(failedText, failedCaption, MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
         }
     }
 

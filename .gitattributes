@@ -41,6 +41,10 @@ docs/assets/glyphs/*.svg -text
 # guarantee worth relying on - a single normalized byte would reach users as an unreadable list.
 *.zip binary
 
+# STRWIN-0353 (Q340-1): Sza.UiKit is consumed from a committed repo-local NuGet feed (packages/uikit/*.nupkg);
+# leave package archive bytes untouched across platforms.
+*.nupkg binary
+
 # SP-0195 (PAGE-STYLE section 0 step 1, SITE-EXPERIENCE rule 1): the vendored web kit is served
 # byte-identical to the catalog's reference stylesheet, pinned by SHA-256 in tools/site/kit-provenance.txt
 # and checked by tools/site/build-site.ps1 -Check. Line-ending normalization would change what the site serves.
@@ -53,6 +57,12 @@ docs/help/sza-kit.css -text
 # SP-0195 follow-up: the vendored WAVE-PARTICLES reference implementation is served byte-identical too
 # (pinned in tools/site/kit-provenance.txt, checked by tools/site/build-site.ps1).
 docs/assets/wave-particles.js -text
+
+# STRWIN-0350 (PAGE-STYLE 3.15): Sza.UiKit.Web 0.1.0 is vendored byte-for-byte under docs/assets/uikit/
+# (pinned by SHA-256 in tools/site/kit-provenance.txt), and its four runtime files are copied byte-for-byte
+# into docs/help/uikit/ by tools/help/build-help.ps1. Leave all bytes untouched on every platform.
+docs/assets/uikit/* -text
+docs/help/uikit/* -text
 
 # SP-0226: the sealed-content corpus is a byte-for-byte copy of the contract catalog, pinned by SHA-256 in
 # its PROVENANCE.txt and by ExchangeHpkeTests, so git must leave these bytes alone.

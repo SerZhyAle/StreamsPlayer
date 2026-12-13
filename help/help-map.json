@@ -7,7 +7,7 @@
   "sourceLocale": "en",
   "surfaces": [
     { "id": "main", "name": "STREAMS Player", "nameKey": "ProductName", "form": "page", "help": "main", "class": "MainWindow", "slice": "S1" },
-    { "id": "settings", "name": "STREAMS Player settings", "nameKey": "SettingsWindowTitle", "form": "page", "help": "settings", "class": "SettingsWindow", "slice": "S1",
+    { "id": "settings", "name": "STREAMS Player settings", "nameKey": "SettingsWindowTitle", "form": "page", "help": "settings", "class": "KitSettingsShell", "slice": "S1",
       "pages": [
         { "id": "settings.general", "name": "General", "nameKey": "SettingsGeneral", "anchor": "general" },
         { "id": "settings.library", "name": "Library", "nameKey": "SettingsLibrary", "anchor": "library" },
@@ -50,12 +50,20 @@
       "reason": "A one-question prompt for one password: its own text is the whole explanation (CONTEXT-HELP rule 4)." },
     { "id": "broadcast-qr", "name": "Broadcast QR code", "nameKey": "BroadcastQrTitle", "form": "none", "class": "BroadcastQrWindow",
       "reason": "One picture and one sentence under it, with a Close answer; the sentence is the whole explanation, and the link and its password are explained in the Broadcasting section of Settings (CONTEXT-HELP rule 4)." },
+    { "id": "log-archive-review", "name": "Review diagnostic logs before sending", "nameKey": "LogReviewTitle", "form": "none", "class": "LogArchiveReviewWindow",
+      "reason": "A pre-send review showing the redacted archive name, byte size, entry inventory, preview, privacy notice and actions; its text is the whole explanation (CONTEXT-HELP rule 4)." },
     { "id": "log-archive-ready", "name": "Send logs to the author", "nameKey": "SendLogs", "form": "none", "class": "LogArchiveReadyWindow",
-      "reason": "A confirmation that the log archive is ready, with its two answers named on their buttons; its text is the whole explanation (CONTEXT-HELP rule 4)." },
+      "reason": "A post-confirmation fallback window showing the saved archive path with Open folder and Close answers; its text is the whole explanation (CONTEXT-HELP rule 4)." },
     { "id": "playback-failure", "name": "Stream unavailable", "nameKey": "StreamUnavailableTitle", "form": "none", "class": "PlaybackFailureDialog",
       "reason": "A failure message that names the cause and offers answers on labelled buttons; the step-by-step diagnosis is the Connection check window (SP-0225), which has its own entry." },
     { "id": "external-control", "name": "External control", "nameKey": "RemoteControlTitle", "form": "page", "help": "external-control", "class": "ExternalControlWindow" },
     { "id": "remote-command-prompt", "name": "A command from another device", "nameKey": "RemoteWaiting", "form": "none", "class": "RemoteCommandPrompt",
-      "reason": "A one-question prompt that names the device and the command, with its two answers on labelled buttons and the time left; its text is the whole explanation, and External control explains the switch, the devices and the log (CONTEXT-HELP rule 4)." }
+      "reason": "A one-question prompt that names the device and the command, with its two answers on labelled buttons and the time left; its text is the whole explanation, and External control explains the switch, the devices and the log (CONTEXT-HELP rule 4)." },
+    { "id": "confirm-question", "name": "Confirm change", "nameKey": "BroadcastTitle", "form": "none", "class": "ConfirmQuestionDialog",
+      "reason": "A one-question Yes/No confirmation prompt whose own text is the whole explanation (CONTEXT-HELP rule 4)." },
+    { "id": "stream-preferences", "name": "Stream preferences", "nameKey": "StreamPreferencesTitle", "form": "none", "class": "StreamPreferencesWindow",
+      "reason": "A self-explanatory topic checklist shown once on launch or opened from Settings to sort streams by preferred genres; its own text is the whole explanation (CONTEXT-HELP rule 4)." },
+    { "id": "ui-showcase", "name": "UI component showcase", "form": "none", "class": "UiShowcaseWindow",
+      "reason": "A hidden verification window started only by the --ui-showcase diagnostic argument; it is never reachable from the product UI (CONTEXT-HELP rule 4)." }
   ]
 }

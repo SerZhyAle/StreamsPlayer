@@ -196,3 +196,20 @@ it:RemoteOnline           # Italian interfaces write "Online"; the sibling Remot
 it:RemoteOffline          # Italian interfaces write "Offline", as in "Offline dal {0}".
 pt:RemoteOnline           # Brazilian Portuguese writes "Online"; the sibling RemoteOfflineSince does too.
 pt:RemoteOffline          # Brazilian Portuguese writes "Offline", as in "Offline desde {0}".
+
+# STRWIN-0370: REMOTE-CONTROL 0.20 panel labels, field names, and state readouts.
+de:RemoteGroupTerminal    # "Terminal" is the standard German word for a command terminal.
+de:RemoteArgText          # "Text" is German.
+de:RemoteDoMediaPause     # "Pause" is German.
+es:RemoteGroupTerminal    # "Terminal" is Spanish (RAE).
+fr:RemoteArgMinutes       # "Minutes" is French (already excepted in SleepTimerMinutes).
+fr:RemoteArgSource        # "Source" is French (already excepted in FieldOrigin).
+fr:RemoteGroupTerminal    # "Terminal" is French.
+fr:RemoteDoMediaPause     # "Pause" is French.
+fr:RemoteDoVolume         # "Volume" is French.
+fr:RemoteStateVolume      # "Volume" is French; only the percentage follows.
+it:RemoteDoVolume         # "Volume" is Italian.
+it:RemoteStateVolume      # "Volume" is Italian; only the percentage follows.
+pt:RemoteGroupTerminal    # "Terminal" is Portuguese.
+pt:RemoteDoVolume         # "Volume" is Portuguese.
+pt:RemoteStateVolume      # "Volume" is Portuguese; only the percentage follows.

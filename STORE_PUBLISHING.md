@@ -126,14 +126,15 @@ the export is the column contract.
 Recorded Partner Center behaviour - all of it learned the hard way, and all of it now enforced by the
 builder rather than remembered:
 
-- **New import files use UTF-8 without BOM.** Partner Center exports may carry a BOM;
-  `-FillNothing` preserves it for a byte-identical round trip. A BOM alone does not prove why an
-  import failed (`WINDOWS-STORE` amendment 2026-10-17).
+- **Every run writes UTF-8 without BOM** (`WINDOWS-STORE` 0.6 item C). Partner Center exports may
+  carry a BOM; `-FillNothing` still writes UTF-8 without BOM and compares after normalising a
+  leading BOM and record breaks. A BOM alone does not prove why an import failed
+  (`WINDOWS-STORE` amendment 2026-10-17).
 - Every field is quoted, records are separated by CRLF, and there is **no** trailing newline.
 - Imports can fail per language or be refused whole with an empty error report. The progress label
   need not name the offending language. Start from the last accepted fresh draft export and bisect
   with complete files; never blank cells to isolate the fault. Re-export the draft and compare bytes
-  with the complete upload to prove acceptance. A partial import changes the submission, so take a
+  with the complete upload after normalising any leading BOM and record breaks to prove acceptance. A partial import changes the submission, so take a
   new export before another attempt (`WINDOWS-STORE` amendment 2026-10-17).
 - A relative image path is rejected in a flat CSV upload - confirmed 2026-07-27, `The value you
   provided is not valid (app-uk.png)`, which is why the flat output carries no image path at all.

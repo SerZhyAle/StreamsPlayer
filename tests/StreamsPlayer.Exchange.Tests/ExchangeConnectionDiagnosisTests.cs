@@ -109,8 +109,7 @@ public sealed partial class ExchangeLoopRecoveryTests
     [Fact]
     public async Task AServerThatCannotCompleteTheProtectedHandshake_IsTlsFailed_AndTheCheckOffersTheClock()
     {
-        // A listener that takes the connection and closes it before any TLS: the TCP connection exists, the protected
-        // one cannot be set up. That is neither an unreachable host nor a refusal.
+        // DEVICE-EXCHANGE 1.34 item HQ: a TLS alert during the handshake maps to `tls-failed` and offers the clock.
         using var scope = new TestDirectory();
         var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
@@ -118,6 +117,10 @@ public sealed partial class ExchangeLoopRecoveryTests
         var accepting = Task.Run(async () =>
         {
             using var client = await listener.AcceptTcpClientAsync();
+            var stream = client.GetStream();
+            var buffer = new byte[512];
+            _ = await stream.ReadAsync(buffer);
+            await stream.WriteAsync(new byte[] { 0x15, 0x03, 0x03, 0x00, 0x02, 0x02, 0x28 });
             client.Client.Shutdown(SocketShutdown.Both);
         });
         try
@@ -133,6 +136,39 @@ public sealed partial class ExchangeLoopRecoveryTests
             Assert.Equal(ExchangeDiagnosisStep.DeviceClock, result.AdviceStep);
             Assert.Equal(ExchangeDiagnosisState.Passed, StateOf(result, ExchangeDiagnosisStep.PcAsleep));
             Assert.Equal(ExchangeDiagnosisState.NotReached, StateOf(result, ExchangeDiagnosisStep.Certificate));
+        }
+        finally
+        {
+            listener.Stop();
+        }
+    }
+
+    [Fact]
+    public async Task ADroppedHandshakeWithNoAlert_IsUnanswered_NotTlsFailed()
+    {
+        // DEVICE-EXCHANGE 1.34 item HQ: accepted TCP closed/reset before TLS completes with no alert -> `unanswered`.
+        using var scope = new TestDirectory();
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        var accepting = Task.Run(async () =>
+        {
+            using var client = await listener.AcceptTcpClientAsync();
+            var buffer = new byte[512];
+            _ = await client.GetStream().ReadAsync(buffer);
+            client.Client.Shutdown(SocketShutdown.Both);
+        });
+        try
+        {
+            var service = new ExchangeSourceService(scope.Path);
+
+            await service.EnrollAsync("127.0.0.1", port, "test-login", false, DiagnosisSecret.ToArray(), null);
+            await accepting.WaitAsync(TimeSpan.FromSeconds(30));
+
+            Assert.Equal("ExchangeUnanswered", service.EnrollmentOutcomeKey);
+            var result = await Walk(service.EnrollmentOutcomeKey, "127.0.0.1", port);
+            Assert.Equal(ExchangeFailureRows.Unanswered, result.Row);
+            Assert.Equal(ExchangeDiagnosisStep.Operator, result.AdviceStep);
         }
         finally
         {

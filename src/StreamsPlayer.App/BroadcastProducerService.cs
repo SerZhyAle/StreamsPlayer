@@ -82,6 +82,9 @@ internal sealed class BroadcastRunningSource : IDisposable
     public string? FailureKey { get; set; }
     public BroadcastCaptureFailure? CaptureFailure { get; set; }
     public string? AnnouncedServer { get; set; }
+    public bool Announcing { get; set; }
+    public bool RetryOnSchedule { get; set; }
+    public string? PendingServer { get; set; }
     public IReadOnlyList<string> RecipientNames { get; set; } = [];
     public int LastLanListeners { get; set; }
 
@@ -147,10 +150,12 @@ internal sealed partial class BroadcastProducerService : IDisposable
         _exchange = exchange;
         _drive = drive;
         _exchange.SessionOnline += OnSessionOnline;
+        _exchange.SessionKeepalive += OnSessionKeepalive;
         _exchange.SessionOffline += OnSessionOffline;
         _exchange.CastResult += OnCastResult;
         _exchange.TunnelRequested += OnTunnelRequested;
         _exchange.DirectoryChanged += OnDirectoryChanged;
+        _exchange.BroadcastKeyframeHintReceived += OnBroadcastKeyframeHint;
         _exchange.BeforeLeaveAsync = () => StopAllAsync(BroadcastStopCause.SignOut);
     }
 
@@ -447,11 +452,31 @@ internal sealed partial class BroadcastProducerService : IDisposable
     public void Dispose()
     {
         _exchange.SessionOnline -= OnSessionOnline;
+        _exchange.SessionKeepalive -= OnSessionKeepalive;
         _exchange.SessionOffline -= OnSessionOffline;
         _exchange.CastResult -= OnCastResult;
         _exchange.TunnelRequested -= OnTunnelRequested;
         _exchange.DirectoryChanged -= OnDirectoryChanged;
+        _exchange.BroadcastKeyframeHintReceived -= OnBroadcastKeyframeHint;
         _exchange.BeforeLeaveAsync = null;
+    }
+
+    private void OnBroadcastKeyframeHint(string broadcastId)
+    {
+        WindowsVideoBroadcast? video = null;
+        lock (_gate)
+        {
+            foreach (var state in _running.Values)
+            {
+                if (string.Equals(state.BroadcastId, broadcastId, StringComparison.Ordinal))
+                {
+                    video = state.Video;
+                    break;
+                }
+            }
+        }
+
+        video?.RequestKeyframe();
     }
 
     // --- settings -----------------------------------------------------------------
@@ -656,98 +681,119 @@ internal sealed partial class BroadcastProducerService : IDisposable
         {
             state.Plan = PlanOf(state, null, relay: false, tunnel: false, BroadcastSealMode.None);
             state.DescriptorJson = BroadcastDescriptorWriter.Write(state.Plan);
+            state.RetryOnSchedule = false;
             ReportState(state, _exchange.OwnKeyMissing ? "ExchangeE2eOwnKeyMissing" : ExchangeSealedState.ServerNoE2e.MessageKey());
             return;
         }
 
         // Item M: from the moment it carries an exchange endpoint the broadcast is protected - for the rest of its life.
         state.Announced = relay || tunnel;
-        await ApplyProtectionAsync(state).ConfigureAwait(false);
-        var sealing = await PrepareSealingAsync(state, cancel).ConfigureAwait(false);
-        if (sealing is null)
-        {
-            return;
-        }
-        var accepted = false;
-        await sealing.Gate.WaitAsync(cancel).ConfigureAwait(false);
+        state.Announcing = true;
+        state.PendingServer = SafeEndpoint(_exchange.Account.Host + ":" + _exchange.Account.Port);
+        state.RetryOnSchedule = false;
+        UpdateRouteVerdict(state);
+        Changed?.Invoke();
+
         try
         {
-            var plan = PlanOf(state, publicEndpoint, relay, tunnel, BroadcastSealMode.Record);
-            var descriptor = BroadcastDescriptorWriter.Write(plan);
-            state.Plan = plan;
-            state.DescriptorJson = descriptor;
-            state.AnnouncedMaxListeners = Settings.MaxListeners;
-            if (SealRecordBox(state, sealing) is null)
+            await ApplyProtectionAsync(state).ConfigureAwait(false);
+            var sealing = await PrepareSealingAsync(state, cancel).ConfigureAwait(false);
+            if (sealing is null)
             {
-                ReportState(state, ExchangeSealedState.E2eMissing.MessageKey());
+                state.RetryOnSchedule = true;
                 return;
             }
-
-            // Constraint 3: the broadcast starts once the server answered `broadcast-started`, with or
-            // without a LAN address. A refusal is the user's message, never a stalled start.
-            // The person's cancel (SP-0252) ends the wait for the answer as it ends the start: the link makes the one
-            // deadline source answer both the timeout and the cancel, and the filters below tell them apart.
-            using var startDeadline = CancellationTokenSource.CreateLinkedTokenSource(cancel);
-            startDeadline.CancelAfter(StartAnswerTimeout);
-            var answerTask = _exchange.WaitForBroadcastStartAnswerAsync(state.BroadcastId, StartAnswerTimeout, startDeadline.Token);
-            var posted = await PostRecordAsync(state, "broadcast-start", startDeadline.Token).ConfigureAwait(false);
-            if (!posted)
-            {
-                startDeadline.Cancel();
-                try { await answerTask.ConfigureAwait(false); }
-                catch (Exception exception) when (exception is OperationCanceledException or TimeoutException) { }
-                cancel.ThrowIfCancellationRequested();
-                Diagnose(state.Source, "broadcast-start-not-sent");
-                ReportState(state, "ExchangeUnavailable");
-                return;
-            }
-
-            string? answer;
+            var accepted = false;
+            await sealing.Gate.WaitAsync(cancel).ConfigureAwait(false);
             try
             {
-                answer = await answerTask.ConfigureAwait(false);
-            }
-            catch (Exception exception) when (exception is TimeoutException or OperationCanceledException && !cancel.IsCancellationRequested)
-            {
-                Diagnose(state.Source, "broadcast-start-timed-out");
-                ReportState(state, "ExchangeUnavailable");
-                return;
-            }
-
-            if (answer is not null)
-            {
-                Diagnose(state.Source, "broadcast-start-refused", "code=" + (ExchangeSourceService.IsBroadcastRefusal(answer) ? answer : "unknown"));
-                ReportState(state, ExchangeProtocol.RefusalKey(answer));
-                return;
-            }
-
-            lock (_gate)
-            {
-                if (generation != _exchangeGeneration) return;
-                state.ExchangeStarted = true;
-                state.AnnouncedServer = SafeEndpoint(_exchange.Account.Host + ":" + _exchange.Account.Port);
-                state.RecipientNames = RecipientNames(sealing.Sealer.Box!);
-                state.FailureKey = null;
-                Diagnose(state.Source, "broadcast-start-accepted", "server=announced | recipients=" + state.RecipientNames.Count);
-                accepted = true;
-                if (relay && state.CaptureReady)
+                var plan = PlanOf(state, publicEndpoint, relay, tunnel, BroadcastSealMode.Record);
+                var descriptor = BroadcastDescriptorWriter.Write(plan);
+                state.Plan = plan;
+                state.DescriptorJson = descriptor;
+                state.AnnouncedMaxListeners = Settings.MaxListeners;
+                if (SealRecordBox(state, sealing) is null)
                 {
-                    // Every upload replacement, including a reconnect, carries a new epoch (item DL).
-                    state.Sealing?.Sealer.Relay?.NewEpoch();
-                    StartUpload(state);
+                    state.RetryOnSchedule = false;
+                    ReportState(state, ExchangeSealedState.E2eMissing.MessageKey());
+                    return;
                 }
+
+                // Constraint 3: the broadcast starts once the server answered `broadcast-started`, with or
+                // without a LAN address. A refusal is the user's message, never a stalled start.
+                // The person's cancel (SP-0252) ends the wait for the answer as it ends the start: the link makes the one
+                // deadline source answer both the timeout and the cancel, and the filters below tell them apart.
+                using var startDeadline = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+                startDeadline.CancelAfter(StartAnswerTimeout);
+                var answerTask = _exchange.WaitForBroadcastStartAnswerAsync(state.BroadcastId, StartAnswerTimeout, startDeadline.Token);
+                var posted = await PostRecordAsync(state, "broadcast-start", startDeadline.Token).ConfigureAwait(false);
+                if (!posted)
+                {
+                    startDeadline.Cancel();
+                    try { await answerTask.ConfigureAwait(false); }
+                    catch (Exception exception) when (exception is OperationCanceledException or TimeoutException) { }
+                    cancel.ThrowIfCancellationRequested();
+                    Diagnose(state.Source, "broadcast-start-not-sent");
+                    state.RetryOnSchedule = true;
+                    ReportState(state, "ExchangeUnavailable");
+                    return;
+                }
+
+                string? answer;
+                try
+                {
+                    answer = await answerTask.ConfigureAwait(false);
+                }
+                catch (Exception exception) when (exception is TimeoutException or OperationCanceledException && !cancel.IsCancellationRequested)
+                {
+                    Diagnose(state.Source, "broadcast-start-timed-out");
+                    state.RetryOnSchedule = true;
+                    ReportState(state, "ExchangeUnavailable");
+                    return;
+                }
+
+                if (answer is not null)
+                {
+                    Diagnose(state.Source, "broadcast-start-refused", "code=" + (ExchangeSourceService.IsBroadcastRefusal(answer) ? answer : "unknown"));
+                    // Item DT: transient server refusals keep the broadcast live on LAN and retry on the control stream's keepalive schedule.
+                    state.RetryOnSchedule = answer is "capacity" or "limit-reached" or "unavailable";
+                    ReportState(state, ExchangeProtocol.RefusalKey(answer));
+                    return;
+                }
+
+                lock (_gate)
+                {
+                    if (generation != _exchangeGeneration) return;
+                    state.ExchangeStarted = true;
+                    state.RetryOnSchedule = false;
+                    state.AnnouncedServer = SafeEndpoint(_exchange.Account.Host + ":" + _exchange.Account.Port);
+                    state.RecipientNames = RecipientNames(sealing.Sealer.Box!);
+                    state.FailureKey = null;
+                    Diagnose(state.Source, "broadcast-start-accepted", "server=announced | recipients=" + state.RecipientNames.Count);
+                    accepted = true;
+                    if (relay && state.CaptureReady)
+                    {
+                        // Every upload replacement, including a reconnect, carries a new epoch (item DL).
+                        state.Sealing?.Sealer.Relay?.NewEpoch();
+                        StartUpload(state);
+                    }
+                }
+            }
+            finally
+            {
+                // S5-5: a start the server did not take must not leave RELAY or TUNNEL endpoints in the copied link, the QR or the Drive record.
+                if (!accepted)
+                {
+                    RebuildPlan(state);
+                }
+                sealing.Gate.Release();
             }
         }
         finally
         {
-            // S5-5: a start the server did not take must not leave RELAY or TUNNEL endpoints in the copied link, the QR or the Drive record.
-            if (!accepted)
-            {
-                RebuildPlan(state);
-            }
-            sealing.Gate.Release();
+            state.Announcing = false;
+            UpdateRouteVerdict(state);
         }
-        UpdateRouteVerdict(state);
         await PublishDriveAsync().ConfigureAwait(false);
     }
     /// <summary>The relay upload: a second TLS data stream - `hello`, `upload`, chunks - owned by this task.</summary>
@@ -830,6 +876,7 @@ internal sealed partial class BroadcastProducerService : IDisposable
                     state.UploadStartupBuffer.Clear();
                 }
             }
+            UpdateRouteVerdict(state);
 
             // A sealed upload always begins with its header chunk (the key ring, then the format header's record when the
             // format has one) and then carries one media record per chunk (item DL). Every audio chunk is whole ADTS frames
@@ -861,7 +908,16 @@ internal sealed partial class BroadcastProducerService : IDisposable
             ready.TrySetResult();
             lock (state.UploadGate)
             {
-                state.UploadStartupBuffer.Clear();
+                // A replaced upload ends after the new one was accepted; the flag and the buffer are the new one's by then.
+                if (state.UploadChunks is null || state.UploadChunks == chunks)
+                {
+                    state.UploadAccepted = false;
+                    state.UploadStartupBuffer.Clear();
+                }
+            }
+            if (IsRunning(state))
+            {
+                UpdateRouteVerdict(state);
             }
         }
     }
@@ -882,12 +938,14 @@ internal sealed partial class BroadcastProducerService : IDisposable
         }
     }
 
+    private void OnSessionKeepalive() => _ = EstablishRunningAsync(onlyRetryScheduled: true);
+
     /// <summary>
     /// S5-2: the session-online establish runs under the same lock as start and stop, and reads _running only once it
     /// holds it, so it cannot re-create the sealing lease, the certificate and an upload for a source Stop or StopAll
     /// just ended, nor race the start path's own establish (a source that start already established is skipped).
     /// </summary>
-    private async Task EstablishRunningAsync()
+    private async Task EstablishRunningAsync(bool onlyRetryScheduled = false)
     {
         await _sourceOperations.WaitAsync().ConfigureAwait(false);
         try
@@ -900,7 +958,7 @@ internal sealed partial class BroadcastProducerService : IDisposable
 
             foreach (var state in states)
             {
-                if (!state.ExchangeStarted)
+                if (!state.ExchangeStarted && (!onlyRetryScheduled || state.RetryOnSchedule))
                 {
                     try { await EstablishOnExchangeAsync(state).ConfigureAwait(false); }
                     catch (Exception exception) when (IsConnectionFailure(exception))
@@ -923,12 +981,15 @@ internal sealed partial class BroadcastProducerService : IDisposable
             {
                 if (state.ExchangeStarted) Diagnose(state.Source, "session-lost");
                 state.ExchangeStarted = false;
+                state.Announcing = false;
+                state.RetryOnSchedule = false;
                 UpdateRouteVerdict(state);
                 state.UploadRetire?.Cancel();
                 state.UploadChunks?.Writer.TryComplete();
                 state.UploadChunks = null;
                 lock (state.UploadGate)
                 {
+                    state.UploadAccepted = false;
                     state.UploadStartupBuffer.Clear();
                 }
             }
@@ -1150,16 +1211,21 @@ internal sealed partial class BroadcastProducerService : IDisposable
         _ => LocalizationService.Get("BroadcastMicTitle")
     };
 
-    /// <summary>A reachable LAN IPv4 of an up interface - never loopback, never the link-local automatic one.</summary>
+    /// <summary>
+    /// A reachable LAN IPv4 of an up interface - never loopback, never the link-local automatic one. The adapter that
+    /// leads to the network's router comes first: a virtual switch or a host-only network has no router, and nobody on
+    /// the LAN reaches its address.
+    /// </summary>
     private static string? ChooseLanAddress()
     {
-        foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
+        var candidates = NetworkInterface.GetAllNetworkInterfaces()
+            .Where(nic => nic is { OperationalStatus: OperationalStatus.Up, NetworkInterfaceType: not NetworkInterfaceType.Loopback })
+            .OrderBy(nic => nic.NetworkInterfaceType is NetworkInterfaceType.Ethernet or NetworkInterfaceType.GigabitEthernet
+                or NetworkInterfaceType.Wireless80211 ? 0 : 1)
+            .ThenBy(nic => nic.GetIPProperties().GatewayAddresses.Any(gateway =>
+                gateway.Address.AddressFamily == AddressFamily.InterNetwork && !gateway.Address.Equals(IPAddress.Any)) ? 0 : 1);
+        foreach (var nic in candidates)
         {
-            if (nic is not { OperationalStatus: OperationalStatus.Up, NetworkInterfaceType: not NetworkInterfaceType.Loopback })
-            {
-                continue;
-            }
-
             foreach (var address in nic.GetIPProperties().UnicastAddresses)
             {
                 if (address.Address.AddressFamily != AddressFamily.InterNetwork

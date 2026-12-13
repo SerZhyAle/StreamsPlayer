@@ -115,9 +115,11 @@
              CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <!-- SP-0271 (APP-COMMANDS C1): the manifest's source, read as a file and compared with the copy Core embeds. -->
+  <!-- SP-0271 (APP-COMMANDS C1): the manifest's source, read as a file and compared with the copy Core embeds.
+       STRWIN-0342: beside it the manifest of the Microsoft Store build (REMOTE-CONTROL case R19). -->
   <ItemGroup>
     <Content Include="..\..\docs\cli-commands.json" Link="docs\cli-commands.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\msix\cli-commands.store.json" Link="msix\cli-commands.store.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!--
@@ -131,6 +133,10 @@
              CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\src\StreamsPlayer.App\StreamsPlayer.App.csproj"
              Link="app-source\StreamsPlayer.App.csproj"
+             CopyToOutputDirectory="PreserveNewest" />
+    <!-- STRWIN-0320 (WINDOWS-UI section 5, APP-SETTINGS rule 7): static gate over the application manifest. -->
+    <Content Include="..\..\src\StreamsPlayer.App\app.manifest"
+             Link="app-source\app.manifest"
              CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\scripts\Assert-ConsoleCompanion.ps1"
              Link="scripts\Assert-ConsoleCompanion.ps1"
@@ -290,6 +296,12 @@
     <Content Include="Vectors\settings-standard-v1\*" CopyToOutputDirectory="PreserveNewest" />
     <!-- SP-0285: the DEVICE-EXCHANGE Drive corpora (records-v1, sections 6 and 8.1, rung 1; drive-packets-v1, section 24, rung 3). -->
     <Content Include="Vectors\drive-v1\*" CopyToOutputDirectory="PreserveNewest" />
+    <!-- STRWIN-0239: STREAM-BANK 2.13 rule 14 golden vectors (item W, item AC). -->
+    <Content Include="Vectors\stream-bank\*" CopyToOutputDirectory="PreserveNewest" />
+    <!-- STRWIN-0327: STREAM-BANK 2.14 item AE / 2.15 artwork conformance vectors (rules 8, 9, 12). -->
+    <Content Include="Vectors\artwork\*" CopyToOutputDirectory="PreserveNewest" />
+    <!-- STRWIN-0336: DIAGNOSTIC-REPORT 0.16 reference artifacts (section 4, section 8 C). -->
+    <Content Include="Vectors\diagnostic-report\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

@@ -1,0 +1,10 @@
+Version 26.1213.0121
+
+- Settings are rebuilt: a list of pages on the left, a search that finds any option, and groups you can fold. The smaller windows share the same look.
+- On the first start you choose where the channel list comes from and which topics you like; your topics come first in the catalog.
+- External control does more: your other devices can also set this PC's volume, control media, show a notification, take a screenshot, lock the screen, or put the PC to sleep. Each kind of command is allowed separately, and a countdown that anyone at the PC can cancel runs before power commands.
+- Signing in to your exchange account needs only a login and a password, and "won't connect" is explained step by step.
+- Reports to support show what will be sent before anything leaves the PC.
+- Ctrl+F jumps to the search, and windows stay sharp on displays with different scaling.
+- New command line verbs for the device and the window; a repeated option is now refused.
+- Fixed: the My broadcasts window opens again, recording works in the window of an incoming audio broadcast, and a renamed collection keeps its new name.

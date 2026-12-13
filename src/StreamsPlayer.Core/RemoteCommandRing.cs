@@ -34,7 +34,14 @@ public sealed class RemoteCommandRing
     /// <summary>The bound on held entries. A ticked controller would need about three requests a second for twenty minutes.</summary>
     public const int MaximumEntries = 4096;
 
+    /// <summary>
+    /// STRWIN-0342: the bound on the held answers together, in characters. An answer that carries a command's output may
+    /// be 64 KiB, and the ring is a document written on every request.
+    /// </summary>
+    public const long MaximumAnswerCharacters = 16 * 1024 * 1024;
+
     private readonly Dictionary<(string Controller, string Request), RemoteRingEntry> _entries = [];
+    private long _answerCharacters;
 
     public RemoteCommandRing(IEnumerable<RemoteRingEntry>? entries = null)
     {
@@ -42,14 +49,21 @@ public sealed class RemoteCommandRing
         {
             if (entry is { ControllerId.Length: > 0, RequestId.Length: > 0, Answer: not null })
             {
-                _entries[(entry.ControllerId, entry.RequestId)] = entry;
+                Hold(entry);
             }
         }
     }
 
     public int Count => _entries.Count;
 
-    public bool IsFull => _entries.Count >= MaximumEntries;
+    /// <summary>No further request is taken: the ring holds its count or its size.</summary>
+    public bool IsFull => IsAtEntryBound || _answerCharacters >= MaximumAnswerCharacters;
+
+    /// <summary>
+    /// The count alone. <c>device power-cancel</c> is held to this one: its answer is a few bytes, and large answers of
+    /// other verbs must not take away the way to stop a power action (rule 12).
+    /// </summary>
+    public bool IsAtEntryBound => _entries.Count >= MaximumEntries;
 
     public IReadOnlyList<RemoteRingEntry> Entries => _entries.Values.OrderBy(entry => entry.KeepUntil).ToArray();
 
@@ -58,7 +72,7 @@ public sealed class RemoteCommandRing
         _entries.TryGetValue((controllerId, requestId), out var entry) ? entry.Answer : null;
 
     public void Record(string controllerId, string requestId, DateTimeOffset keepUntil, string answer) =>
-        _entries[(controllerId, requestId)] = new RemoteRingEntry(controllerId, requestId, keepUntil, answer);
+        Hold(new RemoteRingEntry(controllerId, requestId, keepUntil, answer));
 
     /// <summary>Drops the entries whose window has closed; true when one was dropped.</summary>
     public bool Prune(DateTimeOffset now)
@@ -66,9 +80,22 @@ public sealed class RemoteCommandRing
         var closed = _entries.Where(pair => pair.Value.KeepUntil < now).Select(pair => pair.Key).ToArray();
         foreach (var key in closed)
         {
+            _answerCharacters -= _entries[key].Answer.Length;
             _entries.Remove(key);
         }
 
         return closed.Length > 0;
+    }
+
+    private void Hold(RemoteRingEntry entry)
+    {
+        var key = (entry.ControllerId, entry.RequestId);
+        if (_entries.TryGetValue(key, out var held))
+        {
+            _answerCharacters -= held.Answer.Length;
+        }
+
+        _entries[key] = entry;
+        _answerCharacters += entry.Answer.Length;
     }
 }

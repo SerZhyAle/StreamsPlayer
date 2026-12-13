@@ -119,6 +119,58 @@ public sealed partial class ExchangeLoopRecoveryTests
         Assert.Equal("ExchangeOff", service.StatusKey);
     }
 
+    // Item HP sends the first keepalive of a replacing sign-in early; the ticks after it are still owed.
+    [Fact]
+    public async Task ConfirmedReplacement_KeepsSendingKeepalivesAfterTheEarlyFirstOne()
+    {
+        using var certificate = Certificate();
+        using var scope = new TestDirectory();
+        await using var oldServer = new ScriptedServer(certificate, async (_, tls, token) =>
+        {
+            await Handshake(tls, token);
+            await HoldOpen(tls, token);
+        });
+        var original = Account(oldServer.Port, certificate);
+        scope.Save(original);
+        var keepalives = 0;
+        await using var nextServer = new ScriptedServer(certificate, async (_, tls, token) =>
+        {
+            using var enroll = await ExchangeProtocol.ReadAsync(tls, false, token);
+            await ExchangeProtocol.WriteAsync(tls, new
+            {
+                schemaVersion = 2, type = "enrolled", account = "new-login", deviceToken = new string('n', 43),
+                accountKind = "member", publicEndpoint = "localhost:44022", serverVersion = "test", features = Array.Empty<string>(),
+                keepaliveSeconds = 10
+            }, false, token);
+            while (true)
+            {
+                using var frame = await ExchangeProtocol.ReadAsync(tls, true, token);
+                if (ExchangeProtocol.String(frame.RootElement, "type") == "keepalive")
+                {
+                    Interlocked.Increment(ref keepalives);
+                    await ExchangeProtocol.WriteAsync(tls, new { schemaVersion = 2, type = "keepalive" }, true, token);
+                }
+            }
+        });
+        var service = new ExchangeSourceService(scope.Path);
+        try
+        {
+            service.Start();
+            await Until(() => service.StatusKey == "ExchangeOnline");
+            await service.EnrollAsync("localhost", nextServer.Port, "new-login", false, ['p', 'w'],
+                ExchangeProtocol.Fingerprint(certificate.RawData), original).WaitAsync(TimeSpan.FromSeconds(15));
+            await Until(() => Volatile.Read(ref keepalives) >= 2);
+            Assert.Equal(nextServer.Port, service.Account.Port);
+            Assert.Equal(1, nextServer.Connections);
+        }
+        finally
+        {
+            await service.StopAsync();
+        }
+
+        nextServer.ThrowIfScriptFailed();
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

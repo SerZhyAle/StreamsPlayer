@@ -160,7 +160,7 @@ internal sealed class ExchangeGuestEntries
             var document = JsonSerializer.Deserialize<GuestFile>(clear, ExchangeProtocol.JsonOptions) ?? throw new JsonException();
             var entries = (document.Entries ?? []).Where(Plausible)
                 .GroupBy(entry => (ExchangeAccountIdentity.NormalizeHost(entry.Host), entry.Port, entry.Login.ToLowerInvariant()))
-                .Select(group => group.First()).Take(ExchangeEntryLimits.MaximumGuestEntries).ToArray();
+                .Select(group => group.First()).ToArray();
             _unreadableSince = null;
             return entries;
         }

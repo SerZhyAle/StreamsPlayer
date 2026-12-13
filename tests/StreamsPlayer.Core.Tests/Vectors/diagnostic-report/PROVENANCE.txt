@@ -1,0 +1,23 @@
+DIAGNOSTIC-REPORT reference artifacts (contract section 4, section 8 C, and 0.16 conformance), vendored for STRWIN-0336.
+
+source:    Contracts/diagnostic-report/reference/, contract version 0.16; this product owns the contract
+copied:    byte for byte on 2026-12-04 from the contract store; never edited here - a change lands in the store first
+
+coverage (producer vs consumer documented separately):
+- environment-sample.txt:
+    producer: replayed by DiagnosticReportVectorTests.EnvironmentSample_ProducerMatchesReferenceArtifactLineForLine
+              against DiagnosticEnvironmentSummary.Render.
+    consumer: n/a (StreamsPlayer produces diagnostic bundles and does not parse environment summaries).
+- redaction-structured-value.txt:
+    producer: replayed by DiagnosticReportVectorTests.RedactionStructuredValue_ArchiveAndLiveSinkMatchReferenceVectors
+              against both DiagnosticArchiveBuilder.BuildForReview and CurrentLog.
+    consumer: n/a (StreamsPlayer does not consume external diagnostic bundles).
+- diagnostic-envelope.json:
+    producer: n/a (StreamsPlayer has no JSON diagnostic envelope clipboard surface; optional under section 8 A).
+    consumer: n/a (StreamsPlayer does not parse JSON diagnostic envelopes).
+    Held byte-for-byte by SHA-256 and count-only schema sanity check in DiagnosticReportVectorTests.
+
+sha256:
+  environment-sample.txt          a8f5326ac9853508ffd869a89117d9ba65de2fc0f0593b9fbe6749c64ba0b910  (410 bytes)
+  diagnostic-envelope.json        ea628c15a9084660a9ef0310a456254f1a844b2d8436f0bcf6d29ad835c5599a  (614 bytes)
+  redaction-structured-value.txt  1b166e64137c4577edd7f83cfc499ddb18da30567723f7d74321038526180f2d  (1315 bytes)

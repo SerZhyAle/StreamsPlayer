@@ -156,7 +156,7 @@ public static class ExchangeDiagnosisEngine
         bool walked, ExchangeDiagnosisApplies route, bool stopped, ExchangeDiagnosisContext context,
         IExchangeDiagnosisProbes probes, CancellationToken cancellationToken)
     {
-        if (!AppliesHere(step, route))
+        if (!AppliesHere(step, own, route))
         {
             return ExchangeDiagnosisState.NotApplicable;
         }
@@ -193,9 +193,9 @@ public static class ExchangeDiagnosisEngine
     }
 
     // This product signs in only and never registers (SP-0221), so an invitation is never put to a server here and
-    // its step does not belong to the setup (item CY: skipped, never shown as passed).
-    private static bool AppliesHere(ExchangeDiagnosisStep step, ExchangeDiagnosisApplies route) =>
-        step != ExchangeDiagnosisStep.Invitation
+    // its step is skipped unless the row itself points to it (`certificate-not-named`, DEVICE-EXCHANGE 1.34 item HQ).
+    private static bool AppliesHere(ExchangeDiagnosisStep step, ExchangeDiagnosisStep own, ExchangeDiagnosisApplies route) =>
+        (step != ExchangeDiagnosisStep.Invitation || own == ExchangeDiagnosisStep.Invitation)
         && (ExchangeDiagnosisSteps.AppliesOf(step) == ExchangeDiagnosisApplies.Any
             || ExchangeDiagnosisSteps.AppliesOf(step) == route);
 }

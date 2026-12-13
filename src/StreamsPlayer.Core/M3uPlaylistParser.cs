@@ -22,7 +22,13 @@ public enum M3uImportStatus
 {
     Ok,
     HlsManifest,
-    Empty
+    Empty,
+
+    /// <summary>
+    /// USER-PLAYLIST section 10 item 2: the file is named as the JSON carrier, which this product does not read.
+    /// Refused once, for the file, before any line is read as Extended M3U8.
+    /// </summary>
+    JsonCarrierUnread
 }
 
 public static class M3uPlaylistParser
@@ -47,21 +53,31 @@ public static class M3uPlaylistParser
     public static IReadOnlyList<CatalogEntry> Parse(string text) =>
         Analyze(text, new HashSet<string>(StringComparer.Ordinal)).NewEntries;
 
+    /// <summary>The extension of the USER-PLAYLIST JSON carrier (rule 1).</summary>
+    private const string JsonCarrierExtension = ".sza-playlist.json";
+
     /// <summary>
     /// Categorise an M3U body against the URLs already stored. Two URLs are the same stream when their
-    /// <see cref="CatalogUrlIdentity.Normalize"/> identities match (scheme and host case, default port), the
-    /// same key the hidden-channel check uses (SP-0184 S11-7). Never mutates state; the caller applies
-    /// <see cref="M3uImportPreview.NewEntries"/>.
+    /// <see cref="DedupKey"/> values match (USER-PLAYLIST 0.14 section 11) - not the hidden-channel identity of
+    /// <see cref="CatalogUrlIdentity.Normalize"/>, which strips userinfo on purpose. Never mutates state; the
+    /// caller applies <see cref="M3uImportPreview.NewEntries"/>. <paramref name="sourceName"/> is the file name
+    /// when the body came from a file: a name that ends in the JSON carrier's extension is refused before the
+    /// body is read (section 10 item 2).
     /// </summary>
-    public static M3uImportPreview Analyze(string text, ISet<string> existingUrls)
+    public static M3uImportPreview Analyze(string text, ISet<string> existingUrls, string? sourceName = null)
     {
+        if (sourceName is not null && sourceName.EndsWith(JsonCarrierExtension, StringComparison.OrdinalIgnoreCase))
+        {
+            return new M3uImportPreview(M3uImportStatus.JsonCarrierUnread, [], 0, 0, 0, 0);
+        }
+
         if (IsHlsManifest(LinesOf(text)))
         {
             return new M3uImportPreview(M3uImportStatus.HlsManifest, [], 0, 0, 0, 0);
         }
 
         var existingIdentities = new HashSet<string>(
-            existingUrls.Select(CatalogUrlIdentity.Normalize), StringComparer.Ordinal);
+            existingUrls.Select(DedupKey), StringComparer.Ordinal);
         var newEntries = new List<CatalogEntry>();
         var seenInFile = new HashSet<string>(StringComparer.Ordinal);
         var duplicate = 0;
@@ -104,7 +120,7 @@ public static class M3uPlaylistParser
                 continue;
             }
 
-            var identity = CatalogUrlIdentity.Normalize(line);
+            var identity = DedupKey(line);
             if (!seenInFile.Add(identity))
             {
                 skipped++;
@@ -141,6 +157,71 @@ public static class M3uPlaylistParser
 
         var status = candidateLines == 0 ? M3uImportStatus.Empty : M3uImportStatus.Ok;
         return new M3uImportPreview(status, newEntries, newEntries.Count, duplicate, invalid, skipped, truncated);
+    }
+
+    /// <summary>
+    /// USER-PLAYLIST 0.14 section 11 item 1: the private duplicate key. Trim; fold only scheme and host case; elide
+    /// an explicit default port (HTTP 80, HTTPS 443, RTSP 554); in HTTP and HTTPS an empty path and a single slash at
+    /// the origin are one. Userinfo, other ports, the rest of the path, escapes, query and fragment stay verbatim -
+    /// the components are split by hand because <see cref="Uri"/> rewrites them. A value without a scheme and a host
+    /// keeps its trimmed spelling. The key never leaves the parser, so userinfo in it reaches no log or file.
+    /// </summary>
+    internal static string DedupKey(string url)
+    {
+        var trimmed = url.Trim();
+        var schemeEnd = trimmed.IndexOf("://", StringComparison.Ordinal);
+        if (schemeEnd <= 0)
+        {
+            return trimmed;
+        }
+
+        var scheme = trimmed[..schemeEnd];
+        var defaultPort = scheme.ToLowerInvariant() switch
+        {
+            "http" => 80,
+            "https" => 443,
+            "rtsp" => 554,
+            _ => -1
+        };
+        if (defaultPort < 0)
+        {
+            return trimmed;
+        }
+
+        var afterScheme = trimmed[(schemeEnd + 3)..];
+        var authorityEnd = afterScheme.IndexOfAny(['/', '?', '#']);
+        var authority = authorityEnd < 0 ? afterScheme : afterScheme[..authorityEnd];
+        var rest = authorityEnd < 0 ? string.Empty : afterScheme[authorityEnd..];
+
+        var userinfoEnd = authority.LastIndexOf('@');
+        var userinfo = userinfoEnd < 0 ? string.Empty : authority[..(userinfoEnd + 1)];
+        var hostPort = authority[(userinfoEnd + 1)..];
+
+        var portStart = hostPort.LastIndexOf(':');
+        var host = hostPort;
+        var port = string.Empty;
+        if (portStart >= 0 && !hostPort.AsSpan(portStart).Contains(']'))
+        {
+            host = hostPort[..portStart];
+            port = hostPort[(portStart + 1)..];
+        }
+
+        if (host.Length == 0)
+        {
+            return trimmed;
+        }
+
+        var portSuffix = int.TryParse(port, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number) && number == defaultPort
+            ? string.Empty
+            : port.Length == 0 ? string.Empty : ":" + port;
+
+        var isHttp = defaultPort != 554;
+        if (isHttp && (rest.Length == 0 || rest[0] is '?' or '#'))
+        {
+            rest = "/" + rest;
+        }
+
+        return $"{scheme.ToLowerInvariant()}://{userinfo}{host.ToLowerInvariant()}{portSuffix}{rest}";
     }
 
     /// <summary>

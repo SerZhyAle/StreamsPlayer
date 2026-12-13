@@ -11,6 +11,9 @@
 # machine-note is rendered only on machine-translated pages (every language except en, ru and uk),
 # but the key is present in every file so the key sets stay comparable.
 
+@@site-name
+STREAMS Player
+
 @@title-home
 STREAMS Player - rádio online, vídeo ao vivo e RTSP para Windows
 
@@ -39,12 +42,13 @@ Como usar
 Privacidade
 
 @@header-github
-GitHub
+Código no GitHub
+
+@@footer-github
+SerZhyAle no GitHub
 
 @@theme-label
 Alternar o tema de cores
-@@theme-name
-Tema
 
 @@lang-label
 Idioma do site
@@ -126,6 +130,15 @@ O STREAMS Player é um aplicativo de desktop independente para Windows, feito pa
 
 @@what-p2
 A ideia é a calma: um player que continua sendo um player. O catálogo só é atualizado quando você pede, suas transmissões adicionadas manualmente e importadas nunca são sobrescritas por uma atualização, e não existe conta, publicidade, análise de uso nem serviço operado pelo autor. No seu PC roda só o que você iniciou.
+
+@@streams-note
+O catálogo lista transmissões geridas por outras pessoas - para pedir a remoção de uma delas, escreva para [[email]].
+
+@@android-sibling-name
+StreamsPlayer para Android
+
+@@what-android-sibling
+Em um telefone Android e um relógio Wear OS, o mesmo catálogo e os mesmos arquivos de lista de reprodução tocam no [[android-sibling]].
 
 @@features-title
 O que ele faz
@@ -271,8 +284,6 @@ Escolher, reproduzir ou receber uma transmissão
 @@use-2-text
 Percorra o catálogo, filtre ou pesquise e então selecione um canal. O rádio começa na janela principal; vídeo e RTSP abrem na janela do player. Um início comum não reproduz nada; ative «Retomar a reprodução ao iniciar» nas [[glyph:app.settings]] configurações e o início traz de volta o que estava tocando no último fechamento.
 
-As transmissões dos seus próprios arquivos vêm do Fast Media Sorter & Sharing for Windows e do seu visualizador de 64 bits. No visualizador de 64 bits, clique com o botão direito num vídeo, ficheiro de áudio ou na sua pasta e escolha a transmissão. Share Manager exporta um ficheiro .spres, código QR ou ligação rápida para StreamsPlayer. Uma pasta torna-se um canal com uma lista fixa; Atualizar substitui a lista e Revogar desativa a ligação. O gateway HTTP tem um interruptor próprio, desligado por defeito. Cada token permite apenas ler uma transmissão, normalmente durante 24 horas. HTTP não é cifrado: partilhe o documento em privado e ative a internet apenas se necessário.
-
 
 @@use-3-title
 Abrir qualquer URL diretamente
@@ -290,7 +301,7 @@ Abra o menu [[glyph:nav.more]] de três pontos de um canal salvo e use Copiar co
 Relatar um problema com os registros
 
 @@use-5-text
-Abra Configurações pelo botão de engrenagem no cabeçalho, ou pela entrada «Configurações da biblioteca» do menu [[glyph:nav.more]] «Ações», e pressione «Enviar os registros ao autor» na página Sobre. O aplicativo empacota os registros de diagnóstico das últimas dez inicializações com um breve resumo da sua versão, Windows e configurações na pasta que você escolheu em «Pasta dos quadros», na página Arquivos das Configurações, ou em Downloads se nenhuma foi escolhida, e abre seu programa de e-mail com a mensagem pronta. A confirmação mostra o caminho completo e pode abrir essa pasta se você pedir; você anexa o arquivo e clica em Enviar.
+Abra Configurações pelo botão de engrenagem no cabeçalho, ou pela entrada «Configurações da biblioteca» do menu [[glyph:nav.more]] «Ações», e pressione «Enviar os registros ao autor» na página Sobre. O aplicativo empacota os registros de diagnóstico ocultados das últimas dez inicializações com um breve resumo da sua versão, Windows e configurações e abre uma janela de revisão antes do envio onde você pode conferir o nome do arquivo, o tamanho, a lista de entradas e o conteúdo antes que algo seja enviado. Após confirmar, ele tenta primeiro abrir seu cliente de e-mail de área de trabalho com o arquivo já anexado; se nenhum estiver disponível, salva o arquivo na pasta que você escolheu em «Pasta dos quadros», na página Arquivos das Configurações, ou em Downloads se nenhuma foi escolhida, copia o arquivo para a área de transferência, mostra-o no Explorador e abre uma mensagem pronta apenas se houver um manipulador de e-mail registrado. Cancelar a revisão ou a janela de e-mail descarta o arquivo temporário sem tocar nos arquivos já salvos.
 @@use-6-title
 Troque mídia entre os seus dispositivos
 
@@ -339,8 +350,6 @@ Acesso à rede
 @@privacy-network
 O aplicativo conecta-se apenas sob sua ação e somente ao destino necessário: o catálogo público de transmissões e o pacote de prévias opcional no GitHub ao importar; o provedor de uma transmissão que você reproduz, grava ou consulta em «Sobre o canal», ou cuja prévia atualiza na grade; um dispositivo com Fast Media Sorter & Organizer for Android na sua rede local; e, apenas se solicitado em Configurações na página Reprodução, as bibliotecas FFmpeg opcionais para o mecanismo FlyleafLib (BtbN/FFmpeg-Builds). Cada solicitação vai diretamente ao destino e sujeita-se às políticas dele; nenhuma passa por serviços do autor. O guia de TV é baixado apenas do endereço inserido em Configurações na página Biblioteca, uma vez ao clicar em «Baixar guia», e nunca em segundo plano. A fonte de troca opcional nas configurações do servidor de troca conecta-se ao seu servidor por TLS. Envia nome de usuário e senha ou código de pareamento uma vez para o registro, depois identidade do dispositivo, versão do produto, recursos de recepção e token. Mantém uma conexão de controle com sinais de atividade e reconexões enquanto estiver ativada; desativar fecha a conexão. Importe uma string ou arquivo nas configurações do servidor de troca, ou cole ou arraste para a janela principal. Contém o endereço do servidor e uma impressão digital opcional, sem segredos. A leitura apenas preenche o formulário. Verifique o endereço antes de digitar a senha ou código em cada registro; não são salvos. A impressão indicada deve corresponder, sem pergunta. Sem ela, confirme a impressão antes do registro; alterações posteriores exigem aprovação. Não é preciso um agente local nem outro programa.  Quando uma transmissão é reproduzida através do seu servidor de troca com um certificado fixado, esse fluxo passa por um proxy local temporário em 127.0.0.1 que existe apenas enquanto a transmissão é reproduzida e só é acessível deste dispositivo. Transmissão: a aplicação pode enviar em direto quatro fontes deste PC - um microfone à sua escolha, o som que o PC está a reproduzir, um monitor inteiro à sua escolha e uma câmara à sua escolha, podendo o ecrã e a câmara levar cada um um som (o microfone ou o som do sistema) na mesma transmissão - para o servidor de trocas da sua própria conta ou pela sua rede local, apenas quando o permitir nas definições e iniciar você mesmo cada fonte; até lá está desligada, nada é capturado enquanto estiver desligada, e o botão «Transmissão» da janela principal fica vermelho enquanto uma fonte está em direto, e a janela «Transmissão», com um botão de paragem para cada fonte, indica o nome do monitor ou da câmara que está em direto. O vídeo é H.264 até 1280x720 a 30 imagens por segundo, cerca de 2 Mbit/s, feito com o codificador do próprio Windows; não é adicionado nenhum componente. É enviado tudo o que está no monitor escolhido, incluindo notificações e senhas, e o conteúdo que o Windows protege pode sair em branco. Um PC com sessão iniciada num servidor apenas como convidado não transmite. Os ouvintes ligam-se pela rede local, se a ativar, ou pelo servidor de troca. Pode limitar o seu número. Cada ouvinte ligado diretamente usa o envio deste PC; através do servidor de troca, este PC envia uma cópia para todos os ouvintes. A ligação, o ficheiro ou o código QR da transmissão que entregar traz o título, os endereços e as chaves que abrem a transmissão, e nunca a senha. Nas definições escolhe como a senha é criada: aleatória para cada transmissão (a predefinida), uma que defina (de 1 a 64 caracteres, guardada apenas no armazém de segredos do Windows da sua conta do Windows) ou nenhuma, e então qualquer pessoa que receba a ligação pode ver e ouvir. Uma alteração durante a transmissão revoga de imediato a senha anterior. O menu «Partilhar» da janela «Transmissão» copia a ligação, copia a senha, mostra a ligação como código QR para um telemóvel ler e guarda o ficheiro do descritor. Trate a ligação como um segredo e partilhe-a apenas com as pessoas que escolher. O diretório da conta leva essas chaves numa caixa cifrada.
 
-No visualizador de 64 bits, clique com o botão direito num vídeo, ficheiro de áudio ou na sua pasta e escolha a transmissão. Share Manager exporta um ficheiro .spres, código QR ou ligação rápida para StreamsPlayer. Uma pasta torna-se um canal com uma lista fixa; Atualizar substitui a lista e Revogar desativa a ligação. O gateway HTTP tem um interruptor próprio, desligado por defeito. Cada token permite apenas ler uma transmissão, normalmente durante 24 horas. HTTP não é cifrado: partilhe o documento em privado e ative a internet apenas se necessário.
-
 
 @@privacy-exchange-title
 Servidor de troca, transmissão e criptografia
@@ -370,7 +379,7 @@ Como excluir uma conta
 Comandos de outros programas
 
 @@privacy-commands
-O STREAMS Player aceita comandos na linha de comando de scripts, tarefas agendadas, atalhos e outros programas executados neste PC, somente na sua conta e sessão do Windows; para isso, não abre nenhuma porta de rede. Um comando é entregue à cópia que já está em execução, e a resposta volta ao programa que o enviou. Os comandos que apenas controlam o player - mostrar, reproduzir, pausar, retomar, parar, fechar, ajustar o volume, adicionar uma transmissão, parar uma transmissão deste PC, perguntar se está em execução - são sempre aceitos. Os comandos que leem seus dados (listar o que está tocando agora), os gravam (gravar em uma pasta indicada por quem chama) ou os enviam para fora deste PC (iniciar uma transmissão do microfone, do som, da tela ou de uma câmera) são recusados até que você ative nas configurações a opção «Permitir que outros programas peçam ao STREAMS Player para trabalhar com meus arquivos, a tela, a área de transferência ou a rede». Ela vem desativada por padrão e nenhum comando pode ativá-la. Uma transmissão iniciada por um comando também precisa de «Permitir que este PC transmita» nas configurações e só vai para onde a envia o próprio início pela janela «Transmissão» - a rede local e o seu servidor de troca, conforme as configurações permitirem; nenhum outro comando envia seus dados para fora deste PC.
+O STREAMS Player aceita comandos na linha de comando de scripts, tarefas agendadas, atalhos e outros programas executados neste PC, somente na sua conta e sessão do Windows; para isso, não abre nenhuma porta de rede. Um comando é entregue à cópia que já está em execução, e a resposta volta ao programa que o enviou. Os comandos que apenas controlam o player - mostrar, reproduzir, pausar, retomar, parar, fechar, ajustar o volume, adicionar uma transmissão, parar uma transmissão deste PC, perguntar se está em execução - são sempre aceitos. Os comandos que leem seus dados (listar o que está tocando agora), os gravam (gravar em uma pasta indicada por quem chama) ou os enviam para fora deste PC (iniciar uma transmissão do microfone, do som, da tela ou de uma câmera) são recusados até que você ative nas configurações a opção «Permitir que outros programas peçam ao STREAMS Player para trabalhar com meus arquivos, a tela, a área de transferência ou a rede». Ela vem desativada por padrão e nenhum comando pode ativá-la. Uma transmissão iniciada por um comando também precisa de «Permitir que este PC transmita» nas configurações e só vai para onde a envia o próprio início pela janela «Transmissão» - a rede local e o seu servidor de troca, conforme as configurações permitirem; nenhum outro comando envia seus dados para fora deste PC. A mesma opção vale também para os comandos que salvam uma captura de toda a tela na sua pasta de capturas, abrem um arquivo de recursos de transmissão pelo caminho ou controlam a energia e a tela deste PC. Um comando de outro dispositivo da sua conta segue um caminho separado: só é aceito depois que você ativa a escuta e concede a esse dispositivo esse tipo de comando, e uma captura de tela é respondida com o caminho do arquivo, não com a imagem. As versões baixadas do GitHub ou instaladas com o winget também podem executar um comando de terminal enviado por um dispositivo ao qual você concedeu esse tipo: ele é executado na sua conta do Windows e nunca como administrador, a saída volta criptografada para esse dispositivo e o texto fica inteiro no registro deste PC. A versão da Microsoft Store não o contém.
 
 @@privacy-site-title
 Este site
@@ -423,7 +432,7 @@ Esta tela é o Microsoft Defender SmartScreen (no Windows em inglês, o título 
 Por que ela aparece para este aplicativo
 
 @@trust-why-1
-O instalador, o ZIP portátil e o pacote winget do STREAMS Player não têm assinatura de código. Um certificado de assinatura de código custa centenas de dólares por ano, e, para um aplicativo gratuito e sem receita, decidimos não comprar um por enquanto. É uma decisão, não um descuido - e, para um arquivo sem assinatura, um aviso é exatamente o que o Windows deve mostrar.
+O instalador, o ZIP portátil e o pacote winget do STREAMS Player não têm assinatura de código. Um certificado de assinatura de código custa centenas de dólares por ano, e, para um aplicativo gratuito e sem receita, decidimos não comprar um. É uma decisão, não um descuido - e, para um arquivo sem assinatura, um aviso é exatamente o que o Windows deve mostrar.
 
 @@trust-why-2
 O SmartScreen também leva em conta a reputação: quanto mais pessoas executam o mesmo arquivo sem problemas, mais cedo o Windows o reconhece e o aviso deixa de aparecer. Cada lançamento é um arquivo novo que começa do zero - é por isso que o aviso pode voltar depois de uma atualização, e é por isso que ele desaparece à medida que um lançamento é usado.
@@ -600,6 +609,12 @@ Kit de trilha para Android e Wear OS
 @@type-android-sorter
 Organizador de mídia para Android
 
+@@type-android-stream-player
+Reprodutor de streams para Android e Wear OS
+
+@@type-android-storage-filler
+Preenchedor de armazenamento para Android e Wear OS
+
 @@type-ebook-converter
 Conversor de e-books para Windows
 
@@ -638,3 +653,114 @@ Se você usa o ZIP portátil, descompacte-o primeiro em uma pasta que vai manter
 
 @@trust-admin-4
 Seja qual for o modo de instalação, o instalador também associa os arquivos .spres - transmissões salvas pelo Fast Media Sorter - ao STREAMS Player. Essa configuração é gravada só para a sua conta, não precisa de direitos de administrador e Desinstalar a remove junto com o aplicativo; a versão da Microsoft Store declara o mesmo tipo de arquivo no seu pacote.
+
+@@nav-help
+Ajuda das janelas
+
+@@footer-issues
+Relatar um problema
+
+@@title-guide
+Guia - instalar, reproduzir e gerenciar streams - STREAMS Player
+
+@@description-guide
+O manual do site: instale o STREAMS Player, encontre um canal, ouça rádio, reproduza vídeo ao vivo e RTSP, adicione os seus streams, use a linha de comando e envie os registros.
+
+@@guide-eyebrow
+Documentação
+
+@@guide-title
+Guia
+
+@@guide-intro
+Todas as tarefas em um só manual: instalar o player, preencher a lista de canais, encontrar uma estação, ouvir rádio, assistir vídeo ao vivo e RTSP, manter as suas streams à mão, controlar o player pela linha de comando e enviar os registros quando algo der errado. O índice de assuntos lista as seções; o glossário explica os termos.
+
+@@guide-readme-link
+O README completo no GitHub
+
+@@guide-subjects-title
+Índice de assuntos
+
+@@guide-first-run-title
+Primeira execução
+
+@@guide-first-run-text
+Na primeira execução com a lista vazia, o app oferece a cópia do catálogo que vem dentro dele, então a lista de canais se preenche sem internet alguma; aplicá-la é sua escolha, e o app diz o quão antiga é essa cópia. A interface fala [[languages]] idiomas, o tema segue o sistema a não ser que você escolha o seu, e nada é baixado em segundo plano - o catálogo só se atualiza quando você pede.
+
+@@guide-find-title
+Encontrar um canal
+
+@@guide-find-text
+Percorra o catálogo e estreite: filtre por categoria, assunto, idioma, país e tipo de mídia, busque pela linha de título a qualquer momento e fixe no topo o que quiser à mão. Os três botões ao lado de filtros e ordenação mantêm em um clique só o vídeo, só o áudio ou só os seus canais. Um canal com o qual você fez algo - fixado, numa coleção, com marca de reprodução, histórico de escuta ou ícone escolhido - quando o catálogo deixa de listá-lo não é apagado, mas guardado, e nada seu se perde.
+
+@@guide-cli-title
+A linha de comando
+
+@@guide-cli-text
+O StreamsPlayerCli.exe, instalado ao lado do player, dá a scripts, atalhos e outros programas [[commands]] comandos - status, playback, record, broadcast e mais; commands --json lista todos. Os comandos que só controlam o player agem na hora; os que leem os seus dados, os gravam ou os enviam deste PC são recusados até você permiti-los nas configurações, e nenhum comando pode ligar isso por você.
+
+@@guide-cli-link
+Referência da linha de comando
+
+@@guide-glossary-title
+Glossário
+
+@@guide-term-1-name
+Stream
+
+@@guide-term-1-def
+Um endereço de rádio, vídeo ao vivo ou RTSP que o player pode abrir. O rádio toca na janela principal; o vídeo ao vivo e o RTSP abrem na janela do player.
+
+@@guide-term-2-name
+Catálogo
+
+@@guide-term-2-def
+A lista publicada de canais com que o app começa, lida do banco compartilhado de streams do FastMediaSorter. Só se atualiza quando você escolhe.
+
+@@guide-term-3-name
+Canal
+
+@@guide-term-3-def
+Uma linha da sua lista: um stream nomeado do catálogo, um adicionado por endereço ou um importado.
+
+@@guide-term-4-name
+Fixar
+
+@@guide-term-4-def
+Um canal preso ao topo da lista para estar sempre à mão.
+
+@@guide-term-5-name
+Coleção
+
+@@guide-term-5-def
+Um grupo nomeado de canais que você mesmo reuniu; o player mantém cada canal em todas as coleções onde você o colocou.
+
+@@guide-term-6-name
+Playlist
+
+@@guide-term-6-def
+Um arquivo que leva canais na forma M3U; Configurações (Biblioteca) o importa e o exporta.
+
+@@guide-term-7-name
+Transmissão ao vivo
+
+@@guide-term-7-def
+O que um telefone ou relógio com Fast Media Sorter & Organizer envia a este PC em tempo real; o portal de troca de mídia explica as formas de recebê-lo.
+
+@@guide-term-8-name
+Servidor de troca
+
+@@guide-term-8-def
+Um servidor privado que você ou alguém em quem confia mantém e que conecta os seus dispositivos. Ele reencaminha o que enviam e não pode abri-lo: o conteúdo é cifrado no seu dispositivo.
+
+@@guide-term-9-name
+RTSP
+
+@@guide-term-9-def
+O protocolo de muitas câmeras de rede e streams de vigilância; um endereço desses abre na janela do player.
+
+@@guide-term-10-name
+M3U8
+
+@@guide-term-10-def
+A forma de arquivo de um stream HTTP de vídeo ao vivo (HLS); como qualquer endereço de stream, reproduz sem o catálogo.

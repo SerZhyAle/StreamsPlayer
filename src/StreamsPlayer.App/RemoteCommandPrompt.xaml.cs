@@ -12,9 +12,16 @@ public partial class RemoteCommandPrompt : Window
     private RemoteCommandPrompt(RemoteConsentQuestion question)
     {
         InitializeComponent();
+        KitDialogHelper.ApplyKitDialogSurface(this);
         _question = question;
         Title = RemoteControlText.Title(question);
         QuestionText.Text = RemoteControlText.Command(question);
+        if (RemoteControlText.TerminalText(question) is { } terminal)
+        {
+            TerminalBox.Text = terminal;
+            TerminalBox.Visibility = Visibility.Visible;
+        }
+
         KindText.Text = RemoteControlText.Kind(question);
         ShowCountdown();
         _timer.Tick += (_, _) => ShowCountdown();

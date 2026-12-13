@@ -36,6 +36,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     // SP-0067: the browsing session has its own small file. It changes several times a minute and the
     // catalog does not, so they no longer share a serialization.
     private readonly BrowsingSessionStore _sessionStore;
+    // STRWIN-0349: preferred topics for preference-first sorting, stored in stream-preferences.json.
+    private readonly StreamPreferencesStore _preferencesStore;
     private readonly Dictionary<Guid, ChannelRow> _rowCache = [];
     // SP-0067: the same rows, indexed the way the preview pipeline asks for them. Maintained beside
     // _rowCache in GetOrCreateRow and PruneRowCache, which are the only two places that add or drop a
@@ -142,6 +144,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         InitializeHeaderLayout();
         _store = new StreamCatalogStore(_dataDirectory);
         _sessionStore = new BrowsingSessionStore(_dataDirectory);
+        _preferencesStore = new StreamPreferencesStore(_dataDirectory);
         _httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
         _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("StreamsPlayer/0.1");
         _browsingSessionSaveTimer = new DispatcherTimer { Interval = BrowsingSessionSaveDebounce };
@@ -267,6 +270,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 _session = await _sessionStore.LoadAsync(
                     _state,
                     onMigrationSaveFailure: exception => _log.Error("Browsing-session migration save deferred to the next launch", exception));
+                _streamPreferences = await _preferencesStore.LoadAsync();
                 // SP-0084: read once here so that placing a player window later needs no await - a window
                 // cannot be positioned after it is visible without the user seeing it jump. Its own file, so
                 // a failure costs window placements and nothing else.
@@ -360,6 +364,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 // as it was for every installation that already has local state.
                 await RunStartupStepAsync(nameof(OfferCatalogSnapshotAsync), () => WhenCatalogShownAsync(OfferCatalogSnapshotAsync));
             }
+
+            // STRWIN-0349: ask once on launch for preferred music genres / topics to sort streams by preferences.
+            await RunStartupStepAsync(nameof(AskStreamPreferencesOnLaunchAsync), () => WhenCatalogShownAsync(AskStreamPreferencesOnLaunchAsync));
         }
         catch (Exception exception)
         {

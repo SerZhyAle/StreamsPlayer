@@ -23,6 +23,12 @@ public partial class App : Application
     /// <summary>STRWIN-0303: the target of commands from the account's other devices; null before start-up reaches it.</summary>
     internal RemoteCommandTarget? RemoteTarget { get; private set; }
 
+    /// <summary>
+    /// STRWIN-0341: the power guard of <c>REMOTE-CONTROL</c> rule 22 - the cancellable wait and countdown of the
+    /// <c>device-power</c> verbs, with their strictly non-forced OS outcomes.
+    /// </summary>
+    internal RemotePowerCoordinator Power { get; private set; } = null!;
+
     private readonly CancellationTokenSource _remoteCommands = new();
 
     /// <summary>SP-0217: this PC's own live broadcasts, behind the Settings permission. Null only before OnStartup.</summary>
@@ -53,8 +59,19 @@ public partial class App : Application
         }
     }
 
+    /// <summary>
+    /// STRWIN-0308: this process only draws the help pictures. The capture drains the dispatcher, which also runs
+    /// the queued start-up; that must take no lock, open no profile and reach no network.
+    /// </summary>
+    internal bool DrawsHelpPictures { get; init; }
+
     protected override void OnStartup(StartupEventArgs e)
     {
+        if (DrawsHelpPictures)
+        {
+            return;
+        }
+
         base.OnStartup(e);
 
         // SP-0118: decided before anything else - the log included - so a later copy writes nothing,
@@ -90,6 +107,9 @@ public partial class App : Application
         // laid out at one size and then resized by a profile that arrived late.
         UiProfileService.Initialize(AppPaths.DataDirectory);
         HelpService.Register();
+        // STRWIN-0353: attach Sza.UiKit additively after theme, profile and help are initialized,
+        // keeping Localization.en.xaml, active locale overlay, Glyphs.xaml, Ui* tokens and native windows intact.
+        StreamsPlayerKitBootstrap.Ensure();
         _log.Information("Application startup.");
         // A user-sent archive holds the last ten launches, which can span several builds, while its
         // environment summary names only the build that packed it. This line is what ties a session to its build.
@@ -110,7 +130,8 @@ public partial class App : Application
         // Listening before the window exists keeps a later copy's bounded connect from timing out on a
         // slow start; what arrives is marshalled to the dispatcher, which runs it once this method ends.
         _activationListener = new ActivationPipeListener(
-            identity.PipeName, OnForwardedLaunch, OnForwardedLaunchRejected, OnCommandAsync);
+            identity.PipeName, OnForwardedLaunch, OnForwardedLaunchRejected, OnCommandAsync,
+            waitsAside: request => AppDeviceCommands.IsPowerVerb(request.Command));
         _activationListener.Start();
 
         Exchange = new ExchangeSourceService(AppPaths.DataDirectory, line => _log.Information(line));
@@ -118,11 +139,18 @@ public partial class App : Application
         Broadcast = new BroadcastProducerService(AppPaths.DataDirectory, Exchange, Drive);
         BroadcastEnd = new BroadcastEndFollower(Exchange, Dispatcher);
         // Subscribed before the account connects, so no request is lost; it waits in the queue until the documents load.
-        RemoteTarget = new RemoteCommandTarget(AppPaths.DataDirectory, Exchange, ExecuteRemoteAsync, _log);
+        Power = new RemotePowerCoordinator(() => _mainWindow, _log);
+        RemoteTarget = new RemoteCommandTarget(AppPaths.DataDirectory, Exchange, ExecuteRemoteAsync, Power, _log);
         // Rule 10: the question is asked on this PC's own screen, on the UI thread, over whatever is in front.
         RemoteTarget.ShowConsent = question => Dispatcher.BeginInvoke(() =>
             HandlerBoundary.Run(nameof(RemoteCommandPrompt.ShowQuestionAsync),
                 () => RemoteCommandPrompt.ShowQuestionAsync(_mainWindow, question)));
+        // STRWIN-0359 / rule 8: one-time prompt when a new device joins while listening is on.
+        RemoteTarget.ShowNewDeviceOffer = device => Dispatcher.BeginInvoke(() =>
+            HandlerBoundary.Run(nameof(global::StreamsPlayer.App.MainWindow.OfferNewDeviceRemoteOptInAsync),
+                () => !_mainWindowClosing && !_mainWindowClosed && _mainWindow is { } main
+                    ? main.OfferNewDeviceRemoteOptInAsync(device)
+                    : Task.CompletedTask));
         _ = RemoteTarget.StartAsync(_remoteCommands.Token);
         Exchange.Start();
 
@@ -299,6 +327,7 @@ public partial class App : Application
         if (_instanceLock is not null)
         {
             _log?.Information("Application shutdown.");
+            StreamsPlayerKitBootstrap.Shutdown();
             ThemeService.Shutdown();
             WakeGuard.Reset(); // final safety net: never leave the machine unable to sleep after exit
             _log?.Dispose();

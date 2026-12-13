@@ -4,8 +4,11 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using StreamsPlayer.Core;
 
 namespace StreamsPlayer.App;
@@ -33,7 +36,7 @@ internal static class HelpWindowCapture
 
             var locales = JsonSerializer.Deserialize<LocaleRequest[]>(File.ReadAllText(Path.Combine(directory, "request.json")), Json)
                 ?? throw new InvalidDataException("No authored locales were requested.");
-            var app = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+            var app = new App { DrawsHelpPictures = true, ShutdownMode = ShutdownMode.OnExplicitShutdown };
             app.InitializeComponent();
             var shots = new List<Shot>();
             foreach (var request in locales)
@@ -87,8 +90,20 @@ internal static class HelpWindowCapture
                 Language = window.Language,
                 Child = content
             };
+            // The glyph templates resolve their "local:" binding paths through the namespaces the window's markup
+            // declares, and detached content no longer inherits them.
+            viewport.SetValue(XmlAttributeProperties.XmlnsDictionaryProperty,
+                window.GetValue(XmlAttributeProperties.XmlnsDictionaryProperty));
+            // The help command is bound to the Window class, so without a handler here its button is drawn disabled.
+            viewport.CommandBindings.Add(new CommandBinding(ApplicationCommands.Help,
+                static (_, _) => { }, static (_, e) => e.CanExecute = true));
             viewport.Measure(size);
             viewport.Arrange(new Rect(size));
+            viewport.UpdateLayout();
+            // A binding that looks for its ancestor button is resolved from the dispatcher queue, not by layout:
+            // without draining it every button glyph is missing from the picture.
+            CommandManager.InvalidateRequerySuggested();
+            viewport.Dispatcher.Invoke(static () => { }, DispatcherPriority.ApplicationIdle);
             viewport.UpdateLayout();
 
             var bounds = markers.Select(marker => GetMarker(marker.Id, marker.Element, viewport, size)).ToArray();

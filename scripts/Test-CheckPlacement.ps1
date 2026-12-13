@@ -60,7 +60,13 @@ try {
     foreach ($record in $records) {
         Check (-not $byFile.ContainsKey($record.file)) 'one record per check' "$($record.file) is recorded twice"
         $byFile[$record.file] = $record
-        Check (Test-Path -LiteralPath (Join-Path $root $record.file) -PathType Leaf) 'the recorded check exists' "$($record.file)"
+        $localOnly = $record.PSObject.Properties['localOnly']
+        if ($localOnly) {
+            Check ($localOnly.Value -eq $true -and $record.class -eq 'hand-run') 'only hand-run checks may be marked local-only' "$($record.file)"
+        }
+        else {
+            Check (Test-Path -LiteralPath (Join-Path $root $record.file) -PathType Leaf) 'the recorded check exists' "$($record.file)"
+        }
     }
 
     # --- forward: a record must match where the check runs ----------------------------------------------------------

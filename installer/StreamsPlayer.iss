@@ -135,6 +135,8 @@ Root: HKCU; Subkey: "Software\Classes\.spres"; ValueType: string; ValueName: "";
 Root: HKCU; Subkey: "Software\Classes\StreamsPlayer.spres"; ValueType: string; ValueName: ""; ValueData: "Streams Player broadcast resource"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\StreamsPlayer.spres\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\StreamsPlayer.exe,0"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\StreamsPlayer.spres\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\StreamsPlayer.exe"" ""%1"""; Flags: uninsdeletekey
+; The program names itself here the first time it shows a notification (AppToast); the key goes with the product.
+Root: HKCU; Subkey: "Software\Classes\AppUserModelId\SZA.StreamsPlayer"; Flags: uninsdeletekey dontcreatekey
 
 [Run]
 Filename: "{app}\StreamsPlayer.exe"; Description: "{cm:LaunchProgram,STREAMS Player}"; Flags: nowait postinstall skipifsilent

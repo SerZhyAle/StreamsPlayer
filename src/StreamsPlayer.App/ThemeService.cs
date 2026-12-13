@@ -38,6 +38,9 @@ public static partial class ThemeService
             ["SectionBrush"] = (Color.FromRgb(238, 242, 247), Color.FromRgb(35, 48, 68)),
             ["FaviconPlateBrush"] = (Color.FromRgb(240, 242, 245), Color.FromRgb(240, 242, 245)),
             ["DisabledTextBrush"] = (Color.FromRgb(138, 150, 168), Color.FromRgb(116, 129, 151)),
+            // STRWIN-0322 (BOOLEAN-OPTION 2.3): disabled checkbox outline and disabled checked mark hold >= 3:1
+            // against window, page, control and section surfaces in both themes without opacity fading.
+            ["DisabledBorderBrush"] = (Color.FromRgb(120, 132, 150), Color.FromRgb(122, 135, 157)),
             ["InfoBrush"] = (Color.FromRgb(56, 108, 141), Color.FromRgb(134, 197, 244)),
             ["GeoHintBrush"] = (Color.FromArgb(34, 179, 107, 0), Color.FromArgb(51, 213, 128, 0)),
             ["GeoTextBrush"] = (Color.FromRgb(138, 83, 0), Color.FromRgb(255, 213, 128)),
@@ -48,6 +51,10 @@ public static partial class ThemeService
             ["SuccessBrush"] = (Color.FromRgb(30, 126, 52), Color.FromRgb(86, 196, 110)),
             ["WarningBrush"] = (Color.FromRgb(239, 108, 0), Color.FromRgb(230, 180, 60)),
             ["DangerBrush"] = (Color.FromRgb(178, 34, 34), Color.FromRgb(255, 107, 107)),
+            // SP-0231 (BUTTONS 2.4 section 3 rule 5): defined hover and pressed palette roles for
+            // destructive acting buttons so state transitions never rely on Opacity fading.
+            ["DangerHoverBrush"] = (Color.FromRgb(150, 26, 26), Color.FromRgb(255, 134, 134)),
+            ["DangerPressedBrush"] = (Color.FromRgb(124, 20, 20), Color.FromRgb(235, 86, 86)),
             // SP-0218: the ink drawn on a DangerBrush face - the acting button of an irreversible act
             // (APP-STYLE 4). White on the light red (6.7:1); the dark theme's red is a light one, on which
             // white would be 2.8:1, so its ink is the window's own near-black (6.5:1).
@@ -68,6 +75,7 @@ public static partial class ThemeService
 
     private static AppTheme _preference = AppTheme.System;
     private static bool _listening;
+    private static IReadOnlyDictionary<string, Color> _currentColors = BuildDefaultColors();
 
     // SP-0132: what the palette currently holds. UserPreferenceChanged fires for wallpaper, power, locale and
     // a dozen other categories, and each used to re-create every palette brush and re-resolve every
@@ -80,6 +88,13 @@ public static partial class ThemeService
 
     /// <summary>True when the palette currently held is a dark one; false for light and for high contrast.</summary>
     public static bool IsDark { get; private set; }
+
+    /// <summary>True when Windows high contrast is currently active.</summary>
+    public static bool IsHighContrast { get; private set; }
+
+    internal static IReadOnlyDictionary<string, Color> CurrentColors => _currentColors;
+
+    internal static bool TryGetCurrentColor(string key, out Color color) => _currentColors.TryGetValue(key, out color);
 
     /// <summary>
     /// Raised on the UI thread after the palette brushes were replaced - a chosen theme, a system theme
@@ -178,62 +193,24 @@ public static partial class ThemeService
 
         _appliedSignature = signature;
         IsDark = isDark;
+        IsHighContrast = highContrast;
+        var current = new Dictionary<string, Color>(Palette.Count, StringComparer.Ordinal);
         var resources = Application.Current.Resources;
         foreach (var (key, colors) in Palette)
         {
             var color = system is not null && system.TryGetValue(key, out var systemColor)
                 ? systemColor
                 : isDark ? colors.Dark : colors.Light;
+            current[key] = color;
             resources[key] = new SolidColorBrush(color);
         }
 
-        ApplyAnswerFaces(resources, system is not null);
+        _currentColors = current;
         PaletteChanged?.Invoke();
     }
 
-    /// <summary>SP-0218: the share of the answer's hue in the face it tints (<c>WINDOWS-UI</c> 0.4 section 11 item 4).</summary>
-    private const double AnswerTint = 0.12;
-
-    // The answer buttons of a dialog: the face of an affirmative answer is the success hue over the control
-    // face, a dismissing answer's the danger hue over it. Three states each, because the base button style
-    // swaps its face on hover and press and an untinted swap would flatten the pair for as long as the
-    // pointer is on it.
-    private static readonly (string Prefix, string Hue)[] AnswerHues =
-    [
-        ("AnswerAffirm", "SuccessBrush"),
-        ("AnswerDismiss", "DangerBrush")
-    ];
-
-    private static readonly (string Suffix, string Face)[] AnswerStates =
-    [
-        ("FaceBrush", "ControlBrush"),
-        ("HoverFaceBrush", "ControlHoverBrush"),
-        ("PressedFaceBrush", "ControlPressedBrush")
-    ];
-
-    /// <summary>
-    /// Derived from the palette that was just written, never stored, so a change of theme - or of the
-    /// success and danger pairs - reaches the answer faces by the same single replacement as every role.
-    /// Under high contrast the face is the system control colour untouched: the hue and the tint are
-    /// replaced by the system colours there (<c>WINDOWS-UI</c> section 6 item 5).
-    /// </summary>
-    private static void ApplyAnswerFaces(ResourceDictionary resources, bool systemColours)
-    {
-        foreach (var (prefix, hueKey) in AnswerHues)
-        {
-            var hue = ((SolidColorBrush)resources[hueKey]).Color;
-            foreach (var (suffix, faceKey) in AnswerStates)
-            {
-                var face = ((SolidColorBrush)resources[faceKey]).Color;
-                resources[prefix + suffix] = new SolidColorBrush(systemColours ? face : Blend(hue, face, AnswerTint));
-            }
-        }
-    }
-
-    private static Color Blend(Color hue, Color face, double share) => Color.FromRgb(
-        (byte)Math.Round(hue.R * share + face.R * (1 - share)),
-        (byte)Math.Round(hue.G * share + face.G * (1 - share)),
-        (byte)Math.Round(hue.B * share + face.B * (1 - share)));
+    private static IReadOnlyDictionary<string, Color> BuildDefaultColors() =>
+        Palette.ToDictionary(pair => pair.Key, pair => pair.Value.Light, StringComparer.Ordinal);
 
     private static bool SystemUsesLightTheme()
     {

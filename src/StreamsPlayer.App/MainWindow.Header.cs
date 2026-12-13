@@ -16,15 +16,29 @@ public partial class MainWindow
     private void InitializeHeaderLayout()
     {
         _headerLayoutReady = true;
+        PreviewKeyDown += MainWindow_SearchShortcutPreviewKeyDown;
         CompactFiltersButton.ContentTemplate = HeaderContentTemplate("GlyphOnlyButton");
-        UiProfileService.Changed += ScheduleHeaderLayout;
+        ReserveMainButtonWidths();
+        UiProfileService.Changed += OnUiProfileChanged;
         Closed += (_, _) =>
         {
             _headerLayoutReady = false;
-            UiProfileService.Changed -= ScheduleHeaderLayout;
+            UiProfileService.Changed -= OnUiProfileChanged;
             _headerLayoutOperation?.Abort();
         };
         ScheduleHeaderLayout();
+    }
+
+    private void OnUiProfileChanged()
+    {
+        ReserveMainButtonWidths();
+        ScheduleHeaderLayout();
+    }
+
+    private void ReserveMainButtonWidths()
+    {
+        ButtonStateWidth.Reserve(AudioTransportButton, "StopAudio", "ResumeAudio");
+        ButtonStateWidth.ReserveCaptions(SleepTimerButton, hasTrailingMarker: true, "59:59");
     }
 
     private DataTemplate HeaderContentTemplate(string styleKey) =>
@@ -168,5 +182,23 @@ public partial class MainWindow
             CompactFiltersButton.Focus();
             e.Handled = true;
         }
+    }
+
+    private void MainWindow_SearchShortcutPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.F || Keyboard.Modifiers != ModifierKeys.Control)
+        {
+            return;
+        }
+
+        if (_compactHeader && !_compactFiltersExpanded)
+        {
+            _compactFiltersExpanded = true;
+            UpdateFilterPanelChrome();
+        }
+
+        SearchBox.Focus();
+        SearchBox.SelectAll();
+        e.Handled = true;
     }
 }

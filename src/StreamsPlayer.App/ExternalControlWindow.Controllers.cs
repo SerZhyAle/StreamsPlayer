@@ -2,6 +2,8 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using StreamsPlayer.Core;
+using Sza.UiKit.Model;
+using Sza.UiKit.Shell;
 
 namespace StreamsPlayer.App;
 
@@ -36,41 +38,17 @@ public partial class ExternalControlWindow
         }
     }
 
-    private bool ConfirmAlways(string deviceName)
-    {
-        var dialog = new Window
-        {
-            Owner = this,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            SizeToContent = SizeToContent.Height,
-            Width = 430,
-            ResizeMode = ResizeMode.NoResize,
-            ShowInTaskbar = false,
-            FlowDirection = FlowDirection
-        };
-        dialog.SetResourceReference(Window.TitleProperty, "RemoteAlwaysTitle");
-        dialog.SetResourceReference(Window.BackgroundProperty, "WindowBackground");
-        var content = new StackPanel { Margin = new Thickness(18) };
-        content.Children.Add(new TextBlock
-        {
-            Text = LocalizationService.Format("RemoteAlwaysBody", deviceName),
-            TextWrapping = TextWrapping.Wrap
-        });
-        var answers = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
-        var allow = new Button { Margin = new Thickness(0, 0, 8, 0) };
-        allow.SetResourceReference(FrameworkElement.StyleProperty, "ConfirmAnswerGlyphButton");
-        allow.SetResourceReference(ContentControl.ContentProperty, "RemoteConsentAlways");
-        allow.Click += (_, _) => dialog.DialogResult = true;
-        var cancel = new Button { IsDefault = true, IsCancel = true };
-        cancel.SetResourceReference(FrameworkElement.StyleProperty, "CancelAnswerGlyphButton");
-        cancel.SetResourceReference(ContentControl.ContentProperty, "RemoteCancel");
-        answers.Children.Add(allow);
-        answers.Children.Add(cancel);
-        content.Children.Add(answers);
-        dialog.Content = content;
-        dialog.Loaded += (_, _) => cancel.Focus();
-        return dialog.ShowDialog() == true;
-    }
+    private bool ConfirmAlways(string deviceName) =>
+        KitDialogHelper.ShowQuestion(
+            this,
+            "remote-confirm-always",
+            LocalizationService.Get("RemoteAlwaysTitle"),
+            LocalizationService.Format("RemoteAlwaysBody", deviceName),
+            Tone.Warning,
+            [
+                new DialogAnswer("cancel", LocalizationService.Get("RemoteCancel"), AnswerRole.Cancel) { IsDefault = true },
+                new DialogAnswer("allow", LocalizationService.Get("RemoteConsentAlways"), AnswerRole.Affirmative)
+            ]).IsAffirmative;
 
     private sealed class ControllerRow
     {
@@ -90,6 +68,11 @@ public partial class ExternalControlWindow
             _host = host;
             _id = id;
             View = new Expander { Header = _heading, Content = _body, IsExpanded = expanded, Margin = new Thickness(0, 0, 0, 6) };
+            if (KitApp.Host is not null)
+            {
+                _allowed.SetResourceReference(FrameworkElement.StyleProperty, "Kit.CheckBox");
+            }
+
             _allowed.SetResourceReference(ContentControl.ContentProperty, "RemoteAllowDevice");
             _allowed.Click += Allowed_Click;
             _error.SetResourceReference(TextBlock.TextProperty, "RemoteSaveFailed");
@@ -109,7 +92,9 @@ public partial class ExternalControlWindow
             _name = device.DeviceName;
             var presence = device.IsOnline ? LocalizationService.Get("RemoteOnline") :
                 device.LastSeen is { } seen
-                    ? LocalizationService.Format("RemoteOfflineSince", RemoteControlText.Time(seen))
+                    ? LocalizationService.Format(
+                        RemoteControlPanelModel.ShowsLastSeenWhenOffline(device) ? "RemoteLastSeen" : "RemoteOfflineSince",
+                        RemoteControlText.Time(seen))
                     : LocalizationService.Get("RemoteOffline");
             _heading.Text = $"{_name} · {RemoteControlText.Program(device.Product)} · {presence}";
             AutomationProperties.SetName(_allowed, $"{_allowed.Content} - {_name}");
@@ -137,8 +122,12 @@ public partial class ExternalControlWindow
             // Leave room for the truncation mark even when the viewer is at minimum width.
             var shortSummaries = summaries.Length > 100 ? summaries[..98].TrimEnd() + ".." : summaries;
             var description = new TextBlock { Text = shortSummaries, ToolTip = summaries, TextTrimming = TextTrimming.CharacterEllipsis };
-            description.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
+            description.SetResourceReference(TextBlock.ForegroundProperty, KitApp.Host is not null ? "Theme.TextMuted" : "MutedBrush");
             var choice = new ComboBox { HorizontalAlignment = HorizontalAlignment.Left, MinWidth = 160, Margin = new Thickness(0, 3, 0, 8) };
+            if (KitApp.Host is not null)
+            {
+                choice.SetResourceReference(FrameworkElement.StyleProperty, "Kit.ComboBox");
+            }
             AutomationProperties.SetName(choice, name);
             foreach (var key in new[] { "RemoteConsentNone", "RemoteConsentAsk", "RemoteConsentAlways" })
             {

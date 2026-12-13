@@ -1,7 +1,7 @@
 <Window x:Class="StreamsPlayer.App.ExchangeCameraScanWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        FlowDirection="{DynamicResource UiFlowDirection}" Title="{DynamicResource ExchangeCameraTitle}" Height="560" Width="640"
+        FlowDirection="{DynamicResource UiFlowDirection}" FontSize="{DynamicResource UiFontSize}" Title="{DynamicResource ExchangeCameraTitle}" Height="560" Width="640"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
         Background="{DynamicResource WindowBackground}">
     <Grid Margin="18">

@@ -1,4 +1,5 @@
 using System.Windows;
+using Sza.UiKit.Model;
 
 namespace StreamsPlayer.App;
 
@@ -22,6 +23,8 @@ public enum FirstRunCatalogChoice
 /// </summary>
 public partial class FirstRunCatalogWindow : Window
 {
+    private readonly bool _bundledSnapshotAvailable;
+
     /// <summary>
     /// Defaults to the harmless answer, which is what makes dismissal free without a single extra
     /// branch: Escape, the title-bar close button and Alt+F4 all leave this untouched.
@@ -34,6 +37,7 @@ public partial class FirstRunCatalogWindow : Window
     /// </param>
     public FirstRunCatalogWindow(bool bundledSnapshotAvailable)
     {
+        _bundledSnapshotAvailable = bundledSnapshotAvailable;
         InitializeComponent();
         if (!bundledSnapshotAvailable)
         {
@@ -41,6 +45,55 @@ public partial class FirstRunCatalogWindow : Window
         }
 
         Loaded += (_, _) => InternetButton.Focus();
+    }
+
+    public new bool? ShowDialog()
+    {
+        var answers = new List<DialogAnswer>
+        {
+            new DialogAnswer("guide", LocalizationService.Get("Documentation"), AnswerRole.Other)
+            {
+                Glyph = "nav.open-external",
+                OnPress = () => GuideHelp.Open(Owner, GuideSection.FirstRun)
+            },
+            new DialogAnswer("help", LocalizationService.Get("HelpName"), AnswerRole.Other)
+            {
+                Glyph = "app.help",
+                OnPress = () => HelpService.Open("first-run")
+            },
+            new DialogAnswer("skip", LocalizationService.Get("FirstRunSkip"), AnswerRole.Cancel)
+        };
+
+        if (_bundledSnapshotAvailable)
+        {
+            answers.Add(new DialogAnswer("bundled", LocalizationService.Get("CatalogSnapshotUse"), AnswerRole.Apply));
+        }
+
+        answers.Add(new DialogAnswer("internet", LocalizationService.Get("UpdateCatalogPlain"), AnswerRole.Affirmative)
+        {
+            IsDefault = true
+        });
+
+        var spec = new QuestionDialog(
+            "first-run",
+            LocalizationService.Get("FirstRunTitle"),
+            LocalizationService.Get("FirstRunIntro"))
+        {
+            Detail = LocalizationService.Get("FirstRunSkipTip"),
+            HelpSurface = "first-run",
+            Width = DialogWidth.Wide,
+            Answers = [.. answers]
+        };
+
+        var outcome = KitDialogHelper.ShowDialog(Owner, spec);
+        Choice = outcome.AnswerId switch
+        {
+            "internet" => FirstRunCatalogChoice.Internet,
+            "bundled" => FirstRunCatalogChoice.Bundled,
+            _ => FirstRunCatalogChoice.Decline
+        };
+
+        return Choice != FirstRunCatalogChoice.Decline;
     }
 
     private void Internet_Click(object sender, RoutedEventArgs e) => Answer(FirstRunCatalogChoice.Internet);
@@ -52,4 +105,6 @@ public partial class FirstRunCatalogWindow : Window
         Choice = choice;
         DialogResult = true;
     }
+
+    private void Guide_Click(object sender, RoutedEventArgs e) => GuideHelp.Open(this, GuideSection.FirstRun);
 }

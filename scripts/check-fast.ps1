@@ -26,6 +26,7 @@
       release-scripts  scripts/Test-StorePreflightCall.ps1                    1.17     direct call, mean of 3, 2026-11-15
       release-scripts  scripts/Test-ReleaseLedger.ps1                         1.16     direct call, 2026-11-18
       release-scripts  scripts/Test-CheckPlacement.ps1                       0.56     direct call, mean of 3, 2026-11-23 (STRWIN-0239 P6)
+      release-scripts  scripts/Test-UiKitConsumption.ps1                     0.88     direct call, mean of 3, 2026-12-11 (STRWIN-0353)
       snapshot         tools/build-catalog-snapshot.ps1 -Check -Offline       1.28     direct call, 2026-10-30
 
     Whole calls, wall time around the script. 2026-11-23 (STRWIN-0239 P6, placement-registry added as the 17th
@@ -65,7 +66,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $checks = @(
-    [pscustomobject]@{ Area = 'docs'; Name = 'docs-quality'; File = 'scripts/check-docs.ps1'; Arguments = @() }
+    [pscustomobject]@{ Area = 'docs'; Name = 'docs-quality'; File = 'scripts/check-docs.ps1'; Arguments = @(); NeedsDocumentRegistry = $true }
     [pscustomobject]@{ Area = 'docs'; Name = 'cli-docs'; File = 'tools/Build-CliDoc.ps1'; Arguments = @('-Check') }
     [pscustomobject]@{ Area = 'docs'; Name = 'cli-docs-test'; File = 'tools/Test-CliDoc.ps1'; Arguments = @() }
     [pscustomobject]@{ Area = 'help'; Name = 'help'; File = 'scripts/check-help.ps1'; Arguments = @() }
@@ -84,6 +85,7 @@ $checks = @(
     # CHECK-PLACEMENT (STRWIN-0239): the two-way check of scripts/check-placement.jsonl, which places every
     # check of this tier, of the release workflow and of the release checklist.
     [pscustomobject]@{ Area = 'release-scripts'; Name = 'placement-registry'; File = 'scripts/Test-CheckPlacement.ps1'; Arguments = @() }
+    [pscustomobject]@{ Area = 'release-scripts'; Name = 'uikit-consumption'; File = 'scripts/Test-UiKitConsumption.ps1'; Arguments = @() }
     # NeedsBuiltCore: the snapshot ceilings are read from the built StreamsPlayer.Core.dll (SP-0133), and the fast tier
     # builds nothing - push CI has no build at all. Without a build the check is skipped by name on the verdict line
     # (release.yml runs the same check after its own build); a checkout that was built still runs it.
@@ -91,8 +93,18 @@ $checks = @(
 )
 $coreBuilt = (Test-Path -LiteralPath (Join-Path $root 'src/StreamsPlayer.Core/bin/Release/net10.0/StreamsPlayer.Core.dll')) -or
              (Test-Path -LiteralPath (Join-Path $root 'src/StreamsPlayer.Core/bin/Debug/net10.0/StreamsPlayer.Core.dll'))
+$hasRegistry = Test-Path -LiteralPath (Join-Path $root 'DOCUMENT_REGISTRY.jsonl') -PathType Leaf
+function Get-SkipReason($Check) {
+    if ($Check.PSObject.Properties['NeedsBuiltCore'] -and $Check.NeedsBuiltCore -and -not $coreBuilt) {
+        return 'no built StreamsPlayer.Core.dll; the release build runs it'
+    }
+    if ($Check.PSObject.Properties['NeedsDocumentRegistry'] -and $Check.NeedsDocumentRegistry -and -not $hasRegistry) {
+        return 'no DOCUMENT_REGISTRY.jsonl (local-only per REPO-LAYOUT 0.12); run locally'
+    }
+    return $null
+}
 $inArea = @($checks | Where-Object { $Area -eq 'all' -or $_.Area -eq $Area })
-$skipped = @($inArea | Where-Object { $_.PSObject.Properties['NeedsBuiltCore'] -and $_.NeedsBuiltCore -and -not $coreBuilt })
+$skipped = @($inArea | Where-Object { $null -ne (Get-SkipReason $_) })
 $selected = @($inArea | Where-Object { $skipped -notcontains $_ })
 $timeoutMs = 60000
 $clock = [System.Diagnostics.Stopwatch]::StartNew()
@@ -133,14 +145,14 @@ try {
     $seconds = '{0:N1} s' -f $clock.Elapsed.TotalSeconds
     # RRB-5: a run that judged nothing (the one requested area was skipped for want of a build) is not a pass.
     if ($results.Count -eq 0) {
-        foreach ($check in $skipped) { Write-Host "check-fast: $($check.Name) skipped - no built StreamsPlayer.Core.dll; the release build runs it" }
+        foreach ($check in $skipped) { Write-Host "check-fast: $($check.Name) skipped - $(Get-SkipReason $check)" }
         Write-Host "check-fast: COULD NOT VERIFY ($Area, no check ran; $($skipped.Count) skipped; $seconds)"
         exit 2
     }
     $failed = @($results.Keys | Where-Object { $results[$_] -notin 0, 2, 4 })
     $unverified = @($results.Keys | Where-Object { $results[$_] -in 2, 4 })
     foreach ($name in $results.Keys) { Write-Host ("check-fast: {0} exit {1}" -f $name, $results[$name]) }
-    foreach ($check in $skipped) { Write-Host "check-fast: $($check.Name) skipped - no built StreamsPlayer.Core.dll; the release build runs it" }
+    foreach ($check in $skipped) { Write-Host "check-fast: $($check.Name) skipped - $(Get-SkipReason $check)" }
     # BUILD-EVIDENCE rule 1: the verdict names the area it judged.
     if ($failed.Count) { Write-Host "check-fast: FAIL ($Area, $($failed -join ', '); $seconds)"; exit 1 }
     if ($unverified.Count) { Write-Host "check-fast: COULD NOT VERIFY ($Area, $($unverified -join ', '); $seconds)"; exit 2 }

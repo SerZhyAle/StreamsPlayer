@@ -1,7 +1,12 @@
 using System.Runtime.InteropServices;
 using System.Security;
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Input;
 using StreamsPlayer.Core;
+using Sza.UiKit.Controls;
+using Sza.UiKit.Model;
 
 namespace StreamsPlayer.App;
 
@@ -35,6 +40,249 @@ public partial class ExchangePasswordWindow : Window
             NewBox.Clear();
             AgainBox.Clear();
         };
+    }
+
+    public new bool? ShowDialog()
+    {
+        Action? onClosed = null;
+        KitDialogHelper.ShowModalCanvas(
+            Owner,
+            "exchange-password",
+            LocalizationService.Get("ExchangePasswordTitle"),
+            defaultWidth: 540,
+            defaultHeight: 380,
+            minWidth: 480,
+            minHeight: 340,
+            createBody: session => BuildKitBody(session, out onClosed),
+            helpSurface: "exchange-password",
+            onClosed: () => onClosed?.Invoke());
+        return false;
+    }
+
+    private FrameworkElement BuildKitBody(IPageSession session, out Action onClosed)
+    {
+        var gap = KitDialogHelper.MetricGap();
+        var groupGap = KitDialogHelper.MetricGroupGap();
+        var grid = new Grid { Margin = KitDialogHelper.DialogPadding() };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.3, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2.0, GridUnitType.Star) });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+        var headerDock = new DockPanel { Margin = new Thickness(0, 0, 0, groupGap) };
+        if (HeaderMark.Parent is Panel oldParent)
+        {
+            oldParent.Children.Remove(HeaderMark);
+        }
+
+        DockPanel.SetDock(HeaderMark, Dock.Left);
+        headerDock.Children.Add(HeaderMark);
+        var ruleText = new TextBlock
+        {
+            Text = LocalizationService.Get("ExchangePasswordRule"),
+            TextWrapping = TextWrapping.Wrap
+        };
+        ruleText.SetResourceReference(TextBlock.ForegroundProperty, "Theme.TextPrimary");
+        headerDock.Children.Add(ruleText);
+        Grid.SetRow(headerDock, 0);
+        Grid.SetColumnSpan(headerDock, 2);
+        grid.Children.Add(headerDock);
+
+        PasswordBox AddSecretRow(int rowIndex, string labelKey)
+        {
+            var caption = LocalizationService.Get(labelKey);
+            var label = new TextBlock
+            {
+                Text = caption,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, gap, gap)
+            };
+            label.SetResourceReference(TextBlock.ForegroundProperty, "Theme.TextPrimary");
+            Grid.SetRow(label, rowIndex);
+            Grid.SetColumn(label, 0);
+            grid.Children.Add(label);
+
+            var box = new PasswordBox { Margin = new Thickness(0, 0, 0, gap) };
+            box.SetResourceReference(FrameworkElement.StyleProperty, "Dialog.SecretBox");
+            AutomationProperties.SetName(box, caption);
+            Grid.SetRow(box, rowIndex);
+            Grid.SetColumn(box, 1);
+            grid.Children.Add(box);
+            return box;
+        }
+
+        var oldBox = AddSecretRow(1, "ExchangePasswordOld");
+        var newBox = AddSecretRow(2, "ExchangePasswordNew");
+        var againBox = AddSecretRow(3, "ExchangePasswordNewAgain");
+
+        var waitingBar = new ProgressBar
+        {
+            IsIndeterminate = true,
+            Height = 4,
+            Margin = new Thickness(0, gap / 2.0, 0, gap),
+            Visibility = Visibility.Collapsed
+        };
+        waitingBar.SetResourceReference(FrameworkElement.StyleProperty, "Dialog.ProgressTrack");
+        AutomationProperties.SetName(waitingBar, LocalizationService.Get("ExchangePasswordWaiting"));
+        Grid.SetRow(waitingBar, 4);
+        Grid.SetColumnSpan(waitingBar, 2);
+        grid.Children.Add(waitingBar);
+
+        var statusText = new TextBlock { TextWrapping = TextWrapping.Wrap };
+        statusText.SetResourceReference(TextBlock.ForegroundProperty, "Theme.TextPrimary");
+        Grid.SetRow(statusText, 5);
+        Grid.SetColumnSpan(statusText, 2);
+        grid.Children.Add(statusText);
+
+        var busy = false;
+        var changed = false;
+        CancellationTokenSource? waiting = null;
+        KitAnswerRow? answerRow = null;
+
+        void SetRequestBusy(bool isBusy)
+        {
+            busy = isBusy;
+            oldBox.IsEnabled = newBox.IsEnabled = againBox.IsEnabled = !isBusy;
+            waitingBar.Visibility = isBusy ? Visibility.Visible : Visibility.Collapsed;
+            answerRow?.Refresh();
+        }
+
+        async Task RunChangeAsync()
+        {
+            if (busy || changed)
+            {
+                return;
+            }
+
+            using var old = oldBox.SecurePassword;
+            using var fresh = newBox.SecurePassword;
+            using var again = againBox.SecurePassword;
+            if (old.Length == 0 || fresh.Length == 0)
+            {
+                statusText.Text = LocalizationService.Get("ExchangePasswordEmpty");
+                return;
+            }
+
+            var oldCharacters = Read(old);
+            var newCharacters = Read(fresh);
+            var againCharacters = Read(again);
+            try
+            {
+                if (!newCharacters.AsSpan().SequenceEqual(againCharacters))
+                {
+                    statusText.Text = LocalizationService.Get("ExchangePasswordMismatch");
+                    Array.Clear(oldCharacters);
+                    Array.Clear(newCharacters);
+                    return;
+                }
+            }
+            finally
+            {
+                Array.Clear(againCharacters);
+            }
+
+            statusText.Text = LocalizationService.Get("ExchangePasswordWaiting");
+            SetRequestBusy(true);
+            waiting = new CancellationTokenSource();
+            ExchangePasswordChangeResult result;
+            try
+            {
+                result = await _exchange.ChangePasswordAsync(oldCharacters, newCharacters, waiting.Token);
+            }
+            finally
+            {
+                Array.Clear(oldCharacters);
+                Array.Clear(newCharacters);
+                waiting.Dispose();
+                waiting = null;
+                SetRequestBusy(false);
+            }
+
+            statusText.Text = LocalizationService.Get(result.Key);
+            if (result.Key == ExchangeFailureRows.Unanswered.MessageKey)
+            {
+                statusText.Text += Environment.NewLine + LocalizationService.Get("ExchangePasswordNotResent");
+            }
+
+            if (result.Changed)
+            {
+                oldBox.Clear();
+                newBox.Clear();
+                againBox.Clear();
+                changed = true;
+                answerRow?.Refresh();
+            }
+            else
+            {
+                oldBox.Clear();
+                oldBox.Focus();
+            }
+        }
+
+        var exchangeLink = KitDialogHelper.CreateLinkButton(
+            LocalizationService.Get("MediaExchange"),
+            LocalizationService.Get("MediaExchangeTip"),
+            () => ExchangeHelp.Open(Owner, ExchangePortalPage.Account));
+
+        answerRow = new KitAnswerRow(
+            [
+                new KitCommand("cancel", LocalizationService.Get("Cancel"), _ =>
+                {
+                    waiting?.Cancel();
+                    if (!busy)
+                    {
+                        session.CloseWindow(false);
+                    }
+
+                    return Task.CompletedTask;
+                })
+                {
+                    Glyph = "action.cancel",
+                    LiveCaption = () => changed ? LocalizationService.Get("Close") : LocalizationService.Get("Cancel")
+                },
+                new KitCommand("save", LocalizationService.Get("Save"), _ => RunChangeAsync())
+                {
+                    Glyph = "action.save",
+                    Rank = CommandRank.Primary,
+                    Visible = () => !changed,
+                    CanRun = _ => !busy
+                }
+            ],
+            () => new CommandContext([], [], session),
+            exchangeLink)
+        {
+            Margin = new Thickness(0, groupGap, 0, 0)
+        };
+        Grid.SetRow(answerRow, 6);
+        Grid.SetColumnSpan(answerRow, 2);
+        grid.Children.Add(answerRow);
+
+        grid.PreviewKeyDown += (_, e) =>
+        {
+            // Enter saves from a password field only; on Cancel or the link it stays that control's own key.
+            if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None && !busy && !changed
+                && Keyboard.FocusedElement is PasswordBox)
+            {
+                e.Handled = true;
+                HandlerBoundary.Run(nameof(ExchangePasswordWindow), RunChangeAsync);
+            }
+        };
+        grid.Loaded += (_, _) => oldBox.Focus();
+
+        onClosed = () =>
+        {
+            waiting?.Cancel();
+            oldBox.Clear();
+            newBox.Clear();
+            againBox.Clear();
+        };
+
+        return grid;
     }
 
     private async void Confirm_Click(object sender, RoutedEventArgs e)

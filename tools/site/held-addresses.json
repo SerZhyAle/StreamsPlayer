@@ -15,7 +15,6 @@
       "url": "https://serzhyale.github.io/StreamsPlayer/",
       "heldBy": [
         ".github/ISSUE_TEMPLATE/config.yml",
-        "AGENTS.md",
         "Directory.Build.props",
         "msix/store-listing.md",
         "README.md",
@@ -117,52 +116,10 @@
       ]
     },
     {
-      "url": "https://serzhyale.github.io/StreamsPlayer/index.html#use",
-      "heldBy": [
-        "docs/help/en/broadcast-audio.html",
-        "docs/help/en/broadcast.html",
-        "docs/help/en/broadcasts.html",
-        "docs/help/en/exchange-diagnosis.html",
-        "docs/help/en/first-run.html",
-        "docs/help/en/index.html",
-        "docs/help/en/main.html",
-        "docs/help/en/player.html",
-        "docs/help/en/settings.html"
-      ]
-    },
-    {
-      "url": "https://serzhyale.github.io/StreamsPlayer/ru/index.html#use",
-      "heldBy": [
-        "docs/help/ru/broadcast-audio.html",
-        "docs/help/ru/broadcast.html",
-        "docs/help/ru/broadcasts.html",
-        "docs/help/ru/exchange-diagnosis.html",
-        "docs/help/ru/first-run.html",
-        "docs/help/ru/index.html",
-        "docs/help/ru/main.html",
-        "docs/help/ru/player.html",
-        "docs/help/ru/settings.html"
-      ]
-    },
-    {
       "url": "https://serzhyale.github.io/StreamsPlayer/ru/privacy.html",
       "heldBy": [
         "docs/help/ru/index.html",
         "docs/help/ru/settings.html"
-      ]
-    },
-    {
-      "url": "https://serzhyale.github.io/StreamsPlayer/uk/index.html#use",
-      "heldBy": [
-        "docs/help/uk/broadcast-audio.html",
-        "docs/help/uk/broadcast.html",
-        "docs/help/uk/broadcasts.html",
-        "docs/help/uk/exchange-diagnosis.html",
-        "docs/help/uk/first-run.html",
-        "docs/help/uk/index.html",
-        "docs/help/uk/main.html",
-        "docs/help/uk/player.html",
-        "docs/help/uk/settings.html"
       ]
     },
     {
@@ -176,6 +133,239 @@
       "url": "https://serzhyale.github.io/StreamsPlayer/whats-new.html",
       "heldBy": [
         "scripts/New-ReleaseDossier.ps1"
+      ]
+    },
+    {
+      "url": "https://serzhyale.github.io/StreamsPlayer/guide.html",
+      "heldBy": [
+        "docs/help/en/index.html",
+        "README.md",
+        "src/StreamsPlayer.App/ProductInfo.cs"
+      ]
+    },
+    {
+      "url": "https://serzhyale.github.io/StreamsPlayer/guide.html#install",
+      "heldBy": [
+        "README.md"
+      ]
+    },
+    {
+      "url": "https://serzhyale.github.io/StreamsPlayer/guide.html#first-run",
+      "heldBy": [
+        "docs/help/en/first-run.html",
+        "docs/help/en/settings.html",
+        "README.md",
+        "src/StreamsPlayer.App/ProductInfo.cs"
+      ]
+    },
+    {
+      "url": "https://serzhyale.github.io/StreamsPlayer/guide.html#find",
+      "heldBy": [
+        "docs/help/en/main.html",
+        "README.md",
+        "src/StreamsPlayer.App/ProductInfo.cs"
+      ]
+    },
+    {
+      "url": "https://serzhyale.github.io/StreamsPlayer/guide.html#play",
+      "heldBy": [
+        "docs/help/en/player.html",
+        "docs/help/en/settings.html",
+        "README.md",
+        "src/StreamsPlayer.App/ProductInfo.cs"
+      ]
+    },
+    {
+      "url": "https://serzhyale.github.io/StreamsPlayer/guide.html#add",
+      "heldBy": [
+        "README.md",
+        "src/StreamsPlayer.App/ProductInfo.cs"
+      ]
+    },
+    {
+      "url": "https://serzhyale.github.io/StreamsPlayer/guide.html#shortcuts",
+      "heldBy": [
+        "README.md",
+        "src/StreamsPlayer.App/ProductInfo.cs"
+      ]
+    },
+    {
+      "url": "https://serzhyale.github.io/StreamsPlayer/guide.html#command-line",
+      "heldBy": [
+        "docs/CLI.md",
+        "docs/help/en/external-control.html",
+        "docs/help/en/settings.html",
+        "README.md",
+        "src/StreamsPlayer.App/ProductInfo.cs",
+        "tools/CliDoc.ps1"
+      ]
+    },
+    {
+      "url": "https://serzhyale.github.io/StreamsPlayer/guide.html#exchange",
+      "heldBy": [
+        "docs/help/en/broadcast-audio.html",
+        "docs/help/en/broadcast.html",
+        "docs/help/en/broadcasts.html",
+        "docs/help/en/exchange-diagnosis.html",
+        "docs/help/en/settings.html",
+        "README.md",
+        "src/StreamsPlayer.App/ProductInfo.cs"
+      ]
+    },
+    {
+      "url": "https://serzhyale.github.io/StreamsPlayer/guide.html#logs",
+      "heldBy": [
+        "docs/help/en/settings.html",
+        "README.md",
+        "src/StreamsPlayer.App/ProductInfo.cs"
+      ]
+    },
+    {
+      "url": "https://serzhyale.github.io/StreamsPlayer/ru/guide.html",
+      "heldBy": [
+        "docs/help/ru/index.html",
+        "README.ru.md"
+      ]
+    },
+    {
+      "url": "https://serzhyale.github.io/StreamsPlayer/ru/guide.html#install",
+      "heldBy": [
+        "README.ru.md"
+      ]
+    },
+    {
+      "url": "https://serzhyale.github.io/StreamsPlayer/ru/guide.html#first-run",
+      "heldBy": [
+        "docs/help/ru/first-run.html",
+        "docs/help/ru/settings.html",
+        "README.ru.md"
+      ]
+    },
+    {
+      "url": "https://serzhyale.github.io/StreamsPlayer/ru/guide.html#find",
+      "heldBy": [
+        "docs/help/ru/main.html",
+        "README.ru.md"
+      ]
+    },
+    {
+      "url": "https://serzhyale.github.io/StreamsPlayer/ru/guide.html#play",
+      "heldBy": [
+        "docs/help/ru/player.html",
+        "docs/help/ru/settings.html",
+        "README.ru.md"
+      ]
+    },
+    {
+      "url": "https://serzhyale.github.io/StreamsPlayer/ru/guide.html#add",
+      "heldBy": [
+        "README.ru.md"
+      ]
+    },
+    {
+      "url": "https://serzhyale.github.io/StreamsPlayer/ru/guide.html#shortcuts",
+      "heldBy": [
+        "README.ru.md"
+      ]
+    },
+    {
+      "url": "https://serzhyale.github.io/StreamsPlayer/ru/guide.html#command-line",
+      "heldBy": [
+        "docs/help/ru/external-control.html",
+        "docs/help/ru/settings.html",
+        "README.ru.md"
+      ]
+    },
+    {
+      "url": "https://serzhyale.github.io/StreamsPlayer/ru/guide.html#exchange",
+      "heldBy": [
+        "docs/help/ru/broadcast-audio.html",
+        "docs/help/ru/broadcast.html",
+        "docs/help/ru/broadcasts.html",
+        "docs/help/ru/exchange-diagnosis.html",
+        "docs/help/ru/settings.html",
+        "README.ru.md"
+      ]
+    },
+    {
+      "url": "https://serzhyale.github.io/StreamsPlayer/ru/guide.html#logs",
+      "heldBy": [
+        "docs/help/ru/settings.html",
+        "README.ru.md"
+      ]
+    },
+    {
+      "url": "https://serzhyale.github.io/StreamsPlayer/uk/guide.html",
+      "heldBy": [
+        "docs/help/uk/index.html",
+        "README.uk.md"
+      ]
+    },
+    {
+      "url": "https://serzhyale.github.io/StreamsPlayer/uk/guide.html#install",
+      "heldBy": [
+        "README.uk.md"
+      ]
+    },
+    {
+      "url": "https://serzhyale.github.io/StreamsPlayer/uk/guide.html#first-run",
+      "heldBy": [
+        "docs/help/uk/first-run.html",
+        "docs/help/uk/settings.html",
+        "README.uk.md"
+      ]
+    },
+    {
+      "url": "https://serzhyale.github.io/StreamsPlayer/uk/guide.html#find",
+      "heldBy": [
+        "docs/help/uk/main.html",
+        "README.uk.md"
+      ]
+    },
+    {
+      "url": "https://serzhyale.github.io/StreamsPlayer/uk/guide.html#play",
+      "heldBy": [
+        "docs/help/uk/player.html",
+        "docs/help/uk/settings.html",
+        "README.uk.md"
+      ]
+    },
+    {
+      "url": "https://serzhyale.github.io/StreamsPlayer/uk/guide.html#add",
+      "heldBy": [
+        "README.uk.md"
+      ]
+    },
+    {
+      "url": "https://serzhyale.github.io/StreamsPlayer/uk/guide.html#shortcuts",
+      "heldBy": [
+        "README.uk.md"
+      ]
+    },
+    {
+      "url": "https://serzhyale.github.io/StreamsPlayer/uk/guide.html#command-line",
+      "heldBy": [
+        "docs/help/uk/external-control.html",
+        "docs/help/uk/settings.html",
+        "README.uk.md"
+      ]
+    },
+    {
+      "url": "https://serzhyale.github.io/StreamsPlayer/uk/guide.html#exchange",
+      "heldBy": [
+        "docs/help/uk/broadcast-audio.html",
+        "docs/help/uk/broadcast.html",
+        "docs/help/uk/broadcasts.html",
+        "docs/help/uk/exchange-diagnosis.html",
+        "docs/help/uk/settings.html",
+        "README.uk.md"
+      ]
+    },
+    {
+      "url": "https://serzhyale.github.io/StreamsPlayer/uk/guide.html#logs",
+      "heldBy": [
+        "docs/help/uk/settings.html",
+        "README.uk.md"
       ]
     }
   ]

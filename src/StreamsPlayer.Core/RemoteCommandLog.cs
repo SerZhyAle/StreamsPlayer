@@ -1,9 +1,12 @@
+using System.Text.Json;
+
 namespace StreamsPlayer.Core;
 
 /// <summary>
 /// STRWIN-0303: one line of the target's log (<c>REMOTE-CONTROL</c> rule 11): the time, the controller's name and id, the
-/// verb, its class, the outcome and the exit code, with every argument value redacted. <see cref="Verified"/> is false for
-/// a request that did not open: its <see cref="ControllerId"/> is then the frame's clear routing id, unverified.
+/// verb, its class, the outcome and the exit code, with every argument value redacted save the one rule 27 keeps whole.
+/// <see cref="Verified"/> is false for a request that did not open: its <see cref="ControllerId"/> is then the frame's
+/// clear routing id, unverified.
 /// </summary>
 public sealed record RemoteCommandLogEntry(
     DateTimeOffset At,
@@ -56,6 +59,30 @@ public sealed class RemoteCommandLog
     /// </summary>
     public static IReadOnlyList<string> RedactedArguments(IEnumerable<string> optionNames) =>
         optionNames.Select(name => $"--{name}={Redacted}").ToArray();
+
+    /// <summary>
+    /// The log line's arguments of one request: every value replaced, except the command text of the terminal verb, which
+    /// <c>REMOTE-CONTROL</c> rule 27 keeps whole - it is the trail a person reads to know what ran on their machine.
+    /// </summary>
+    public static IReadOnlyList<string> LoggedArguments(string verb, JsonElement args) =>
+        args.ValueKind != JsonValueKind.Object
+            ? []
+            : args.EnumerateObject()
+                .Select(member => $"--{member.Name}={(KeptWhole(verb, member.Name) ? Text(member.Value) : Redacted)}")
+                .ToArray();
+
+    private static bool KeptWhole(string verb, string option)
+    {
+#if !STORE_BUILD
+        return string.Equals(verb, RemoteExec.Verb, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(option, RemoteExec.CommandOption, StringComparison.OrdinalIgnoreCase);
+#else
+        return false;
+#endif
+    }
+
+    private static string Text(JsonElement value) =>
+        value.ValueKind == JsonValueKind.String ? value.GetString()! : value.GetRawText();
 
     private void Trim()
     {

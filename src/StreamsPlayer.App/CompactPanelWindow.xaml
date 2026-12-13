@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:StreamsPlayer.App"
-        FlowDirection="{DynamicResource UiFlowDirection}"
+        FlowDirection="{DynamicResource UiFlowDirection}" FontSize="{DynamicResource UiFontSize}"
         Title="{DynamicResource ProductName}"
         Width="600" Height="80"
         SizeToContent="Manual" WindowStyle="None" ResizeMode="CanMinimize" WindowStartupLocation="Manual"
@@ -115,14 +115,14 @@
 
             <!-- Column 1: playback controls (Volume + Sleep Timer + Prev + Next + Random + Record + Play/Stop) -->
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                <Slider x:Name="VolumeSlider" Width="70" Minimum="0" Maximum="100" Value="100"
+                <Slider x:Name="VolumeSlider" Width="60" Minimum="0" Maximum="100" Value="100"
                         TickFrequency="10" IsMoveToPointEnabled="True" VerticalAlignment="Center"
                         ValueChanged="VolumeSlider_ValueChanged"
                         ToolTip="{DynamicResource AudioVolumeTip}"
                         AutomationProperties.Name="{DynamicResource AudioVolumeName}" />
 
                 <Button x:Name="SleepTimerButton" Style="{StaticResource SleepTimerGlyphButton}"
-                        Margin="6,0,0,0" Click="SleepTimerButton_Click"
+                        Margin="8,0,0,0" Padding="7,5" Click="SleepTimerButton_Click"
                         ToolTip="{DynamicResource SleepTimerTip}"
                         AutomationProperties.Name="{DynamicResource SleepTimer}">
                     <Button.ContextMenu>
@@ -131,28 +131,28 @@
                 </Button>
 
                 <Button x:Name="PrevStationButton" Style="{StaticResource PrevGlyphOnlyButton}"
-                        Margin="4,0,0,0" Padding="9,7" Click="PrevStationButton_Click"
+                        Margin="8,0,0,0" Padding="7,5" Click="PrevStationButton_Click"
                         ToolTip="{DynamicResource PrevStationTip}"
                         AutomationProperties.Name="{DynamicResource PrevStationTip}" />
 
                 <Button x:Name="NextStationButton" Style="{StaticResource NextGlyphOnlyButton}"
-                        Margin="4,0,0,0" Padding="9,7" Click="NextStationButton_Click"
+                        Margin="8,0,0,0" Padding="7,5" Click="NextStationButton_Click"
                         ToolTip="{DynamicResource NextStationTip}"
                         AutomationProperties.Name="{DynamicResource NextStationTip}" />
 
                 <Button x:Name="RandomButton" Style="{StaticResource RandomGlyphOnlyButton}"
-                        Margin="4,0,0,0" Padding="9,7" Click="RandomButton_Click"
+                        Margin="8,0,0,0" Padding="7,5" Click="RandomButton_Click"
                         ToolTip="{DynamicResource RandomStationTip}"
                         AutomationProperties.Name="{DynamicResource RandomStation}" />
 
                 <Button x:Name="RecordButton" Style="{StaticResource RecordGlyphOnlyButton}"
-                        Margin="4,0,0,0" Padding="9,7" Click="RecordButton_Click"
+                        Margin="8,0,0,0" Padding="7,5" Click="RecordButton_Click"
                         ToolTip="{DynamicResource RecordTip}"
                         ToolTipService.ShowOnDisabled="True"
                         AutomationProperties.Name="{DynamicResource Record}" />
 
                 <Button x:Name="TransportButton" Style="{StaticResource StopGlyphOnlyButton}"
-                        Margin="4,0,0,0" Padding="9,7" Click="TransportButton_Click" IsEnabled="False"
+                        Margin="8,0,0,0" Padding="7,5" Click="TransportButton_Click" IsEnabled="False"
                         ToolTip="{DynamicResource StopAudio}"
                         AutomationProperties.Name="{DynamicResource StopAudio}" />
             </StackPanel>
@@ -163,26 +163,26 @@
                 <!-- SP-0217: the compact panel's live-broadcast indicator - shown while any of this
                      PC's sources is live; SP-0252: it opens the broadcast window. -->
                 <Button x:Name="BroadcastButton" Style="{StaticResource BroadcastGlyphOnlyButton}"
-                        Margin="4,0,0,0" Padding="9,7" Click="BroadcastButton_Click" Visibility="Collapsed"
+                        Margin="8,0,0,0" Padding="7,5" Click="BroadcastButton_Click" Visibility="Collapsed"
                         ToolTip="{DynamicResource BroadcastIndicatorName}"
                         AutomationProperties.Name="{DynamicResource BroadcastIndicatorName}" />
                 <Button x:Name="OverflowButton" Style="{StaticResource MoreGlyphButton}"
-                        Margin="4,0,0,0" Padding="9,7" Click="OverflowButton_Click"
+                        Margin="8,0,0,0" Padding="7,5" Click="OverflowButton_Click"
                         ToolTip="{DynamicResource MoreActionsTip}"
                         AutomationProperties.Name="{DynamicResource MoreActionsName}" />
 
                 <Button x:Name="ExpandButton" Style="{StaticResource FullWindowGlyphOnlyButton}"
-                        Margin="4,0,0,0" Padding="9,7" Click="ExpandButton_Click"
+                        Margin="8,0,0,0" Padding="7,5" Click="ExpandButton_Click"
                         ToolTip="{DynamicResource ExpandFromPanelTip}"
                         AutomationProperties.Name="{DynamicResource ExpandFromPanelName}" />
 
                 <Button x:Name="MinimizeButton" Style="{StaticResource MinimizeGlyphOnlyButton}"
-                        Margin="4,0,0,0" Padding="9,7" Click="MinimizeButton_Click"
+                        Margin="8,0,0,0" Padding="7,5" Click="MinimizeButton_Click"
                         ToolTip="{DynamicResource CompactPanelMinimizeTip}"
                         AutomationProperties.Name="{DynamicResource CompactPanelMinimizeTip}" />
 
                 <Button x:Name="CloseButton" Style="{StaticResource CloseGlyphOnlyButton}"
-                        Margin="4,0,0,0" Padding="9,7" Click="CloseButton_Click"
+                        Margin="8,0,0,0" Padding="7,5" Click="CloseButton_Click"
                         ToolTip="{DynamicResource CompactPanelCloseTip}"
                         AutomationProperties.Name="{DynamicResource CompactPanelCloseTip}" />
             </StackPanel>

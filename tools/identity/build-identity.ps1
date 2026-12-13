@@ -1,21 +1,21 @@
 #Requires -Version 7.0
 <#
 .SYNOPSIS
-    STRWIN-0301: writes every rendition of the product mark from its vector master and the identity manifest
-    (PRODUCT-IDENTITY 0.1/0.4, sections 3.1, 3.4 and 5).
+    STRWIN-0301 / STRWIN-0326: writes every rendition of the product mark from its vector master and the identity manifest
+    (PRODUCT-IDENTITY 0.8/0.9, sections 3.1, 3.4, 5 and 10).
 
 .DESCRIPTION
     The master is the vector SVG assets/identity/master/mark.svg (master.svg: pure vector geometry,
     1254 x 1254 viewBox). Every rendition below is a render target - never edit one by hand.
 
     Cut from the vector master by this script (rendered with WPF DrawingVisual / RenderTargetBitmap):
-      assets/streamsplayer.ico                      app.exe-ico, app.installer-ico (16-256, PNG entries)
+      assets/streamsplayer.ico                      app.exe-ico, app.installer-ico, app.shell-entry (16-256, PNG entries)
       assets/identity/out/mark-1254.png             other.store-input (1254x1254 cut for composers)
-      assets/msix/Square44x44Logo.png ...           msix.square44, msix.square150, msix.storelogo, other.msix-square71
-      docs/assets/favicon-32.png                    other.web-favicon-png (the site's PNG favicon)
+      assets/msix/Square44x44Logo.png ...           msix.square44, msix.square71, msix.square150, msix.storelogo
+      docs/assets/favicon-32.png                    web.favicon-png (the site's PNG favicon)
       docs/assets/apple-touch-icon.png              web.apple-touch
       docs/assets/streamsplayer-icon-256.png        site.identity, readme.head, hub.card
-      assets/identity/out/help-head-48.png, -96.png help.head (copied byte for byte into docs/help by build-help.ps1)
+      assets/identity/out/help-head-48.png, -96.png help.head (non-family 1x/2x, section 10; rule 36 copies in docs/help/product-48.png, -96.png)
 
     Composed from the cut input by the two composers this script runs with -Compose (rule 6):
       tools/site/make-og-image.ps1       docs/assets/og-card.png (web.og-image), docs/assets/social-preview.png
@@ -53,12 +53,13 @@ $generator = 'pwsh -NoProfile -File tools/identity/build-identity.ps1 -Compose'
 $cuts = @(
     @{ Surface = 'other.store-input';      Path = 'assets/identity/out/mark-1254.png';      Size = 1254 }
     @{ Surface = 'msix.square44';          Path = 'assets/msix/Square44x44Logo.png';        Size = 44 }
-    @{ Surface = 'other.msix-square71';    Path = 'assets/msix/Square71x71Logo.png';        Size = 71 }
+    @{ Surface = 'msix.square71';          Path = 'assets/msix/Square71x71Logo.png';        Size = 71 }
     @{ Surface = 'msix.square150';         Path = 'assets/msix/Square150x150Logo.png';      Size = 150 }
     @{ Surface = 'msix.storelogo';         Path = 'assets/msix/StoreLogo.png';              Size = 50 }
-    @{ Surface = 'other.web-favicon-png';  Path = 'docs/assets/favicon-32.png';             Size = 32 }
+    @{ Surface = 'web.favicon-png';        Path = 'docs/assets/favicon-32.png';             Size = 32 }
     @{ Surface = 'web.apple-touch';        Path = 'docs/assets/apple-touch-icon.png';       Size = 180 }
     @{ Surface = 'site.identity';          Path = 'docs/assets/streamsplayer-icon-256.png'; Size = 256 }
+    # Non-family 48 px 1x + 96 px 2x help.head sources conform under PRODUCT-IDENTITY 0.9 section 10.
     @{ Surface = 'help.head';              Path = 'assets/identity/out/help-head-48.png';   Size = 48 }
     @{ Surface = 'help.head';              Path = 'assets/identity/out/help-head-96.png';   Size = 96 }
 )
@@ -67,8 +68,14 @@ $icoSizes = 16, 24, 32, 48, 64, 128, 256
 # Files that are the same bytes as a cut above, listed again under the other surfaces they serve.
 $aliases = @(
     @{ Surface = 'app.installer-ico'; Path = $icoRel }
+    @{ Surface = 'app.shell-entry';   Path = $icoRel }
     @{ Surface = 'readme.head';       Path = 'docs/assets/streamsplayer-icon-256.png' }
     @{ Surface = 'hub.card';          Path = 'docs/assets/streamsplayer-icon-256.png' }
+)
+# Byte-identical copies of a cut kept in another folder (PRODUCT-IDENTITY rule 36).
+$copies = @(
+    @{ Surface = 'help.head'; Path = 'docs/help/product-48.png'; Source = 'assets/identity/out/help-head-48.png' }
+    @{ Surface = 'help.head'; Path = 'docs/help/product-96.png'; Source = 'assets/identity/out/help-head-96.png' }
 )
 $composed = @(
     @{ Surface = 'web.og-image';              Path = 'docs/assets/og-card.png' }
@@ -199,6 +206,11 @@ foreach ($alias in $aliases) {
     foreach ($key in $source.Keys) { $row[$key] = $source[$key] }
     $row.surface = $alias.Surface
     $rows.Add($row)
+}
+foreach ($copy in $copies) {
+    $source = @($rows | Where-Object { $_.path -eq $copy.Source })[0]
+    $generatedCuts[$copy.Path] = $generatedCuts[$copy.Source]
+    $rows.Add([ordered]@{ surface = $copy.Surface; path = $copy.Path; format = $source.format; width = $source.width; height = $source.height; sha256 = $source.sha256 })
 }
 
 # In write mode: write cut renditions to disk FIRST so composers consume fresh inputs

@@ -49,13 +49,12 @@ public partial class MainWindow
             // interface in leads the list (with its regional flavours) instead of being hunted for in an
             // alphabetical run. The selected value is deliberately untouched: this orders, it does not filter.
             selectionChanged |= SetFacet(LanguageFilter, universe.SelectMany(channel =>
-                channel.Language?.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries) ?? []),
+                CatalogFacetFolding.CanonicalLanguagesForFilter(channel.Language, channel.SourceOrigin)),
                 language);
-            // The bank's `country` is an ISO 3166-1 alpha-2 code (STREAM-BANK). The option's value is that code,
-            // whatever spelling the row carried ("Germany", "de", "UK"), so one country is one entry; what is
-            // read is the full name in the interface language beside its flag. A value that resolves to no
-            // code stays as written, without a flag - the contract's visible fallback.
-            selectionChanged |= SetFacet(CountryFilter, universe.Select(channel => CatalogCountries.Normalize(channel.Country)),
+            // The bank's `country` is an assigned ISO 3166-1 alpha-2 code (STREAM-BANK rule 14). Catalog rows
+            // fold strictly to assigned codes; user-authored rows keep their verbatim fallback when unresolved.
+            selectionChanged |= SetFacet(CountryFilter, universe.Select(channel =>
+                CatalogFacetFolding.CanonicalCountryForFilter(channel.Country, channel.SourceOrigin)),
                 label: id => CountryNames.Label(id, language),
                 icon: CountryFlags.For,
                 labelOrder: StringComparer.Create(CultureInfo.CurrentUICulture, ignoreCase: true),

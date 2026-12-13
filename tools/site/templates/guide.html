@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="{{page.lang}}" dir="{{page.dir}}" data-theme="dark" data-entry="{{page.entry}}">
+  <head>
+{{include:head}}
+  </head>
+  <body data-page="guide">
+    <a class="skip-link" href="#content">{{t.skip-content}}</a>
+    <!-- The brand backdrop (WAVE-PARTICLES): behind everything, decorative, slow and pale; every block of text
+         sits on a semi-transparent plate (style.css). -->
+    <canvas class="backdrop" data-wave-particles data-palette="GREEN" data-wave-theme="html" data-wave-wash="--bg" data-intensity="0.3" data-speed="0.5" aria-hidden="true"></canvas>
+
+    <header class="site-header">
+      <a class="brand" href="{{page.home}}">
+        <img src="{{page.base}}help/product-96.png" alt="{{t.icon-alt}}" width="30" height="30">
+        <span>STREAMS Player<span class="brand-dot">.</span></span>
+      </a>
+      <nav class="header-links" aria-label="{{t.nav-label}}">
+        <a class="header-link" href="{{page.home}}#features">{{t.nav-features}}</a>
+        <a class="header-link" href="guide.html" aria-current="page">{{t.nav-docs}}</a>
+        <a class="header-link" href="{{page.support}}">{{t.nav-support}}</a>
+        <a class="header-link" href="{{page.privacy}}">{{t.nav-privacy}}</a>
+      </nav>
+{{include:switcher}}
+      <button class="theme-btn" id="themeButton" type="button" aria-label="{{t.theme-label}}" title="{{t.theme-label}}">{{glyph:app.theme}}</button>
+      <a class="btn" href="https://github.com/SerZhyAle/StreamsPlayer">{{t.header-github}}{{glyph:nav.open-external}}</a>
+    </header>
+{{include:languagerow}}
+
+    <!-- STRWIN-0343 (SITE-STRUCTURE section 2, guide tier): the on-site manual. One page with anchored task
+         sections is a guide; the subject index and the glossary are its anchored sections (0.4 s9 item A form),
+         so the whole tier ships as one address per locale. The task sections reuse the landing's how-to copy
+         (use-1 to use-6) - a fact is never written twice - and the GitHub README stays the secondary link
+         ({{page.readme}}), as the site audit of 2026-11-07 asked (F9, F10). Section ids are anchors an outside
+         surface may hold: they never change after this page first ships (rule 8, section 8 item D). -->
+    <main class="container privacy-main" id="content">
+      <span class="eyebrow">{{t.guide-eyebrow}}</span>
+      <h1>{{t.guide-title}}</h1>
+      <p class="privacy-intro">{{t.guide-intro}}</p>
+      <div class="btn-row">
+        <a class="btn btn-ghost" href="{{page.readme}}">{{t.guide-readme-link}}{{glyph:nav.open-external}}</a>
+      </div>
+
+      <div class="privacy-card">
+        <section class="privacy-section" id="subjects" aria-labelledby="subjects-title">
+          <h2 id="subjects-title">{{t.guide-subjects-title}}</h2>
+          <ul>
+            <li><a href="#install">{{t.use-1-title}}</a></li>
+            <li><a href="#first-run">{{t.guide-first-run-title}}</a></li>
+            <li><a href="#find">{{t.guide-find-title}}</a></li>
+            <li><a href="#play">{{t.use-2-title}}</a></li>
+            <li><a href="#add">{{t.use-3-title}}</a></li>
+            <li><a href="#shortcuts">{{t.use-4-title}}</a></li>
+            <li><a href="#command-line">{{t.guide-cli-title}}</a></li>
+            <li><a href="#exchange">{{t.use-6-title}}</a></li>
+            <li><a href="#logs">{{t.use-5-title}}</a></li>
+            <li><a href="#glossary">{{t.guide-glossary-title}}</a></li>
+          </ul>
+        </section>
+
+        <section class="privacy-section" id="install" aria-labelledby="install-title">
+          <h2 id="install-title">{{t.use-1-title}}</h2>
+          <p>{{t.use-1-text}}</p>
+          <div class="btn-row">
+            <a class="btn btn-ghost" href="{{page.trust}}">{{t.trust-link}}</a>
+          </div>
+        </section>
+
+        <section class="privacy-section" id="first-run" aria-labelledby="first-run-title">
+          <h2 id="first-run-title">{{t.guide-first-run-title}}</h2>
+          <p>{{t.guide-first-run-text}}</p>
+        </section>
+
+        <section class="privacy-section" id="find" aria-labelledby="find-title">
+          <h2 id="find-title">{{t.guide-find-title}}</h2>
+          <p>{{t.guide-find-text}}</p>
+        </section>
+
+        <section class="privacy-section" id="play" aria-labelledby="play-title">
+          <h2 id="play-title">{{t.use-2-title}}</h2>
+          <p>{{t.use-2-text}}</p>
+        </section>
+
+        <section class="privacy-section" id="add" aria-labelledby="add-title">
+          <h2 id="add-title">{{t.use-3-title}}</h2>
+          <p>{{t.use-3-text}}</p>
+          <pre dir="ltr"><code>StreamsPlayer.exe <span class="tok">--url</span> "https://example.test/live"</code></pre>
+        </section>
+
+        <section class="privacy-section" id="shortcuts" aria-labelledby="shortcuts-title">
+          <h2 id="shortcuts-title">{{t.use-4-title}}</h2>
+          <p>{{t.use-4-text}}</p>
+          <pre dir="ltr"><code>StreamsPlayer.exe <span class="tok">--id</span> "channel-guid" <span class="tok">--url</span> "https://example.test/live"</code></pre>
+        </section>
+
+        <section class="privacy-section" id="command-line" aria-labelledby="command-line-title">
+          <h2 id="command-line-title">{{t.guide-cli-title}}</h2>
+          <p>{{t.guide-cli-text}}</p>
+          <div class="btn-row">
+            <a class="btn btn-ghost" href="https://github.com/SerZhyAle/StreamsPlayer/blob/main/docs/CLI.md">{{t.guide-cli-link}}{{glyph:nav.open-external}}</a>
+          </div>
+        </section>
+
+        <section class="privacy-section" id="exchange" aria-labelledby="exchange-title">
+          <h2 id="exchange-title">{{t.use-6-title}}</h2>
+          <p>{{t.use-6-text}}</p>
+          <div class="btn-row">
+            <a class="btn" href="{{page.exchange}}">{{t.use-6-link}}{{glyph:nav.open-external}}</a>
+          </div>
+        </section>
+
+        <section class="privacy-section" id="logs" aria-labelledby="logs-title">
+          <h2 id="logs-title">{{t.use-5-title}}</h2>
+          <p>{{t.use-5-text}}</p>
+          <div class="btn-row">
+            <a class="btn btn-ghost" href="{{page.support}}">{{t.nav-support}}</a>
+          </div>
+        </section>
+
+        <section class="privacy-section" id="glossary" aria-labelledby="glossary-title">
+          <h2 id="glossary-title">{{t.guide-glossary-title}}</h2>
+          <dl>
+            <dt>{{t.guide-term-1-name}}</dt><dd>{{t.guide-term-1-def}}</dd>
+            <dt>{{t.guide-term-2-name}}</dt><dd>{{t.guide-term-2-def}}</dd>
+            <dt>{{t.guide-term-3-name}}</dt><dd>{{t.guide-term-3-def}}</dd>
+            <dt>{{t.guide-term-4-name}}</dt><dd>{{t.guide-term-4-def}}</dd>
+            <dt>{{t.guide-term-5-name}}</dt><dd>{{t.guide-term-5-def}}</dd>
+            <dt>{{t.guide-term-6-name}}</dt><dd>{{t.guide-term-6-def}}</dd>
+            <dt>{{t.guide-term-7-name}}</dt><dd>{{t.guide-term-7-def}}</dd>
+            <dt>{{t.guide-term-8-name}}</dt><dd>{{t.guide-term-8-def}}</dd>
+            <dt>{{t.guide-term-9-name}}</dt><dd>{{t.guide-term-9-def}}</dd>
+            <dt>{{t.guide-term-10-name}}</dt><dd>{{t.guide-term-10-def}}</dd>
+          </dl>
+        </section>
+      </div>
+    </main>
+
+{{include:footer}}
+  </body>
+</html>

@@ -230,15 +230,17 @@ public partial class MainWindow
                 continue;
             }
 
-            if (language is not (null or AllValue) && !LanguageContains(channel.Language, language))
+            if (language is not (null or AllValue) &&
+                !CatalogFacetFolding.CanonicalLanguagesForFilter(channel.Language, channel.SourceOrigin)
+                    .Any(item => item.Equals(language, StringComparison.OrdinalIgnoreCase)))
             {
                 continue;
             }
 
-            // The option's value is the normalized code, so the row is compared the same way: "Germany",
-            // "de" and "DE" are one country, and so are "UK" and "GB".
+            // The option's value is the canonical code for catalog rows and Normalized for user-authored rows.
             if (country is not (null or AllValue) &&
-                !string.Equals(CatalogCountries.Normalize(channel.Country), country, StringComparison.OrdinalIgnoreCase))
+                !string.Equals(CatalogFacetFolding.CanonicalCountryForFilter(channel.Country, channel.SourceOrigin),
+                    country, StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }
@@ -561,6 +563,8 @@ public partial class MainWindow
     private IEnumerable<StreamChannel> SortChannels(IEnumerable<StreamChannel> channels) =>
         SelectedOptionValue(SortMode) switch
         {
+            // STRWIN-0349: preferred topics first in preference rank order, ties broken by title.
+            StreamPreferenceSorter.SortModeValue => StreamPreferenceSorter.Sort(channels, _streamPreferences.PreferredTopics),
             // SP-0061: ordered by the rubric the reader can see, under the interface culture. An ordinal
             // sort over the English identifier put the Russian and Arabic lists in what looked like
             // random order, because the string being compared was not the string on screen.
@@ -585,8 +589,4 @@ public partial class MainWindow
 
     private static bool Contains(string? value, string query) =>
         value?.Contains(query, StringComparison.OrdinalIgnoreCase) == true;
-
-    private static bool LanguageContains(string? value, string language) =>
-        value?.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-            .Any(item => item.Equals(language, StringComparison.OrdinalIgnoreCase)) == true;
 }

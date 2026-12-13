@@ -76,32 +76,42 @@ public sealed class AuditWaveCSourceTests
         Assert.Contains("ScheduleFilterEvaluation()", handler, StringComparison.Ordinal);
     }
 
-    // C3: the constructor walked the visual tree from the window content, before layout, and a ScrollViewer
-    // has no visual children until its template is applied - so no group was found.
+    // C3: kit settings navigation state, group expansion, and viewport anchors persist through SettingsUiStateBridge.
     [Fact]
     public void SettingsGroupsAreFoundFromThePagePanelsNotThroughTheUnappliedScrollViewer()
     {
-        var body = Body(Source("SettingsWindow.Context.cs"), @"IEnumerable<Expander> AllExpanders\(\)");
+        // The page names are string literals, which Body masks, so they are read from the text itself.
+        var text = Source("SettingsUiStateBridge.cs").Text;
+        var start = text.IndexOf("internal static string OwnerPageForGroupId(", StringComparison.Ordinal);
+        var end = text.IndexOf("return \"audio\";", start, StringComparison.Ordinal);
+        Assert.True(start >= 0 && end > start, "SettingsUiStateBridge.cs no longer declares OwnerPageForGroupId.");
+        var body = text[start..end];
 
-        Assert.DoesNotContain("SettingsContent", body, StringComparison.Ordinal);
-        Assert.Contains("PageAt(", body, StringComparison.Ordinal);
+        Assert.Contains("\"exchange\"", body, StringComparison.Ordinal);
+        Assert.Contains("\"broadcast\"", body, StringComparison.Ordinal);
+        Assert.Contains("\"library\"", body, StringComparison.Ordinal);
     }
 
     [Fact]
     public void TheGroupExpansionMemoryIsWiredAndRestoredInTheConstructor()
     {
-        var constructor = Body(Source("SettingsWindow.xaml.cs"), @"internal SettingsWindow\(");
+        var bridge = Source("SettingsUiStateBridge.cs");
+        var load = Body(bridge, @"internal NavState LoadNavState\(");
+        var ensure = Body(bridge, @"private void EnsureLoadedLocked\(");
 
-        Assert.Matches(@"expander\.Expanded\s*\+=\s*Group_ExpandedChanged", constructor);
-        Assert.Matches(@"expander\.Collapsed\s*\+=\s*Group_ExpandedChanged", constructor);
-        Assert.Contains("_uiContext.Groups.TryGetValue", constructor, StringComparison.Ordinal);
-        Assert.Contains("SettingsUiStateSanitizer.Sanitize", constructor, StringComparison.Ordinal);
+        Assert.Contains("OwnerPageForGroupId(groupId)", load, StringComparison.Ordinal);
+        Assert.Contains("_state.Viewports.TryGetValue", load, StringComparison.Ordinal);
+        Assert.Contains("SettingsUiStateSanitizer.Sanitize", ensure, StringComparison.Ordinal);
+
+        var host = Source("StreamsPlayerKitHost.cs");
+        Assert.Contains("_settingsUiState.Value.LoadNavState()", Body(host, @"public NavState LoadNavState\("), StringComparison.Ordinal);
+        Assert.Contains("_settingsUiState.Value.SaveNavState(", Body(host, @"public void SaveNavState\("), StringComparison.Ordinal);
     }
 
     [Fact]
     public void TheDeferredViewportRestoreCannotEndTheProcess()
     {
-        var body = Body(Source("SettingsWindow.Context.cs"), @"private void RestoreViewport\(\)");
+        var body = Body(Source("SettingsUiStateBridge.cs"), @"private async Task FlushAsync\(");
 
         Assert.Contains("try", body, StringComparison.Ordinal);
         Assert.Matches(@"catch\s*\(Exception\s+\w+\)", body);
@@ -110,11 +120,14 @@ public sealed class AuditWaveCSourceTests
     [Fact]
     public void TheDecorativeNavigationReportsNeverRaiseADialog()
     {
-        var file = Source("SettingsWindow.Context.cs");
-        var reports = file.Invocations("HandlerBoundary.Report");
+        var bridge = Source("SettingsUiStateBridge.cs");
+        var bridgeReports = bridge.Invocations("HandlerBoundary.Report");
+        var host = Source("StreamsPlayerKitHost.cs");
+        var hostReports = host.Invocations("HandlerBoundary.Report");
 
-        Assert.Equal(2, reports.Count);
-        foreach (var report in reports)
+        Assert.Single(bridgeReports);
+        Assert.Single(hostReports);
+        foreach (var (file, report) in new[] { (bridge, bridgeReports[0]), (host, hostReports[0]) })
         {
             Assert.Equal(3, report.Arguments.Count);
             var last = file.Text.Substring(report.Arguments[2].Start, report.Arguments[2].Length);

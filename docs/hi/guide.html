@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="hi" dir="ltr" data-theme="dark" data-entry="false">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="साइट की पुस्तिका: STREAMS Player इंस्टॉल करें, चैनल खोजें, रेडियो सुनें, लाइव वीडियो और RTSP चलाएँ, अपने स्ट्रीम जोड़ें, कमांड लाइन काम में लें और लॉग भेजें।">
+    <meta name="theme-color" content="#0a0f0a">
+    <title>गाइड - इंस्टॉल करें, चलाएँ और स्ट्रीम संभालें - STREAMS Player</title>
+    <link rel="canonical" href="https://serzhyale.github.io/StreamsPlayer/hi/guide.html">
+    <link rel="alternate" hreflang="en" href="https://serzhyale.github.io/StreamsPlayer/guide.html">
+    <link rel="alternate" hreflang="ru" href="https://serzhyale.github.io/StreamsPlayer/ru/guide.html">
+    <link rel="alternate" hreflang="uk" href="https://serzhyale.github.io/StreamsPlayer/uk/guide.html">
+    <link rel="alternate" hreflang="de" href="https://serzhyale.github.io/StreamsPlayer/de/guide.html">
+    <link rel="alternate" hreflang="it" href="https://serzhyale.github.io/StreamsPlayer/it/guide.html">
+    <link rel="alternate" hreflang="es" href="https://serzhyale.github.io/StreamsPlayer/es/guide.html">
+    <link rel="alternate" hreflang="fr" href="https://serzhyale.github.io/StreamsPlayer/fr/guide.html">
+    <link rel="alternate" hreflang="pt" href="https://serzhyale.github.io/StreamsPlayer/pt/guide.html">
+    <link rel="alternate" hreflang="zh-Hans" href="https://serzhyale.github.io/StreamsPlayer/zh/guide.html">
+    <link rel="alternate" hreflang="hi" href="https://serzhyale.github.io/StreamsPlayer/hi/guide.html">
+    <link rel="alternate" hreflang="bn" href="https://serzhyale.github.io/StreamsPlayer/bn/guide.html">
+    <link rel="alternate" hreflang="ar" href="https://serzhyale.github.io/StreamsPlayer/ar/guide.html">
+    <link rel="alternate" hreflang="ur" href="https://serzhyale.github.io/StreamsPlayer/ur/guide.html">
+    <link rel="alternate" hreflang="x-default" href="https://serzhyale.github.io/StreamsPlayer/guide.html">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="STREAMS Player">
+    <meta property="og:title" content="गाइड - इंस्टॉल करें, चलाएँ और स्ट्रीम संभालें - STREAMS Player">
+    <meta property="og:description" content="साइट की पुस्तिका: STREAMS Player इंस्टॉल करें, चैनल खोजें, रेडियो सुनें, लाइव वीडियो और RTSP चलाएँ, अपने स्ट्रीम जोड़ें, कमांड लाइन काम में लें और लॉग भेजें।">
+    <meta property="og:url" content="https://serzhyale.github.io/StreamsPlayer/hi/guide.html">
+    <meta property="og:image" content="https://serzhyale.github.io/StreamsPlayer/assets/og-card.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="STREAMS Player">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="गाइड - इंस्टॉल करें, चलाएँ और स्ट्रीम संभालें - STREAMS Player">
+    <meta name="twitter:description" content="साइट की पुस्तिका: STREAMS Player इंस्टॉल करें, चैनल खोजें, रेडियो सुनें, लाइव वीडियो और RTSP चलाएँ, अपने स्ट्रीम जोड़ें, कमांड लाइन काम में लें और लॉग भेजें।">
+    <meta name="twitter:image" content="https://serzhyale.github.io/StreamsPlayer/assets/og-card.png">
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"गाइड - इंस्टॉल करें, चलाएँ और स्ट्रीम संभालें - STREAMS Player","description":"साइट की पुस्तिका: STREAMS Player इंस्टॉल करें, चैनल खोजें, रेडियो सुनें, लाइव वीडियो और RTSP चलाएँ, अपने स्ट्रीम जोड़ें, कमांड लाइन काम में लें और लॉग भेजें।","url":"https://serzhyale.github.io/StreamsPlayer/hi/guide.html","inLanguage":"hi","isPartOf":{"@type":"WebSite","name":"STREAMS Player","url":"https://serzhyale.github.io/StreamsPlayer/"}}</script>
+    <link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+    <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+    <script type="application/json" id="language-urls">{"en":"../guide.html","ru":"../ru/guide.html","uk":"../uk/guide.html","de":"../de/guide.html","it":"../it/guide.html","es":"../es/guide.html","fr":"../fr/guide.html","pt":"../pt/guide.html","zh":"../zh/guide.html","hi":"../hi/guide.html","bn":"../bn/guide.html","ar":"../ar/guide.html","ur":"../ur/guide.html"}</script>
+    <!-- PAGE-STYLE section 7 pre-paint resolver: the same text on every page, before the first stylesheet.
+         sza-theme and sza-lang are shared with every product page on this origin, so they hold exactly
+         dark/light and ru/en/ua. -->
+    <script>
+(function(){try{
+  var t=localStorage.getItem('sza-theme');
+  if(t!=='dark'&&t!=='light')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';
+  document.documentElement.setAttribute('data-theme',t);
+  var l=localStorage.getItem('sza-lang');
+  if(l==='uk')l='ua';
+  if(l!=='ru'&&l!=='en'&&l!=='ua'){var n=(navigator.language||'en').toLowerCase();l=n.indexOf('ru')==0?'ru':n.indexOf('uk')==0?'ua':'en';}
+  document.documentElement.setAttribute('data-lang',l);
+  var p=matchMedia('(pointer: coarse)').matches?'touch':'pointer';
+  document.documentElement.setAttribute('data-ui-profile',p);
+}catch(e){}})();
+    </script>
+    <script>
+      (function () {
+        // Language redirect. Only the canonical English root redirects: a visitor who asked for
+        // /de/ typed or followed that URL and must keep it, and redirecting from a language folder
+        // would fight the visitor and risk a loop. Runs before paint so no wrong-language flash.
+        var root = document.documentElement;
+        var urls = {};
+        try {
+          urls = JSON.parse(document.getElementById("language-urls").textContent);
+        } catch (error) {
+          return;
+        }
+        // PAGE-STYLE amendment 2026-10-17: explicit shipped locales override remembered choices,
+        // including on child/locale pages; a valid canonical query wins over the legacy spelling.
+        var query = new URLSearchParams(window.location.search);
+        // PAGE-STYLE 3.5 item 1: `ua` in a query is read as `uk`, the code the page ships; the stored
+        // sza-lang value stays `ua`.
+        function queryLocale(name) {
+          var value = query.get(name);
+          return value === "ua" ? "uk" : value;
+        }
+        var canonical = queryLocale("lang");
+        var legacy = queryLocale("l");
+        var requested = Object.prototype.hasOwnProperty.call(urls, canonical) ? canonical
+          : Object.prototype.hasOwnProperty.call(urls, legacy) ? legacy : null;
+        if (requested) {
+          root.setAttribute("data-lang", requested === "uk" ? "ua" : requested);
+          if (root.lang.split("-")[0] !== requested) {
+            var destination = new URL(urls[requested], window.location.href);
+            query.delete("lang");
+            query.delete("l");
+            destination.search = query.toString();
+            destination.hash = window.location.hash;
+            window.location.replace(destination.href);
+          }
+          return;
+        }
+        if (root.dataset.entry !== "true") {
+          return;
+        }
+        // sza-lang holds only ru, en or ua (PAGE-STYLE section 7), so a further locale chosen here is
+        // remembered in a key of this product, together with the shared value current at that moment:
+        // it counts only while nobody has changed the shared language since.
+        var shared = null;
+        var further = "";
+        try {
+          shared = localStorage.getItem("sza-lang");
+          further = localStorage.getItem("streamsplayer-locale") || "";
+        } catch (error) {
+          // No storage: stay on the English root (PAGE-STYLE 3.11).
+        }
+        if (shared === "uk") {
+          shared = "ua";
+        }
+        if (shared !== "ru" && shared !== "en" && shared !== "ua") {
+          shared = null;
+        }
+        var target = null;
+        var parts = further.split("@");
+        if (parts.length === 2 && urls[parts[0]] && parts[1] === (shared || "")) {
+          target = parts[0];
+        } else if (shared) {
+          target = shared === "ua" ? "uk" : shared;
+        }
+        if (target && target !== "en" && urls[target]) {
+          window.location.replace(urls[target]);
+        }
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../assets/sza-kit.css">
+    <link rel="stylesheet" href="../assets/uikit/tokens.css">
+    <link rel="stylesheet" href="../assets/uikit/glyphs.css">
+    <link rel="stylesheet" href="../assets/uikit/sza-uikit.css">
+    <link rel="stylesheet" href="../style.css">
+    <script src="../assets/uikit/sza-uikit.js" defer></script>
+    <script src="../assets/wave-particles.js" defer></script>
+    <script src="../site.js" defer></script>
+  </head>
+  <body data-page="guide">
+    <a class="skip-link" href="#content">सामग्री पर जाएँ</a>
+    <!-- The brand backdrop (WAVE-PARTICLES): behind everything, decorative, slow and pale; every block of text
+         sits on a semi-transparent plate (style.css). -->
+    <canvas class="backdrop" data-wave-particles data-palette="GREEN" data-wave-theme="html" data-wave-wash="--bg" data-intensity="0.3" data-speed="0.5" aria-hidden="true"></canvas>
+
+    <header class="site-header">
+      <a class="brand" href="../hi/">
+        <img src="../help/product-96.png" alt="STREAMS Player का आइकॉन" width="30" height="30">
+        <span>STREAMS Player<span class="brand-dot">.</span></span>
+      </a>
+      <nav class="header-links" aria-label="मुख्य नेविगेशन">
+        <a class="header-link" href="../hi/#features">विशेषताएँ</a>
+        <a class="header-link" href="guide.html" aria-current="page">दस्तावेज़ीकरण</a>
+        <a class="header-link" href="support.html">सहायता</a>
+        <a class="header-link" href="privacy.html">निजता</a>
+      </nav>
+      <div class="seg" role="group" aria-label="साइट की भाषा">
+        <a href="../ru/guide.html" data-lang="ru" lang="ru" hreflang="ru" title="Русский">RU</a>
+        <a href="../guide.html" data-lang="en" lang="en" hreflang="en" title="English">EN</a>
+        <a href="../uk/guide.html" data-lang="ua" lang="uk" hreflang="uk" title="Українська">UA</a>
+      </div>
+      <button class="theme-btn" id="themeButton" type="button" aria-label="रंग थीम बदलें" title="रंग थीम बदलें"><svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12 22c5.52 0 10-4.48 10-10S17.52 2 12 2 2 6.48 2 12s4.48 10 10 10zm1-17.93c3.94.49 7 3.85 7 7.93s-3.05 7.44-7 7.93V4.07z" fill="currentColor"/></svg></button>
+      <a class="btn" href="https://github.com/SerZhyAle/StreamsPlayer">GitHub पर स्रोत<svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M19,19H5V5h7V3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2v-7h-2v7zM14,3v2h3.59l-9.83,9.83 1.41,1.41L19,6.41V10h2V3h-7z" fill="currentColor"/></svg></a>
+    </header>
+    <nav class="container language-row" aria-label="साइट की भाषा">
+      <ul class="language-list">
+        <li><a href="../de/guide.html" data-locale="de" lang="de" hreflang="de" title="Deutsch">DE</a></li>
+        <li><a href="../it/guide.html" data-locale="it" lang="it" hreflang="it" title="Italiano">IT</a></li>
+        <li><a href="../es/guide.html" data-locale="es" lang="es" hreflang="es" title="Español">ES</a></li>
+        <li><a href="../fr/guide.html" data-locale="fr" lang="fr" hreflang="fr" title="Français">FR</a></li>
+        <li><a href="../pt/guide.html" data-locale="pt" lang="pt" hreflang="pt" title="Português (Brasil)">PT</a></li>
+        <li><a href="../zh/guide.html" data-locale="zh" lang="zh-Hans" hreflang="zh-Hans" title="简体中文">ZH</a></li>
+        <li><a href="../hi/guide.html" data-locale="hi" lang="hi" hreflang="hi" title="हिन्दी" aria-current="page">HI</a></li>
+        <li><a href="../bn/guide.html" data-locale="bn" lang="bn" hreflang="bn" title="বাংলা">BN</a></li>
+        <li><a href="../ar/guide.html" data-locale="ar" lang="ar" hreflang="ar" title="العربية">AR</a></li>
+        <li><a href="../ur/guide.html" data-locale="ur" lang="ur" hreflang="ur" title="اردو">UR</a></li>
+      </ul>
+    </nav>
+
+    <!-- STRWIN-0343 (SITE-STRUCTURE section 2, guide tier): the on-site manual. One page with anchored task
+         sections is a guide; the subject index and the glossary are its anchored sections (0.4 s9 item A form),
+         so the whole tier ships as one address per locale. The task sections reuse the landing's how-to copy
+         (use-1 to use-6) - a fact is never written twice - and the GitHub README stays the secondary link
+         (https://github.com/SerZhyAle/StreamsPlayer/blob/main/README.md), as the site audit of 2026-11-07 asked (F9, F10). Section ids are anchors an outside
+         surface may hold: they never change after this page first ships (rule 8, section 8 item D). -->
+    <main class="container privacy-main" id="content">
+      <span class="eyebrow">दस्तावेज़</span>
+      <h1>गाइड</h1>
+      <p class="privacy-intro">हर काम एक ही पुस्तिका में: प्लेयर इंस्टॉल करना, चैनल सूची भरना, कोई स्टेशन खोजना, रेडियो सुनना और लाइव वीडियो व RTSP देखना, अपने स्ट्रीम हाथ में रखना, प्लेयर को कमांड लाइन से चलाना और कुछ गड़बड़ होने पर लॉग भेजना। विषय सूची खंड गिनती है; शब्दावली शब्द समझाती है।</p>
+      <div class="btn-row">
+        <a class="btn btn-ghost" href="https://github.com/SerZhyAle/StreamsPlayer/blob/main/README.md">GitHub पर पूरा README<svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M19,19H5V5h7V3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2v-7h-2v7zM14,3v2h3.59l-9.83,9.83 1.41,1.41L19,6.41V10h2V3h-7z" fill="currentColor"/></svg></a>
+      </div>
+
+      <div class="privacy-card">
+        <section class="privacy-section" id="subjects" aria-labelledby="subjects-title">
+          <h2 id="subjects-title">विषय सूची</h2>
+          <ul>
+            <li><a href="#install">इंस्टॉल करें</a></li>
+            <li><a href="#first-run">पहला चालन</a></li>
+            <li><a href="#find">चैनल खोजें</a></li>
+            <li><a href="#play">चुनें, चलाएँ या प्रसारण प्राप्त करें</a></li>
+            <li><a href="#add">कोई भी URL सीधे खोलें</a></li>
+            <li><a href="#shortcuts">चैनल को शॉर्टकट में सहेजें</a></li>
+            <li><a href="#command-line">कमांड लाइन</a></li>
+            <li><a href="#exchange">अपने उपकरणों के बीच मीडिया का आदान-प्रदान करें</a></li>
+            <li><a href="#logs">लॉग के साथ समस्या की सूचना दें</a></li>
+            <li><a href="#glossary">शब्दावली</a></li>
+          </ul>
+        </section>
+
+        <section class="privacy-section" id="install" aria-labelledby="install-title">
+          <h2 id="install-title">इंस्टॉल करें</h2>
+          <p>इसे Microsoft Store से पाएँ, <code dir="ltr">winget install SerZhyAle.StreamsPlayer</code> से इंस्टॉल करें, नवीनतम रिलीज़ की सेटअप फ़ाइल चलाएँ, या पोर्टेबल ZIP खोलकर StreamsPlayer.exe शुरू करें। न खाता चाहिए, न पंजीकरण।</p>
+          <div class="btn-row">
+            <a class="btn btn-ghost" href="trust.html">Windows ने चेतावनी दी? क्या क्लिक करें</a>
+          </div>
+        </section>
+
+        <section class="privacy-section" id="first-run" aria-labelledby="first-run-title">
+          <h2 id="first-run-title">पहला चालन</h2>
+          <p>सूची खाली होने पर पहले चालन पर ऐप उस कैटलॉग की प्रति देती है जो ऐप के साथ आती है, ताकि चैनल सूची बिना इंटरनेट भर जाए; लागू करना आपकी मरज़ी है और ऐप बताती है कि वह प्रति कितनी पुरानी है। इंटरफ़ेस 13 भाषाओं में बोलता है, थीम आपके चुनने तक सिस्टम के पीछे चलती है, और बैकग्राउंड में कुछ नहीं उतरता - कैटलॉग आपके कहने पर ही ताज़ा होता है।</p>
+        </section>
+
+        <section class="privacy-section" id="find" aria-labelledby="find-title">
+          <h2 id="find-title">चैनल खोजें</h2>
+          <p>कैटलॉग घुमें और घटाएँ: श्रेणी, विषय, भाषा, देश और मीडिया प्रकार से छानें, शीर्षक पंक्ति से कभी भी खोजें और जो हाथ में रखना हो उसे ऊपर पिन करें। छँटाई और क्रम के पास के तीन बटन एक क्लिक में सिर्फ़ वीडियो, सिर्फ़ ऑडियो या सिर्फ़ आपके चैनल रखते हैं। जिस चैनल पर आपने कुछ किया - पिन, संग्रह, चलाने का निशान, सुनने का इतिहास या चुनी आइकन - उसे कैटलॉग से हटने पर मिटाया नहीं जाता, बचाया जाता है, तो आपकी कुछ भी नहीं खोता।</p>
+        </section>
+
+        <section class="privacy-section" id="play" aria-labelledby="play-title">
+          <h2 id="play-title">चुनें, चलाएँ या प्रसारण प्राप्त करें</h2>
+          <p>सूची देखें, फ़िल्टर करें या खोजें, फिर कोई चैनल चुनें। रेडियो मुख्य विंडो में शुरू होता है; वीडियो और RTSP प्लेयर विंडो में खुलते हैं। सामान्य शुरुआत में कुछ नहीं चलता; <svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M19.14,12.94c0.04,-0.3 0.06,-0.61 0.06,-0.94c0,-0.32 -0.02,-0.64 -0.07,-0.94l2.03,-1.58c0.18,-0.14 0.23,-0.41 0.12,-0.61l-1.92,-3.32c-0.12,-0.22 -0.37,-0.29 -0.59,-0.22l-2.39,0.96c-0.5,-0.38 -1.03,-0.7 -1.62,-0.94L14.4,2.81c-0.04,-0.24 -0.24,-0.41 -0.48,-0.41h-3.84c-0.24,0 -0.43,0.17 -0.47,0.41L9.25,5.35C8.66,5.59 8.12,5.92 7.63,6.29L5.24,5.33c-0.22,-0.08 -0.47,0 -0.59,0.22L2.74,8.87C2.62,9.08 2.66,9.34 2.86,9.48l2.03,1.58C4.84,11.36 4.8,11.69 4.8,12s0.02,0.64 0.07,0.94l-2.03,1.58c-0.18,0.14 -0.23,0.41 -0.12,0.61l1.92,3.32c0.12,0.22 0.37,0.29 0.59,0.22l2.39,-0.96c0.5,0.38 1.03,0.7 1.62,0.94l0.36,2.54c0.05,0.24 0.24,0.41 0.48,0.41h3.84c0.24,0 0.44,-0.17 0.47,-0.41l0.36,-2.54c0.59,-0.24 1.13,-0.56 1.62,-0.94l2.39,0.96c0.22,0.08 0.47,0 0.59,-0.22l1.92,-3.32c0.12,-0.22 0.07,-0.47 -0.12,-0.61L19.14,12.94zM12,15.6c-1.98,0 -3.6,-1.62 -3.6,-3.6s1.62,-3.6 3.6,-3.6s3.6,1.62 3.6,3.6S13.98,15.6 12,15.6z" fill="currentColor"/></svg> सेटिंग में «शुरू होने पर प्लेबैक फिर चालू करें» चालू करें और शुरुआत वही लौटा लाएगी जो पिछली बार बंद करते समय चल रहा था।</p>
+        </section>
+
+        <section class="privacy-section" id="add" aria-labelledby="add-title">
+          <h2 id="add-title">कोई भी URL सीधे खोलें</h2>
+          <p>«स्ट्रीम जोड़ें» दबाएँ और किसी भी स्ट्रीम का पता दें - इंटरनेट रेडियो, M3U8 या RTSP; वह सूची के बिना चलती है। नीचे दिया आदेश उसे सीधे खोलता है।</p>
+          <pre dir="ltr"><code>StreamsPlayer.exe <span class="tok">--url</span> "https://example.test/live"</code></pre>
+        </section>
+
+        <section class="privacy-section" id="shortcuts" aria-labelledby="shortcuts-title">
+          <h2 id="shortcuts-title">चैनल को शॉर्टकट में सहेजें</h2>
+          <p>सहेजे हुए चैनल का <svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12,8c1.1,0 2,-0.9 2,-2s-0.9,-2 -2,-2 -2,0.9 -2,2 0.9,2 2,2zM12,10c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2zM12,16c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2z" fill="currentColor"/></svg> तीन बिंदुओं वाला मेनू खोलें और &quot;लॉन्च कमांड कॉपी करें&quot; या &quot;डेस्कटॉप शॉर्टकट बनाएँ&quot; का उपयोग करें। दोनों चैनल की सहेजी हुई id का उपयोग करते हैं।</p>
+          <pre dir="ltr"><code>StreamsPlayer.exe <span class="tok">--id</span> "channel-guid" <span class="tok">--url</span> "https://example.test/live"</code></pre>
+        </section>
+
+        <section class="privacy-section" id="command-line" aria-labelledby="command-line-title">
+          <h2 id="command-line-title">कमांड लाइन</h2>
+          <p>प्लेयर के पास इंस्टॉल होने वाला StreamsPlayerCli.exe स्क्रिप्ट, शॉर्टकट और दूसरे प्रोग्रामों को 41 कमांड देता है - status, playback, record, broadcast और भी; commands --json सब गिनाता है। प्लेयर को सिर्फ़ चलाने वाले कमांड तुरंत चलते हैं; आपका डेटा पढ़ने, लिखने या इस PC से भेजने वाले कमांड तब तक ठुकराए जाते हैं जब तक आप सेटिंग में उन्हें न मंज़ूरी दें, और कोई कमांड यह आपकी तरफ़ से नहीं चुन सकता।</p>
+          <div class="btn-row">
+            <a class="btn btn-ghost" href="https://github.com/SerZhyAle/StreamsPlayer/blob/main/docs/CLI.md">कमांड लाइन संदर्भ<svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M19,19H5V5h7V3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2v-7h-2v7zM14,3v2h3.59l-9.83,9.83 1.41,1.41L19,6.41V10h2V3h-7z" fill="currentColor"/></svg></a>
+          </div>
+        </section>
+
+        <section class="privacy-section" id="exchange" aria-labelledby="exchange-title">
+          <h2 id="exchange-title">अपने उपकरणों के बीच मीडिया का आदान-प्रदान करें</h2>
+          <p>STREAMS Player, Fast Media Sorter &amp; Organizer for Android वाले फ़ोन या घड़ी से आने वाले लाइव प्रसारण के लिए Windows का प्लेयर है। मीडिया आदान-प्रदान पोर्टल बताता है कि उपकरणों को जोड़ने के तीन तरीके कौन-से हैं - घरेलू नेटवर्क, एक्सचेंज सर्वर और लाइव प्रसारण - फ़ोन, घड़ी, टीवी, VR हेडसेट और पीसी पर कौन-सा प्रोग्राम क्या करता है, और आज क्या काम करता है।</p>
+          <div class="btn-row">
+            <a class="btn" href="https://serzhyale.github.io/FastMediaSorter_mob_v2/docs/media-exchange-portal/">मीडिया आदान-प्रदान पोर्टल खोलें (अंग्रेज़ी)<svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M19,19H5V5h7V3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2v-7h-2v7zM14,3v2h3.59l-9.83,9.83 1.41,1.41L19,6.41V10h2V3h-7z" fill="currentColor"/></svg></a>
+          </div>
+        </section>
+
+        <section class="privacy-section" id="logs" aria-labelledby="logs-title">
+          <h2 id="logs-title">लॉग के साथ समस्या की सूचना दें</h2>
+          <p>शीर्ष लेख के गियर बटन से, या <svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12,8c1.1,0 2,-0.9 2,-2s-0.9,-2 -2,-2 -2,0.9 -2,2 0.9,2 2,2zM12,10c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2zM12,16c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2z" fill="currentColor"/></svg> ‘कार्य’ मेनू की ‘लाइब्रेरी सेटिंग्स’ प्रविष्टि से, सेटिंग खोलें और ‘के बारे में’ पृष्ठ पर ‘लेखक को लॉग भेजें’ दबाएं। ऐप पिछले दस बार के संपादित डायग्नोस्टिक लॉग को आपके संस्करण, विंडोज़ और सेटिंग्स के संक्षिप्त सारांश के साथ पैक करता है और भेजने से पहले एक समीक्षा विंडो खोलता है, जहां आप कुछ भी भेजने से पहले फ़ाइल नाम, आकार, प्रविष्टि सूची और सामग्री की जांच कर सकते हैं। आपकी पुष्टि के बाद यह पहले संग्रह को संलग्न करके आपका डेस्कटॉप ईमेल क्लाइंट खोलने का प्रयास करता है; यदि कोई उपलब्ध न हो, तो यह संग्रह को सेटिंग के ‘फ़ाइलें’ पृष्ठ पर ‘फ़्रेम का फ़ोल्डर’ विकल्प में चुने गए फ़ोल्डर में (अगर कोई नहीं चुना है तो डाउनलोड में) सहेजता है, फ़ाइल को क्लिपबोर्ड पर कॉपी करता है, एक्सप्लोरर में दिखाता है, और केवल पंजीकृत मेल हैंडलर होने पर ही तैयार संदेश खोलता है। समीक्षा या मेल विंडो रद्द करने पर अस्थायी संग्रह हटा दिया जाता है और पहले से सहेजी गई फ़ाइलें सुरक्षित रहती हैं।</p>
+          <div class="btn-row">
+            <a class="btn btn-ghost" href="support.html">सहायता</a>
+          </div>
+        </section>
+
+        <section class="privacy-section" id="glossary" aria-labelledby="glossary-title">
+          <h2 id="glossary-title">शब्दावली</h2>
+          <dl>
+            <dt>स्ट्रीम</dt><dd>रेडियो, लाइव वीडियो या RTSP का पता जिसे प्लेयर खोल सके। रेडियो मुख्य खिड़की में बजता है; लाइव वीडियो और RTSP प्लेयर खिड़की में खुलते हैं।</dd>
+            <dt>कैटलॉग</dt><dd>प्रकाशित चैनल सूची जिससे ऐप शुरू करती है, FastMediaSorter के साझा स्ट्रीम बैंक से पढ़ी जाती है। सिर्फ़ आपके चुनने पर ताज़ा होती है।</dd>
+            <dt>चैनल</dt><dd>आपकी सूची की एक पंक्ति: कैटलॉग का नामवाला स्ट्रीम, पते से जोड़ा गया या आयातित।</dd>
+            <dt>पिन</dt><dd>सूची के ऊपर जुड़ा चैनल, ताकि हमेशा हाथ में रहे।</dd>
+            <dt>संग्रह</dt><dd>आपके जमाए नामवाले चैनलों का गुट; प्लेयर हर चैनल को उन सब संग्रहों में रखता है जहाँ आपने उसे रखा।</dd>
+            <dt>प्लेलिस्ट</dt><dd>M3U रूप में चैनल रखने वाली फ़ाइल; सेटिंग (लाइब्रेरी) उसे आयात और निर्यात करती है।</dd>
+            <dt>लाइव प्रसारण</dt><dd>Fast Media Sorter &amp; Organizer चलाने वाला फ़ोन या घड़ी इस PC को वास्तविक समय में जो भेजता है; मीडिया विनिमय पोर्टल उसे पाने के तरीके समझाता है।</dd>
+            <dt>विनिमय सर्वर</dt><dd>निजी सर्वर जो आप या जिस पर आप भरोसा करते हैं वह चलाता है, और जो आपके उपकरण जोड़ता है। वह भेजी चीज़ आगे देता है पर खोल नहीं सकता: सामग्री आपके उपकरण पर गूढ़ा लिखी जाती है।</dd>
+            <dt>RTSP</dt><dd>वह प्रोटोकॉल जो कई नेटवर्क कैमरे और निगरानी स्ट्रीम बोलते हैं; ऐसा पता प्लेयर खिड़की में खुलता है।</dd>
+            <dt>M3U8</dt><dd>HTTP लाइव वीडियो स्ट्रीम (HLS) की फ़ाइल रूप; हर स्ट्रीम पते की तरह बिना कैटलॉग चलता है।</dd>
+          </dl>
+        </section>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <!-- PAGE-CONTENT "The landing always carries" items 5 and 6: every sibling tool of SITE-FAMILY-MAP section 2
+           except this product, name and type; then the author's links. -->
+      <div class="container">
+        <h2 class="footer-heading">और उपकरण</h2>
+        <div class="tools-grid">
+          <a href="https://serzhyale.github.io/FastMediaSorter_mob_v2/"><b>Fast Media Sorter &amp; Organizer</b><span>Android मीडिया सॉर्टर</span></a>
+          <a href="https://serzhyale.github.io/FastMediaSorter_Lite/"><b>Fast Media Sorter &amp; Sharing for Windows</b><span>Windows मीडिया और फ़ाइल प्रबंधक</span></a>
+          <a href="https://serzhyale.github.io/FastMediaSorter_WEB/"><b>FastMediaSorter for Web</b><span>ब्राउज़र मीडिया सॉर्टर</span></a>
+          <a href="https://serzhyale.github.io/CyrFlip/"><b>CyrFlip</b><span>Windows कीबोर्ड लेआउट सुधारक</span></a>
+          <a href="https://serzhyale.github.io/doc-html-translate/"><b>doc-html-translate</b><span>Windows ई-बुक कनवर्टर</span></a>
+          <a href="https://serzhyale.github.io/FileDO/"><b>FileDO</b><span>Windows स्टोरेज कमांड-लाइन टूल</span></a>
+          <a href="https://serzhyale.github.io/StreamsPlayer_Android/"><b>StreamsPlayer</b><span>Android और Wear OS स्ट्रीम प्लेयर</span></a>
+          <a href="https://serzhyale.github.io/Filler_Android/"><b>Filler</b><span>Android और Wear OS स्टोरेज फ़िलर</span></a>
+          <a href="https://serzhyale.github.io/OneClickRunner/"><b>OneClickRunner</b><span>Windows ट्रे लॉन्चर</span></a>
+          <a href="https://serzhyale.github.io/universal-agent-kit/"><b>Universal Agent Kit</b><span>AI विकास पद्धति</span></a>
+          <a href="https://serzhyale.github.io/DeviceInfo_Android/"><b>DeviceInfo</b><span>Android और Wear OS के लिए डिवाइस की जानकारी</span></a>
+          <a href="https://serzhyale.github.io/Tourist_Android/"><b>Tourist</b><span>Android और Wear OS के लिए हाइकिंग किट</span></a>
+          <a href="https://sza.od.ua/"><b>SZA</b><span>पोर्टफोलियो</span></a>
+        </div>
+      </div>
+      <div class="container footer-row">
+        <span>© 2026 <a href="https://sza.od.ua/">Serhii Zhyhunenko</a></span>
+        <span class="footer-links">
+          <a href="../hi/#distribution">डाउनलोड</a>
+          <a href="https://serzhyale.github.io/StreamsPlayer/hi/guide.html">दस्तावेज़ीकरण</a>
+          <a href="../help/en/index.html">विंडो सहायता</a>
+          <a href="privacy.html">निजता</a>
+          <a href="trust.html">इंस्टॉल सहायता</a>
+          <a href="whats-new.html">नया क्या है</a>
+          <a href="support.html">सहायता</a>
+          <a href="https://github.com/SerZhyAle/StreamsPlayer/issues">समस्या की रिपोर्ट करें</a>
+          <a href="https://github.com/SerZhyAle">GitHub पर SerZhyAle</a>
+          <a dir="ltr" href="mailto:sza@ukr.net">sza@ukr.net</a>
+        </span>
+      </div>
+      <div class="container machine-note">
+        <p>यह पृष्ठ मशीन से अनुवादित है और किसी मूल भाषी ने इसकी जाँच नहीं की है।</p>
+      </div>
+    </footer>
+    <button class="to-top" id="toTop" type="button" title="ऊपर जाएँ" aria-label="ऊपर जाएँ"><svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,11h3v10h2V11h3l-4,-4 -4,4zM4,3v2h16V3H4z" fill="currentColor"/></svg></button>
+  </body>
+</html>

@@ -31,6 +31,11 @@ internal static class Program
             return HelpWindowCapture.Run(capture);
         }
 
+        if (args is [UiShowcaseWindow.Argument])
+        {
+            return UiShowcaseWindow.RunStandalone();
+        }
+
         var startup = Decide(args);
         if (startup.ExitCode is { } exitCode)
         {

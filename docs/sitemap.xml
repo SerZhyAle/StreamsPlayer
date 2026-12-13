@@ -1170,4 +1170,238 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://serzhyale.github.io/StreamsPlayer/support.html"/>
     <changefreq>monthly</changefreq>
   </url>
+  <url>
+    <loc>https://serzhyale.github.io/StreamsPlayer/guide.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://serzhyale.github.io/StreamsPlayer/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://serzhyale.github.io/StreamsPlayer/ru/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://serzhyale.github.io/StreamsPlayer/uk/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://serzhyale.github.io/StreamsPlayer/de/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://serzhyale.github.io/StreamsPlayer/it/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://serzhyale.github.io/StreamsPlayer/es/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://serzhyale.github.io/StreamsPlayer/fr/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://serzhyale.github.io/StreamsPlayer/pt/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://serzhyale.github.io/StreamsPlayer/zh/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://serzhyale.github.io/StreamsPlayer/hi/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="bn" href="https://serzhyale.github.io/StreamsPlayer/bn/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://serzhyale.github.io/StreamsPlayer/ar/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="ur" href="https://serzhyale.github.io/StreamsPlayer/ur/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://serzhyale.github.io/StreamsPlayer/guide.html"/>
+    <changefreq>monthly</changefreq>
+  </url>
+  <url>
+    <loc>https://serzhyale.github.io/StreamsPlayer/ru/guide.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://serzhyale.github.io/StreamsPlayer/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://serzhyale.github.io/StreamsPlayer/ru/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://serzhyale.github.io/StreamsPlayer/uk/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://serzhyale.github.io/StreamsPlayer/de/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://serzhyale.github.io/StreamsPlayer/it/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://serzhyale.github.io/StreamsPlayer/es/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://serzhyale.github.io/StreamsPlayer/fr/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://serzhyale.github.io/StreamsPlayer/pt/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://serzhyale.github.io/StreamsPlayer/zh/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://serzhyale.github.io/StreamsPlayer/hi/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="bn" href="https://serzhyale.github.io/StreamsPlayer/bn/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://serzhyale.github.io/StreamsPlayer/ar/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="ur" href="https://serzhyale.github.io/StreamsPlayer/ur/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://serzhyale.github.io/StreamsPlayer/guide.html"/>
+    <changefreq>monthly</changefreq>
+  </url>
+  <url>
+    <loc>https://serzhyale.github.io/StreamsPlayer/uk/guide.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://serzhyale.github.io/StreamsPlayer/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://serzhyale.github.io/StreamsPlayer/ru/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://serzhyale.github.io/StreamsPlayer/uk/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://serzhyale.github.io/StreamsPlayer/de/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://serzhyale.github.io/StreamsPlayer/it/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://serzhyale.github.io/StreamsPlayer/es/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://serzhyale.github.io/StreamsPlayer/fr/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://serzhyale.github.io/StreamsPlayer/pt/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://serzhyale.github.io/StreamsPlayer/zh/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://serzhyale.github.io/StreamsPlayer/hi/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="bn" href="https://serzhyale.github.io/StreamsPlayer/bn/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://serzhyale.github.io/StreamsPlayer/ar/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="ur" href="https://serzhyale.github.io/StreamsPlayer/ur/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://serzhyale.github.io/StreamsPlayer/guide.html"/>
+    <changefreq>monthly</changefreq>
+  </url>
+  <url>
+    <loc>https://serzhyale.github.io/StreamsPlayer/de/guide.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://serzhyale.github.io/StreamsPlayer/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://serzhyale.github.io/StreamsPlayer/ru/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://serzhyale.github.io/StreamsPlayer/uk/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://serzhyale.github.io/StreamsPlayer/de/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://serzhyale.github.io/StreamsPlayer/it/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://serzhyale.github.io/StreamsPlayer/es/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://serzhyale.github.io/StreamsPlayer/fr/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://serzhyale.github.io/StreamsPlayer/pt/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://serzhyale.github.io/StreamsPlayer/zh/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://serzhyale.github.io/StreamsPlayer/hi/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="bn" href="https://serzhyale.github.io/StreamsPlayer/bn/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://serzhyale.github.io/StreamsPlayer/ar/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="ur" href="https://serzhyale.github.io/StreamsPlayer/ur/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://serzhyale.github.io/StreamsPlayer/guide.html"/>
+    <changefreq>monthly</changefreq>
+  </url>
+  <url>
+    <loc>https://serzhyale.github.io/StreamsPlayer/it/guide.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://serzhyale.github.io/StreamsPlayer/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://serzhyale.github.io/StreamsPlayer/ru/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://serzhyale.github.io/StreamsPlayer/uk/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://serzhyale.github.io/StreamsPlayer/de/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://serzhyale.github.io/StreamsPlayer/it/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://serzhyale.github.io/StreamsPlayer/es/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://serzhyale.github.io/StreamsPlayer/fr/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://serzhyale.github.io/StreamsPlayer/pt/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://serzhyale.github.io/StreamsPlayer/zh/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://serzhyale.github.io/StreamsPlayer/hi/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="bn" href="https://serzhyale.github.io/StreamsPlayer/bn/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://serzhyale.github.io/StreamsPlayer/ar/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="ur" href="https://serzhyale.github.io/StreamsPlayer/ur/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://serzhyale.github.io/StreamsPlayer/guide.html"/>
+    <changefreq>monthly</changefreq>
+  </url>
+  <url>
+    <loc>https://serzhyale.github.io/StreamsPlayer/es/guide.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://serzhyale.github.io/StreamsPlayer/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://serzhyale.github.io/StreamsPlayer/ru/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://serzhyale.github.io/StreamsPlayer/uk/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://serzhyale.github.io/StreamsPlayer/de/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://serzhyale.github.io/StreamsPlayer/it/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://serzhyale.github.io/StreamsPlayer/es/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://serzhyale.github.io/StreamsPlayer/fr/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://serzhyale.github.io/StreamsPlayer/pt/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://serzhyale.github.io/StreamsPlayer/zh/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://serzhyale.github.io/StreamsPlayer/hi/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="bn" href="https://serzhyale.github.io/StreamsPlayer/bn/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://serzhyale.github.io/StreamsPlayer/ar/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="ur" href="https://serzhyale.github.io/StreamsPlayer/ur/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://serzhyale.github.io/StreamsPlayer/guide.html"/>
+    <changefreq>monthly</changefreq>
+  </url>
+  <url>
+    <loc>https://serzhyale.github.io/StreamsPlayer/fr/guide.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://serzhyale.github.io/StreamsPlayer/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://serzhyale.github.io/StreamsPlayer/ru/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://serzhyale.github.io/StreamsPlayer/uk/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://serzhyale.github.io/StreamsPlayer/de/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://serzhyale.github.io/StreamsPlayer/it/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://serzhyale.github.io/StreamsPlayer/es/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://serzhyale.github.io/StreamsPlayer/fr/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://serzhyale.github.io/StreamsPlayer/pt/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://serzhyale.github.io/StreamsPlayer/zh/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://serzhyale.github.io/StreamsPlayer/hi/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="bn" href="https://serzhyale.github.io/StreamsPlayer/bn/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://serzhyale.github.io/StreamsPlayer/ar/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="ur" href="https://serzhyale.github.io/StreamsPlayer/ur/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://serzhyale.github.io/StreamsPlayer/guide.html"/>
+    <changefreq>monthly</changefreq>
+  </url>
+  <url>
+    <loc>https://serzhyale.github.io/StreamsPlayer/pt/guide.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://serzhyale.github.io/StreamsPlayer/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://serzhyale.github.io/StreamsPlayer/ru/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://serzhyale.github.io/StreamsPlayer/uk/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://serzhyale.github.io/StreamsPlayer/de/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://serzhyale.github.io/StreamsPlayer/it/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://serzhyale.github.io/StreamsPlayer/es/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://serzhyale.github.io/StreamsPlayer/fr/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://serzhyale.github.io/StreamsPlayer/pt/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://serzhyale.github.io/StreamsPlayer/zh/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://serzhyale.github.io/StreamsPlayer/hi/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="bn" href="https://serzhyale.github.io/StreamsPlayer/bn/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://serzhyale.github.io/StreamsPlayer/ar/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="ur" href="https://serzhyale.github.io/StreamsPlayer/ur/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://serzhyale.github.io/StreamsPlayer/guide.html"/>
+    <changefreq>monthly</changefreq>
+  </url>
+  <url>
+    <loc>https://serzhyale.github.io/StreamsPlayer/zh/guide.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://serzhyale.github.io/StreamsPlayer/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://serzhyale.github.io/StreamsPlayer/ru/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://serzhyale.github.io/StreamsPlayer/uk/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://serzhyale.github.io/StreamsPlayer/de/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://serzhyale.github.io/StreamsPlayer/it/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://serzhyale.github.io/StreamsPlayer/es/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://serzhyale.github.io/StreamsPlayer/fr/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://serzhyale.github.io/StreamsPlayer/pt/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://serzhyale.github.io/StreamsPlayer/zh/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://serzhyale.github.io/StreamsPlayer/hi/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="bn" href="https://serzhyale.github.io/StreamsPlayer/bn/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://serzhyale.github.io/StreamsPlayer/ar/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="ur" href="https://serzhyale.github.io/StreamsPlayer/ur/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://serzhyale.github.io/StreamsPlayer/guide.html"/>
+    <changefreq>monthly</changefreq>
+  </url>
+  <url>
+    <loc>https://serzhyale.github.io/StreamsPlayer/hi/guide.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://serzhyale.github.io/StreamsPlayer/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://serzhyale.github.io/StreamsPlayer/ru/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://serzhyale.github.io/StreamsPlayer/uk/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://serzhyale.github.io/StreamsPlayer/de/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://serzhyale.github.io/StreamsPlayer/it/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://serzhyale.github.io/StreamsPlayer/es/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://serzhyale.github.io/StreamsPlayer/fr/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://serzhyale.github.io/StreamsPlayer/pt/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://serzhyale.github.io/StreamsPlayer/zh/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://serzhyale.github.io/StreamsPlayer/hi/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="bn" href="https://serzhyale.github.io/StreamsPlayer/bn/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://serzhyale.github.io/StreamsPlayer/ar/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="ur" href="https://serzhyale.github.io/StreamsPlayer/ur/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://serzhyale.github.io/StreamsPlayer/guide.html"/>
+    <changefreq>monthly</changefreq>
+  </url>
+  <url>
+    <loc>https://serzhyale.github.io/StreamsPlayer/bn/guide.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://serzhyale.github.io/StreamsPlayer/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://serzhyale.github.io/StreamsPlayer/ru/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://serzhyale.github.io/StreamsPlayer/uk/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://serzhyale.github.io/StreamsPlayer/de/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://serzhyale.github.io/StreamsPlayer/it/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://serzhyale.github.io/StreamsPlayer/es/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://serzhyale.github.io/StreamsPlayer/fr/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://serzhyale.github.io/StreamsPlayer/pt/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://serzhyale.github.io/StreamsPlayer/zh/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://serzhyale.github.io/StreamsPlayer/hi/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="bn" href="https://serzhyale.github.io/StreamsPlayer/bn/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://serzhyale.github.io/StreamsPlayer/ar/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="ur" href="https://serzhyale.github.io/StreamsPlayer/ur/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://serzhyale.github.io/StreamsPlayer/guide.html"/>
+    <changefreq>monthly</changefreq>
+  </url>
+  <url>
+    <loc>https://serzhyale.github.io/StreamsPlayer/ar/guide.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://serzhyale.github.io/StreamsPlayer/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://serzhyale.github.io/StreamsPlayer/ru/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://serzhyale.github.io/StreamsPlayer/uk/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://serzhyale.github.io/StreamsPlayer/de/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://serzhyale.github.io/StreamsPlayer/it/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://serzhyale.github.io/StreamsPlayer/es/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://serzhyale.github.io/StreamsPlayer/fr/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://serzhyale.github.io/StreamsPlayer/pt/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://serzhyale.github.io/StreamsPlayer/zh/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://serzhyale.github.io/StreamsPlayer/hi/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="bn" href="https://serzhyale.github.io/StreamsPlayer/bn/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://serzhyale.github.io/StreamsPlayer/ar/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="ur" href="https://serzhyale.github.io/StreamsPlayer/ur/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://serzhyale.github.io/StreamsPlayer/guide.html"/>
+    <changefreq>monthly</changefreq>
+  </url>
+  <url>
+    <loc>https://serzhyale.github.io/StreamsPlayer/ur/guide.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://serzhyale.github.io/StreamsPlayer/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://serzhyale.github.io/StreamsPlayer/ru/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://serzhyale.github.io/StreamsPlayer/uk/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://serzhyale.github.io/StreamsPlayer/de/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://serzhyale.github.io/StreamsPlayer/it/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://serzhyale.github.io/StreamsPlayer/es/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://serzhyale.github.io/StreamsPlayer/fr/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://serzhyale.github.io/StreamsPlayer/pt/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://serzhyale.github.io/StreamsPlayer/zh/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://serzhyale.github.io/StreamsPlayer/hi/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="bn" href="https://serzhyale.github.io/StreamsPlayer/bn/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://serzhyale.github.io/StreamsPlayer/ar/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="ur" href="https://serzhyale.github.io/StreamsPlayer/ur/guide.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://serzhyale.github.io/StreamsPlayer/guide.html"/>
+    <changefreq>monthly</changefreq>
+  </url>
 </urlset>

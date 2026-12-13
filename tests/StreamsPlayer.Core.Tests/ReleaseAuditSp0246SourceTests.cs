@@ -244,11 +244,15 @@ public sealed class ReleaseAuditSp0246SourceTests
     [Fact]
     public void S15_4_ALanguageSwitchRepopulatesTheDriveAndBroadcastParts()
     {
-        var body = Body(Source("SettingsWindow.xaml.cs"), @"internal void ReapplyLocalization\(\)");
-        foreach (var call in new[] { "ShowDrive()", "PopulateBroadcastQuality()", "PopulateBroadcastLink()", "ShowBroadcasting()" })
-        {
-            Assert.Contains(call, body, StringComparison.Ordinal);
-        }
+        var host = Source("StreamsPlayerKitHost.cs");
+        Assert.Contains("LocalizationService.LanguageChanged += OnLanguageChanged", host.Masked, StringComparison.Ordinal);
+        Assert.Contains("LanguageChanged?.Invoke", host.Masked, StringComparison.Ordinal);
+
+        var shell = Source("KitSettingsShell.cs");
+        var navTree = Body(shell, @"internal static NavTree BuildNavTree\(");
+        Assert.Contains("BuildPageContent(page, session)", navTree, StringComparison.Ordinal);
+        Assert.Contains("KitSettingsExchangePage.Build", shell.Masked, StringComparison.Ordinal);
+        Assert.Contains("KitSettingsBroadcastPage.Build", shell.Masked, StringComparison.Ordinal);
 
         // SP-0252: the choices of the sources moved to the broadcast window, which refills them in the new language too.
         var window = Body(Source("BroadcastWindow.xaml.cs"), @"internal void RefreshLocalization()");
@@ -259,14 +263,18 @@ public sealed class ReleaseAuditSp0246SourceTests
     [Fact]
     public void S15_5_TheLanPortIsAppliedWhenTheEditIsFinishedAndNotOnEveryKeystroke()
     {
-        var xaml = Source("SettingsWindow.xaml").Text;
-        var box = Regex.Match(xaml, @"<TextBox x:Name=""BroadcastLanPortBox""[^>]*>").Value;
-        Assert.Contains("LostFocus=\"BroadcastLanPort_LostFocus\"", box, StringComparison.Ordinal);
-        Assert.Contains("KeyDown=\"BroadcastLanPort_KeyDown\"", box, StringComparison.Ordinal);
-        Assert.DoesNotContain("TextChanged", box, StringComparison.Ordinal);
+        var broadcast = Source("KitSettingsSession.Broadcast.cs");
+        var bind = Body(broadcast, @"internal void BindBroadcastLanPortBox\(");
+        Assert.Contains("box.LostFocus +=", bind, StringComparison.Ordinal);
+        Assert.Contains("box.KeyDown +=", bind, StringComparison.Ordinal);
+        Assert.Contains("Key.Enter", bind, StringComparison.Ordinal);
+        Assert.Contains("CommitBroadcastLanPort()", bind, StringComparison.Ordinal);
+        Assert.DoesNotContain("TextChanged", bind, StringComparison.Ordinal);
 
-        var closing = Body(Source("SettingsWindow.xaml.cs"), @"protected override void OnClosing\(CancelEventArgs e\)");
-        Assert.Contains("CommitBroadcastLanPort()", closing, StringComparison.Ordinal);
+        var init = Body(broadcast, @"private void InitializeBroadcast\(");
+        Assert.Contains("RegisterClosingHook(CommitBroadcastLanPort)", init, StringComparison.Ordinal);
+        var closing = Body(Source("KitSettingsSession.cs"), @"private void OnWindowClosing\(");
+        Assert.Contains("closingHook()", closing, StringComparison.Ordinal);
     }
 
     [Fact]

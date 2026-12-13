@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="STREAMS Player for Windows: browse and play internet radio, live video and RTSP streams.">
     <meta name="theme-color" content="#0a0f0a">
-    <title>STREAMS Player - internet radio, live video and RTSP for Windows</title>
+    <title>STREAMS Player - radio, live video and RTSP for Windows</title>
     <link rel="canonical" href="https://serzhyale.github.io/StreamsPlayer/">
     <link rel="alternate" hreflang="en" href="https://serzhyale.github.io/StreamsPlayer/">
     <link rel="alternate" hreflang="ru" href="https://serzhyale.github.io/StreamsPlayer/ru/">
@@ -23,7 +23,7 @@
     <link rel="alternate" hreflang="x-default" href="https://serzhyale.github.io/StreamsPlayer/">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="STREAMS Player">
-    <meta property="og:title" content="STREAMS Player - internet radio, live video and RTSP for Windows">
+    <meta property="og:title" content="STREAMS Player - radio, live video and RTSP for Windows">
     <meta property="og:description" content="STREAMS Player for Windows: browse and play internet radio, live video and RTSP streams.">
     <meta property="og:url" content="https://serzhyale.github.io/StreamsPlayer/">
     <meta property="og:image" content="https://serzhyale.github.io/StreamsPlayer/assets/og-card.png">
@@ -31,10 +31,10 @@
     <meta property="og:image:height" content="630">
     <meta property="og:image:alt" content="STREAMS Player">
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="STREAMS Player - internet radio, live video and RTSP for Windows">
+    <meta name="twitter:title" content="STREAMS Player - radio, live video and RTSP for Windows">
     <meta name="twitter:description" content="STREAMS Player for Windows: browse and play internet radio, live video and RTSP streams.">
     <meta name="twitter:image" content="https://serzhyale.github.io/StreamsPlayer/assets/og-card.png">
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"STREAMS Player","description":"STREAMS Player for Windows: browse and play internet radio, live video and RTSP streams.","url":"https://serzhyale.github.io/StreamsPlayer/","inLanguage":"en","image":"https://serzhyale.github.io/StreamsPlayer/assets/og-card.png","screenshot":"https://serzhyale.github.io/StreamsPlayer/assets/screens/grid-en.jpg","applicationCategory":"MultimediaApplication","operatingSystem":"Windows","downloadUrl":"https://github.com/SerZhyAle/StreamsPlayer/releases/latest","installUrl":"https://apps.microsoft.com/detail/9NBTD5SXB8TB","releaseNotes":"https://serzhyale.github.io/StreamsPlayer/whats-new.html","softwareHelp":{"@type":"CreativeWork","url":"https://serzhyale.github.io/StreamsPlayer/support.html"},"isAccessibleForFree":true,"license":"https://github.com/SerZhyAle/StreamsPlayer/blob/main/LICENSE","author":{"@type":"Person","name":"Serhii Zhyhunenko","url":"https://github.com/SerZhyAle"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"STREAMS Player","description":"STREAMS Player for Windows: browse and play internet radio, live video and RTSP streams.","url":"https://serzhyale.github.io/StreamsPlayer/","inLanguage":"en","image":"https://serzhyale.github.io/StreamsPlayer/assets/og-card.png","screenshot":"https://serzhyale.github.io/StreamsPlayer/assets/screens/grid-en.jpg","applicationCategory":"MultimediaApplication","operatingSystem":"Windows","softwareVersion":"26.1213.0121","downloadUrl":"https://github.com/SerZhyAle/StreamsPlayer/releases/latest","installUrl":"https://apps.microsoft.com/detail/9NBTD5SXB8TB","releaseNotes":"https://serzhyale.github.io/StreamsPlayer/whats-new.html","softwareHelp":{"@type":"CreativeWork","url":"https://serzhyale.github.io/StreamsPlayer/support.html"},"isAccessibleForFree":true,"license":"https://github.com/SerZhyAle/StreamsPlayer/blob/main/LICENSE","author":{"@type":"Person","name":"Serhii Zhyhunenko","url":"https://github.com/SerZhyAle"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
     <link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
     <script type="application/json" id="language-urls">{"en":"./","ru":"ru/","uk":"uk/","de":"de/","it":"it/","es":"es/","fr":"fr/","pt":"pt/","zh":"zh/","hi":"hi/","bn":"bn/","ar":"ar/","ur":"ur/"}</script>
@@ -50,6 +50,8 @@
   if(l==='uk')l='ua';
   if(l!=='ru'&&l!=='en'&&l!=='ua'){var n=(navigator.language||'en').toLowerCase();l=n.indexOf('ru')==0?'ru':n.indexOf('uk')==0?'ua':'en';}
   document.documentElement.setAttribute('data-lang',l);
+  var p=matchMedia('(pointer: coarse)').matches?'touch':'pointer';
+  document.documentElement.setAttribute('data-ui-profile',p);
 }catch(e){}})();
     </script>
     <script>
@@ -101,7 +103,7 @@
           shared = localStorage.getItem("sza-lang");
           further = localStorage.getItem("streamsplayer-locale") || "";
         } catch (error) {
-          // No storage: the browser's own preference decides below.
+          // No storage: stay on the English root (PAGE-STYLE 3.11).
         }
         if (shared === "uk") {
           shared = "ua";
@@ -115,19 +117,6 @@
           target = parts[0];
         } else if (shared) {
           target = shared === "ua" ? "uk" : shared;
-        } else {
-          // Walk the visitor's preference list in order and match on the base subtag, so de-AT
-          // reaches the German page. The table comes from the generated page, never from a list
-          // written here.
-          var preferred = navigator.languages && navigator.languages.length
-            ? navigator.languages
-            : [navigator.language || "en"];
-          for (var i = 0; i < preferred.length && !target; i += 1) {
-            var base = String(preferred[i]).toLowerCase().split("-")[0];
-            if (urls[base]) {
-              target = base;
-            }
-          }
         }
         if (target && target !== "en" && urls[target]) {
           window.location.replace(urls[target]);
@@ -136,9 +125,13 @@
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&amp;family=Plus+Jakarta+Sans:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/sza-kit.css">
+    <link rel="stylesheet" href="assets/uikit/tokens.css">
+    <link rel="stylesheet" href="assets/uikit/glyphs.css">
+    <link rel="stylesheet" href="assets/uikit/sza-uikit.css">
     <link rel="stylesheet" href="style.css">
+    <script src="assets/uikit/sza-uikit.js" defer></script>
     <script src="assets/wave-particles.js" defer></script>
     <script src="site.js" defer></script>
   </head>
@@ -158,14 +151,14 @@
         <a class="header-link" href="#use">How to use</a>
         <a class="header-link" href="privacy.html">Privacy</a>
       </nav>
-      <a class="header-link header-docs" href="https://github.com/SerZhyAle/StreamsPlayer/blob/main/README.md">Documentation</a>
+      <a class="header-link header-docs" href="https://serzhyale.github.io/StreamsPlayer/guide.html">Documentation</a>
       <div class="seg" role="group" aria-label="Site language">
         <a href="ru/" data-lang="ru" lang="ru" hreflang="ru" title="Русский">RU</a>
         <a href="./" data-lang="en" lang="en" hreflang="en" title="English" aria-current="page">EN</a>
         <a href="uk/" data-lang="ua" lang="uk" hreflang="uk" title="Українська">UA</a>
       </div>
-      <button class="theme-button" id="themeButton" type="button" aria-label="Switch color theme"><svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12 22c5.52 0 10-4.48 10-10S17.52 2 12 2 2 6.48 2 12s4.48 10 10 10zm1-17.93c3.94.49 7 3.85 7 7.93s-3.05 7.44-7 7.93V4.07z" fill="currentColor"/></svg><span>Theme</span></button>
-      <a class="button button-primary button-small" href="https://github.com/SerZhyAle/StreamsPlayer">GitHub</a>
+      <button class="theme-btn" id="themeButton" type="button" aria-label="Switch color theme" title="Switch color theme"><svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12 22c5.52 0 10-4.48 10-10S17.52 2 12 2 2 6.48 2 12s4.48 10 10 10zm1-17.93c3.94.49 7 3.85 7 7.93s-3.05 7.44-7 7.93V4.07z" fill="currentColor"/></svg></button>
+      <a class="btn" href="https://github.com/SerZhyAle/StreamsPlayer">Source on GitHub<svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M19,19H5V5h7V3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2v-7h-2v7zM14,3v2h3.59l-9.83,9.83 1.41,1.41L19,6.41V10h2V3h-7z" fill="currentColor"/></svg></a>
     </header>
     <nav class="container language-row" aria-label="Site language">
       <ul class="language-list">
@@ -197,13 +190,6 @@
           <h1 id="hero-title">Radio, live video and RTSP, in one player.</h1>
           <span class="kicker">Internet radio · Live video · RTSP</span>
           <p class="lead">A focused Windows desktop app: browse a curated catalog, add your own streams, and play them - no account required, no ads, nothing running in the background you did not ask for.</p>
-          <div class="facts" aria-label="Key facts">
-            <span class="fact">Windows 10 / 11</span>
-            <span class="fact">Free · MIT source</span>
-            <span class="fact">No account required</span>
-            <span class="fact">No telemetry</span>
-            <span class="fact">13 interface languages</span>
-          </div>
           <!-- The installer is the primary action, and it is first because it was not here at all:
                the only route to a download sat in the Distribution grid at 90% of the page height, so a
                visitor who did not scroll to the bottom never found one. SP-0259 (PAGE-STYLE 3.10): its href
@@ -211,22 +197,29 @@
                rendered at build time, so it works with scripts off and no request to api.github.com; the
                line below names that version, its date and its checksum, with the durable releases page
                beside it. -->
-          <div class="button-group">
-            <a class="button button-primary" id="dl-setup-hero" href="https://github.com/SerZhyAle/StreamsPlayer/releases/download/v26.1127.1125/StreamsPlayer-26.1127.1125-windows-x64-setup.exe">Download (.exe)</a>
-            <a class="button button-gold" href="#use">How to use</a>
-            <a class="button button-ghost" href="https://github.com/SerZhyAle/StreamsPlayer">View source</a>
-            <a class="button button-ghost" href="#distribution">Release status</a>
+          <div class="btn-row">
+            <a class="btn btn-primary" id="dl-setup-hero" href="https://github.com/SerZhyAle/StreamsPlayer/releases/download/v26.1213.0121/StreamsPlayer-26.1213.0121-windows-x64-setup.exe">Download (.exe)</a>
+            <a class="btn" href="#use">How to use</a>
+            <a class="btn btn-ghost" href="https://github.com/SerZhyAle/StreamsPlayer">View source<svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M19,19H5V5h7V3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2v-7h-2v7zM14,3v2h3.59l-9.83,9.83 1.41,1.41L19,6.41V10h2V3h-7z" fill="currentColor"/></svg></a>
+            <a class="btn btn-ghost" href="#distribution">Release status</a>
           </div>
-          <p class="release-facts">Version <span dir="ltr">26.1127.1125</span> of <time datetime="2026-11-27" dir="ltr">2026-11-27</time> · <a href="https://github.com/SerZhyAle/StreamsPlayer/releases/download/v26.1127.1125/StreamsPlayer-26.1127.1125-windows-x64-setup.exe.sha256" dir="ltr">SHA-256</a> · <a href="https://github.com/SerZhyAle/StreamsPlayer/releases">All releases on GitHub</a></p>
+          <p class="release-facts">Version <span dir="ltr">26.1213.0121</span> of <time datetime="2026-12-13" dir="ltr">2026-12-13</time> · <a href="https://github.com/SerZhyAle/StreamsPlayer/releases/download/v26.1213.0121/StreamsPlayer-26.1213.0121-windows-x64-setup.exe.sha256" dir="ltr">SHA-256</a> · <a href="https://github.com/SerZhyAle/StreamsPlayer/releases">All releases on GitHub</a></p>
+          <div class="facts" aria-label="Key facts">
+            <span class="fact">Windows 10 / 11</span>
+            <span class="fact">Free · MIT source</span>
+            <span class="fact">No account required</span>
+            <span class="fact">No telemetry</span>
+            <span class="fact">13 interface languages</span>
+          </div>
         </div>
 
         <aside class="status-card" aria-labelledby="status-title">
           <span class="status-label">Current status</span>
           <h2 id="status-title">Released</h2>
           <p>STREAMS Player is released and free. Run the installer from the latest GitHub Release, get it on the Microsoft Store, take the portable ZIP, or use winget - no account required, no ads, no telemetry.</p>
-          <div class="status-links">
-            <a class="button button-primary button-small" href="https://apps.microsoft.com/detail/9NBTD5SXB8TB">Microsoft Store</a>
-            <a class="button button-ghost button-small" href="#distribution">Where to get it</a>
+          <div class="btn-row status-links">
+            <a class="btn" href="https://apps.microsoft.com/detail/9NBTD5SXB8TB">Microsoft Store<svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M19,19H5V5h7V3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2v-7h-2v7zM14,3v2h3.59l-9.83,9.83 1.41,1.41L19,6.41V10h2V3h-7z" fill="currentColor"/></svg></a>
+            <a class="btn btn-ghost" href="#distribution">Where to get it</a>
           </div>
         </aside>
       </section>
@@ -242,6 +235,12 @@
         <h2 class="section-heading" id="what-title"><span class="hash">#</span><span>What it is &amp; why</span></h2>
         <p class="section-description">STREAMS Player is an independent Windows desktop app for internet radio, live video, and RTSP network cameras. It reads a curated, public stream catalog so you get a working list of channels on first run - then lets you search, sort, pin, and add your own, all stored locally on your machine.</p>
         <p class="section-description">The point is calm: a player that stays a player. The catalog refreshes only when you ask, your manually added and imported streams are never overwritten by an update, and no account is required and there is no advertising, analytics, or author-run service. What runs on your PC is what you started.</p>
+        <!-- STRWIN-0039 F65 (owner quiz decision 2026-12-02): who runs the streams and the takedown
+             contact are visible on entry, not only on the support page (baseline #30). -->
+        <p class="section-description">The catalog lists streams that other people run - to ask for one to be taken down, write to <span dir="ltr">sza@ukr.net</span>.</p>
+        <!-- STRWIN-0346 (SITE-FAMILY-MAP 1.21 rule 4): contextual cross-link to the Android sibling
+             that shares the STREAM-BANK catalog and USER-PLAYLIST format. -->
+        <p class="section-description">On an Android phone and a Wear OS watch, the same catalog and the same playlist files play in <a href="https://serzhyale.github.io/StreamsPlayer_Android/">StreamsPlayer for Android</a>.</p>
       </section>
 
       <section class="section" id="features" aria-labelledby="features-title">
@@ -301,7 +300,7 @@
               <li>A private Recently played history of your last 100 channels, with the track that was on air - kept on your PC and cleared when you ask.</li>
               <li>Import channels from an M3U file or playlist URL, with a preview before anything is added, and export your own or pinned channels to M3U.</li>
               <li>Sign in to an exchange server of your own: the My broadcasts window lists what your other devices broadcast, each broadcast plays in its own window, and Check the connection names the first step that fails. Google sign-in for finding broadcasts is optional, and the media never passes through Drive.</li>
-              <li>Control it from scripts, shortcuts and other programs with 16 commands on the command line: play, pause, resume and stop, set the volume, add a stream, record into a folder you name, start and stop a broadcast of this PC and ask what is playing. Commands that read, write or send your data work only after you allow them in Settings.</li>
+              <li>Control it from scripts, shortcuts and other programs with 41 commands on the command line: play, pause, resume and stop, set the volume, add a stream, record into a folder you name, start and stop a broadcast of this PC and ask what is playing. Commands that read, write or send your data work only after you allow them in Settings.</li>
             </ul>
           </article>
           <article class="card cap">
@@ -328,9 +327,7 @@
           <li class="step">
             <div>
               <h3>Pick, play or receive a broadcast</h3>
-              <p>Browse the catalog, filter or search, then select a channel. Radio starts in the main window; video and RTSP open in the player window. An ordinary launch starts nothing; turn on Resume playback on startup in <svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M19.14,12.94c0.04,-0.3 0.06,-0.61 0.06,-0.94c0,-0.32 -0.02,-0.64 -0.07,-0.94l2.03,-1.58c0.18,-0.14 0.23,-0.41 0.12,-0.61l-1.92,-3.32c-0.12,-0.22 -0.37,-0.29 -0.59,-0.22l-2.39,0.96c-0.5,-0.38 -1.03,-0.7 -1.62,-0.94L14.4,2.81c-0.04,-0.24 -0.24,-0.41 -0.48,-0.41h-3.84c-0.24,0 -0.43,0.17 -0.47,0.41L9.25,5.35C8.66,5.59 8.12,5.92 7.63,6.29L5.24,5.33c-0.22,-0.08 -0.47,0 -0.59,0.22L2.74,8.87C2.62,9.08 2.66,9.34 2.86,9.48l2.03,1.58C4.84,11.36 4.8,11.69 4.8,12s0.02,0.64 0.07,0.94l-2.03,1.58c-0.18,0.14 -0.23,0.41 -0.12,0.61l1.92,3.32c0.12,0.22 0.37,0.29 0.59,0.22l2.39,-0.96c0.5,0.38 1.03,0.7 1.62,0.94l0.36,2.54c0.05,0.24 0.24,0.41 0.48,0.41h3.84c0.24,0 0.44,-0.17 0.47,-0.41l0.36,-2.54c0.59,-0.24 1.13,-0.56 1.62,-0.94l2.39,0.96c0.22,0.08 0.47,0 0.59,-0.22l1.92,-3.32c0.12,-0.22 0.07,-0.47 -0.12,-0.61L19.14,12.94zM12,15.6c-1.98,0 -3.6,-1.62 -3.6,-3.6s1.62,-3.6 3.6,-3.6s3.6,1.62 3.6,3.6S13.98,15.6 12,15.6z" fill="currentColor"/></svg> Settings and it brings back whatever was playing when you last closed the app.
-
-Broadcasts of your own files come from Fast Media Sorter &amp; Sharing for Windows and its 64-bit viewer. In the 64-bit viewer, right-click a video or audio file or its folder and choose Broadcast. Share Manager exports a .spres file, QR code or quick link for import in StreamsPlayer. A folder is one playlist channel with a frozen list; Refresh replaces that list and Revoke stops its link. The HTTP gateway has its own switch, off by default. Each token grants read-only access to one broadcast and normally expires after 24 hours. HTTP is unencrypted: share the document privately and keep internet access off unless you need it.</p>
+              <p>Browse the catalog, filter or search, then select a channel. Radio starts in the main window; video and RTSP open in the player window. An ordinary launch starts nothing; turn on Resume playback on startup in <svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M19.14,12.94c0.04,-0.3 0.06,-0.61 0.06,-0.94c0,-0.32 -0.02,-0.64 -0.07,-0.94l2.03,-1.58c0.18,-0.14 0.23,-0.41 0.12,-0.61l-1.92,-3.32c-0.12,-0.22 -0.37,-0.29 -0.59,-0.22l-2.39,0.96c-0.5,-0.38 -1.03,-0.7 -1.62,-0.94L14.4,2.81c-0.04,-0.24 -0.24,-0.41 -0.48,-0.41h-3.84c-0.24,0 -0.43,0.17 -0.47,0.41L9.25,5.35C8.66,5.59 8.12,5.92 7.63,6.29L5.24,5.33c-0.22,-0.08 -0.47,0 -0.59,0.22L2.74,8.87C2.62,9.08 2.66,9.34 2.86,9.48l2.03,1.58C4.84,11.36 4.8,11.69 4.8,12s0.02,0.64 0.07,0.94l-2.03,1.58c-0.18,0.14 -0.23,0.41 -0.12,0.61l1.92,3.32c0.12,0.22 0.37,0.29 0.59,0.22l2.39,-0.96c0.5,0.38 1.03,0.7 1.62,0.94l0.36,2.54c0.05,0.24 0.24,0.41 0.48,0.41h3.84c0.24,0 0.44,-0.17 0.47,-0.41l0.36,-2.54c0.59,-0.24 1.13,-0.56 1.62,-0.94l2.39,0.96c0.22,0.08 0.47,0 0.59,-0.22l1.92,-3.32c0.12,-0.22 0.07,-0.47 -0.12,-0.61L19.14,12.94zM12,15.6c-1.98,0 -3.6,-1.62 -3.6,-3.6s1.62,-3.6 3.6,-3.6s3.6,1.62 3.6,3.6S13.98,15.6 12,15.6z" fill="currentColor"/></svg> Settings and it brings back whatever was playing when you last closed the app.</p>
             </div>
           </li>
           <li class="step">
@@ -350,19 +347,22 @@ Broadcasts of your own files come from Fast Media Sorter &amp; Sharing for Windo
           <li class="step">
             <div>
               <h3>Report a problem with the logs</h3>
-              <p>Open Settings from the gear button in the header, or from the Library settings entry of the <svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12,8c1.1,0 2,-0.9 2,-2s-0.9,-2 -2,-2 -2,0.9 -2,2 0.9,2 2,2zM12,10c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2zM12,16c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2z" fill="currentColor"/></svg> Operations menu, and press Send logs to the author on the About page. The app packs the diagnostic logs of the last ten launches with a short summary of your version, Windows and settings into the folder chosen in the Frames folder setting on the Files page of Settings (Downloads if none is chosen), then opens your mail program with the message ready. The confirmation shows the complete path and can open that folder when you ask; you attach the archive and press Send.</p>
+              <p>Open Settings from the gear button in the header, or from the Library settings entry of the <svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12,8c1.1,0 2,-0.9 2,-2s-0.9,-2 -2,-2 -2,0.9 -2,2 0.9,2 2,2zM12,10c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2zM12,16c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2z" fill="currentColor"/></svg> Operations menu, and press Send logs to the author on the About page. The app packs the redacted diagnostic logs of the last ten launches with a short summary of your version, Windows and settings, and opens a pre-send review window where you can check the file name, size, entry list and contents before anything is sent. After you confirm, it first tries to open your desktop mail client with the archive already attached; if none is available, it saves the archive to the folder chosen in the Frames folder setting on the Files page of Settings (Downloads if none is chosen), copies the file to the clipboard, reveals it in Explorer, and opens a prepared message only if a mail handler is registered. Cancelling the review or mail window discards the temporary archive without touching existing saved files.</p>
             </div>
           </li>
           <li class="step">
             <div>
               <h3>Exchange media between your devices</h3>
               <p>STREAMS Player is the Windows player for live broadcasts from a phone or watch running Fast Media Sorter &amp; Organizer for Android. The media exchange portal explains the three ways to connect your devices - the home network, the exchange server and live broadcast - which program does what on a phone, a watch, a TV, a VR headset and a PC, and what works today.</p>
-              <p><a class="button button-gold button-small" href="https://serzhyale.github.io/FastMediaSorter_mob_v2/docs/media-exchange-portal/">Open the media exchange portal</a></p>
+              <p><a class="btn" href="https://serzhyale.github.io/FastMediaSorter_mob_v2/docs/media-exchange-portal/">Open the media exchange portal<svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M19,19H5V5h7V3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2v-7h-2v7zM14,3v2h3.59l-9.83,9.83 1.41,1.41L19,6.41V10h2V3h-7z" fill="currentColor"/></svg></a></p>
             </div>
           </li>
         </ol>
-        <div class="button-group">
-          <a class="button button-gold button-small" href="https://github.com/SerZhyAle/StreamsPlayer/blob/main/README.md">Documentation</a>
+        <div class="btn-row">
+          <a class="btn" href="help/en/index.html">Window help</a>
+          <!-- STRWIN-0343: the Documentation button now opens the on-site guide of this locale, so it is an
+               internal link and carries no external-link glyph. -->
+          <a class="btn" href="https://serzhyale.github.io/StreamsPlayer/guide.html">Documentation</a>
         </div>
       </section>
 
@@ -370,11 +370,11 @@ Broadcasts of your own files come from Fast Media Sorter &amp; Sharing for Windo
         <h2 class="section-heading" id="distribution-title"><span class="hash">#</span><span>Distribution</span></h2>
         <p class="section-description">All channels are available. Run the installer from the latest GitHub Release, get it from the Microsoft Store, download the portable ZIP, or install with <code dir="ltr">winget install SerZhyAle.StreamsPlayer</code>.</p>
         <div class="distribution-grid">
-          <a class="channel" id="dl-setup" href="https://github.com/SerZhyAle/StreamsPlayer/releases/download/v26.1127.1125/StreamsPlayer-26.1127.1125-windows-x64-setup.exe">
+          <a class="channel" id="dl-setup" href="https://github.com/SerZhyAle/StreamsPlayer/releases/download/v26.1213.0121/StreamsPlayer-26.1213.0121-windows-x64-setup.exe">
             <span class="channel-mark">EXE</span>
             <div><strong>Installer (.exe)</strong><span class="pill">Available</span></div>
           </a>
-          <a class="channel" href="https://github.com/SerZhyAle/StreamsPlayer/releases/download/v26.1127.1125/StreamsPlayer-26.1127.1125-windows-x64.zip">
+          <a class="channel" href="https://github.com/SerZhyAle/StreamsPlayer/releases/download/v26.1213.0121/StreamsPlayer-26.1213.0121-windows-x64.zip">
             <span class="channel-mark">ZIP</span>
             <div><strong>Portable ZIP</strong><span class="pill">Available</span></div>
           </a>
@@ -387,14 +387,14 @@ Broadcasts of your own files come from Fast Media Sorter &amp; Sharing for Windo
             <div><strong>winget</strong><span class="pill">Available</span></div>
           </a>
         </div>
-        <p class="release-facts">Version <span dir="ltr">26.1127.1125</span> of <time datetime="2026-11-27" dir="ltr">2026-11-27</time> · SHA-256: <a href="https://github.com/SerZhyAle/StreamsPlayer/releases/download/v26.1127.1125/StreamsPlayer-26.1127.1125-windows-x64-setup.exe.sha256" dir="ltr">EXE</a>, <a href="https://github.com/SerZhyAle/StreamsPlayer/releases/download/v26.1127.1125/StreamsPlayer-26.1127.1125-windows-x64.zip.sha256" dir="ltr">ZIP</a> · <a href="https://github.com/SerZhyAle/StreamsPlayer/releases">All releases on GitHub</a></p>
+        <p class="release-facts">Version <span dir="ltr">26.1213.0121</span> of <time datetime="2026-12-13" dir="ltr">2026-12-13</time> · SHA-256: <a href="https://github.com/SerZhyAle/StreamsPlayer/releases/download/v26.1213.0121/StreamsPlayer-26.1213.0121-windows-x64-setup.exe.sha256" dir="ltr">EXE</a>, <a href="https://github.com/SerZhyAle/StreamsPlayer/releases/download/v26.1213.0121/StreamsPlayer-26.1213.0121-windows-x64.zip.sha256" dir="ltr">ZIP</a> · <a href="https://github.com/SerZhyAle/StreamsPlayer/releases">All releases on GitHub</a></p>
         <p class="section-description">The installer is the file ending in -windows-x64-setup.exe. It installs for the current user alone and never asks for administrator rights, and uninstalling it leaves your channels, pins and history untouched. It is not signed, so Windows warns the first time you run it; every release publishes a .sha256 file beside each download, so you can check that what you got is what was published.</p>
         <!-- SP-0105, INSTALL-TRUST rule 7: the page a SmartScreen-warned user needs is linked from where
              the download is, not only from the footer. SP-0039: so is what changed, which a reader deciding
              to install asks next. -->
-        <div class="button-group">
-          <a class="button button-gold button-small" href="trust.html">Windows warned you? What to click</a>
-          <a class="button button-ghost button-small" href="whats-new.html">What's new</a>
+        <div class="btn-row">
+          <a class="btn" href="trust.html">Windows warned you? What to click</a>
+          <a class="btn btn-ghost" href="whats-new.html">What's new</a>
         </div>
       </section>
     </main>
@@ -411,28 +411,32 @@ Broadcasts of your own files come from Fast Media Sorter &amp; Sharing for Windo
           <a href="https://serzhyale.github.io/CyrFlip/"><b>CyrFlip</b><span>Windows layout fixer</span></a>
           <a href="https://serzhyale.github.io/doc-html-translate/"><b>doc-html-translate</b><span>Windows ebook converter</span></a>
           <a href="https://serzhyale.github.io/FileDO/"><b>FileDO</b><span>Windows storage CLI</span></a>
+          <a href="https://serzhyale.github.io/StreamsPlayer_Android/"><b>StreamsPlayer</b><span>Android and Wear OS stream player</span></a>
+          <a href="https://serzhyale.github.io/Filler_Android/"><b>Filler</b><span>Android and Wear OS storage filler</span></a>
           <a href="https://serzhyale.github.io/OneClickRunner/"><b>OneClickRunner</b><span>Windows tray launcher</span></a>
           <a href="https://serzhyale.github.io/universal-agent-kit/"><b>Universal Agent Kit</b><span>AI development method</span></a>
           <a href="https://serzhyale.github.io/DeviceInfo_Android/"><b>DeviceInfo</b><span>Android and Wear OS device information</span></a>
           <a href="https://serzhyale.github.io/Tourist_Android/"><b>Tourist</b><span>Android and Wear OS hiking kit</span></a>
-          <a href="https://sza.od.ua/"><b>SZA</b><span>Portfolio</span></a>
+          <a href="https://sza.od.ua/?lang=en"><b>SZA</b><span>Portfolio</span></a>
         </div>
       </div>
       <div class="container footer-row">
-        <span>© 2026 <a href="https://sza.od.ua/">Serhii Zhyhunenko</a></span>
+        <span>© 2026 <a href="https://sza.od.ua/?lang=en">Serhii Zhyhunenko</a></span>
         <span class="footer-links">
           <a href="./#distribution">Download</a>
-          <a href="https://github.com/SerZhyAle/StreamsPlayer/blob/main/README.md">Documentation</a>
+          <a href="https://serzhyale.github.io/StreamsPlayer/guide.html">Documentation</a>
+          <a href="help/en/index.html">Window help</a>
           <a href="privacy.html">Privacy</a>
           <a href="trust.html">Install help</a>
           <a href="whats-new.html">What's new</a>
           <a href="support.html">Support</a>
-          <a href="https://github.com/SerZhyAle">GitHub</a>
+          <a href="https://github.com/SerZhyAle/StreamsPlayer/issues">Report an issue</a>
+          <a href="https://github.com/SerZhyAle">SerZhyAle on GitHub</a>
           <a dir="ltr" href="mailto:sza@ukr.net">sza@ukr.net</a>
         </span>
       </div>
 
     </footer>
-    <button class="to-top" id="toTop" type="button" aria-label="Back to top"><svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,11h3v10h2V11h3l-4,-4 -4,4zM4,3v2h16V3H4z" fill="currentColor"/></svg></button>
+    <button class="to-top" id="toTop" type="button" title="Back to top" aria-label="Back to top"><svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,11h3v10h2V11h3l-4,-4 -4,4zM4,3v2h16V3H4z" fill="currentColor"/></svg></button>
   </body>
 </html>

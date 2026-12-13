@@ -50,6 +50,8 @@
   if(l==='uk')l='ua';
   if(l!=='ru'&&l!=='en'&&l!=='ua'){var n=(navigator.language||'en').toLowerCase();l=n.indexOf('ru')==0?'ru':n.indexOf('uk')==0?'ua':'en';}
   document.documentElement.setAttribute('data-lang',l);
+  var p=matchMedia('(pointer: coarse)').matches?'touch':'pointer';
+  document.documentElement.setAttribute('data-ui-profile',p);
 }catch(e){}})();
     </script>
     <script>
@@ -101,7 +103,7 @@
           shared = localStorage.getItem("sza-lang");
           further = localStorage.getItem("streamsplayer-locale") || "";
         } catch (error) {
-          // No storage: the browser's own preference decides below.
+          // No storage: stay on the English root (PAGE-STYLE 3.11).
         }
         if (shared === "uk") {
           shared = "ua";
@@ -115,19 +117,6 @@
           target = parts[0];
         } else if (shared) {
           target = shared === "ua" ? "uk" : shared;
-        } else {
-          // Walk the visitor's preference list in order and match on the base subtag, so de-AT
-          // reaches the German page. The table comes from the generated page, never from a list
-          // written here.
-          var preferred = navigator.languages && navigator.languages.length
-            ? navigator.languages
-            : [navigator.language || "en"];
-          for (var i = 0; i < preferred.length && !target; i += 1) {
-            var base = String(preferred[i]).toLowerCase().split("-")[0];
-            if (urls[base]) {
-              target = base;
-            }
-          }
         }
         if (target && target !== "en" && urls[target]) {
           window.location.replace(urls[target]);
@@ -136,9 +125,13 @@
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&amp;family=Plus+Jakarta+Sans:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../assets/sza-kit.css">
+    <link rel="stylesheet" href="../assets/uikit/tokens.css">
+    <link rel="stylesheet" href="../assets/uikit/glyphs.css">
+    <link rel="stylesheet" href="../assets/uikit/sza-uikit.css">
     <link rel="stylesheet" href="../style.css">
+    <script src="../assets/uikit/sza-uikit.js" defer></script>
     <script src="../assets/wave-particles.js" defer></script>
     <script src="../site.js" defer></script>
   </head>
@@ -150,7 +143,7 @@
 
     <header class="site-header">
       <a class="brand" href="../ar/">
-        <img src="../assets/streamsplayer-icon-256.png" alt="" width="30" height="30">
+        <img src="../help/product-96.png" alt="أيقونة STREAMS Player" width="30" height="30">
         <span>STREAMS Player<span class="brand-dot">.</span></span>
       </a>
       <nav class="header-links" aria-label="التنقل الرئيسي">
@@ -162,8 +155,8 @@
         <a href="../privacy.html" data-lang="en" lang="en" hreflang="en" title="English">EN</a>
         <a href="../uk/privacy.html" data-lang="ua" lang="uk" hreflang="uk" title="Українська">UA</a>
       </div>
-      <button class="theme-button" id="themeButton" type="button" aria-label="تغيير سمة الألوان"><svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12 22c5.52 0 10-4.48 10-10S17.52 2 12 2 2 6.48 2 12s4.48 10 10 10zm1-17.93c3.94.49 7 3.85 7 7.93s-3.05 7.44-7 7.93V4.07z" fill="currentColor"/></svg><span>السمة</span></button>
-      <a class="button button-primary button-small" href="https://github.com/SerZhyAle/StreamsPlayer">GitHub</a>
+      <button class="theme-btn" id="themeButton" type="button" aria-label="تغيير سمة الألوان" title="تغيير سمة الألوان"><svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12 22c5.52 0 10-4.48 10-10S17.52 2 12 2 2 6.48 2 12s4.48 10 10 10zm1-17.93c3.94.49 7 3.85 7 7.93s-3.05 7.44-7 7.93V4.07z" fill="currentColor"/></svg></button>
+      <a class="btn" href="https://github.com/SerZhyAle/StreamsPlayer">المصدر على GitHub<svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M19,19H5V5h7V3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2v-7h-2v7zM14,3v2h3.59l-9.83,9.83 1.41,1.41L19,6.41V10h2V3h-7z" fill="currentColor"/></svg></a>
     </header>
     <nav class="container language-row" aria-label="لغة الموقع">
       <ul class="language-list">
@@ -188,9 +181,7 @@
       <div class="privacy-card">
         <section class="privacy-section">
           <h2>الوصول إلى الشبكة</h2>
-          <p>يتصل التطبيق فقط بناءً على إجرائك وإلى الوجهة التي يحتاجها هذا الإجراء فقط: دليل القنوات العام وحزمة المعاينات الاختيارية من GitHub عند الاستيراد؛ مزود البث الذي تشغله أو تسجله أو تفتح بطاقته أو تُحدّث معاينته في الشبكة؛ هاتف أو ساعة يعمل عليها Fast Media Sorter &amp; Organizer for Android في شبكتك المحلية؛ وفقط إذا طلبتها من الإعدادات في صفحة «التشغيل»، مكتبات FFmpeg الاختيارية لمحرك FlyleafLib (BtbN/FFmpeg-Builds). يذهب كل طلب مباشرة إلى وجهته؛ ولا يمر أي طلب بخدمات يديرها المؤلف. يتم تنزيل جدول البرامج فقط من العنوان الذي تدخله في الإعدادات في صفحة «المكتبة»، مرة واحدة عند الضغط على «تنزيل الجدول»، ولا يتم تنزيله في الخلفية أبدًا. يتصل مصدر التبادل الاختياري في إعدادات خادم التبادل بخادمك عبر TLS. يرسل اسم الدخول وكلمة المرور أو رمز الاقتران مرة واحدة للتسجيل، ثم هوية الجهاز وإصدار المنتج وقدرات الاستقبال ورمز الجهاز. يبقي اتصال تحكم واحداً مع رسائل نشاط وإعادة اتصال أثناء تفعيله؛ تعطيله يغلق الاتصال. استورد سلسلة اتصال أو ملفاً في إعدادات خادم التبادل، أو الصقه أو أسقطه في النافذة الرئيسية. يحتوي على عنوان الخادم وبصمة شهادة اختيارية دون أسرار. القراءة تملأ النموذج فقط. تحقق من العنوان قبل إدخال كلمة المرور أو الرمز عند كل تسجيل؛ لا يُحفظ أي منهما. يجب أن تطابق البصمة المقدمة دون سؤال ثقة. بدونها، وافق على البصمة قبل التسجيل؛ تغييرات الشهادة اللاحقة تحتاج موافقتك. لا يلزم وكيل محلي أو برنامج آخر.  عند تشغيل بث عبر خادم التبادل الخاص بك بشهادة مثبتة، يمر هذا البث الواحد عبر وسيط محلي مؤقت على 127.0.0.1 لا يوجد إلا أثناء تشغيل البث ولا يمكن الوصول إليه إلا من هذا الجهاز. البث: يمكن للتطبيق إرسال أربعة مصادر من هذا الحاسوب مباشرةً - ميكروفون تختاره، والصوت الذي يشغله الحاسوب، وشاشة كاملة تختارها، وكاميرا تختارها، على أن تحمل الشاشة والكاميرا اختياريًا صوتًا واحدًا لكل منهما (الميكروفون أو صوت النظام) في البث نفسه - إلى خادم التبادل الخاص بحسابك أو عبر شبكتك المحلية، وفقط عندما تسمح بذلك في الإعدادات وتبدأ كل مصدر بنفسك؛ قبل ذلك يكون مطفأً، ولا يُلتقط أي شيء وهو مطفأ، ويتحول زر «البث» في النافذة الرئيسية إلى اللون الأحمر ما دام مصدر مباشرًا، وتذكر نافذة «البث»، وفيها زر إيقاف لكل مصدر، اسم الشاشة أو الكاميرا المباشرة. الفيديو بصيغة H.264 حتى 1280x720 بمعدل 30 إطارًا في الثانية، بنحو 2 ميغابت/ث، ويُنتَج بمرمّز Windows نفسه؛ ولا يُضاف أي مكوّن. يُرسَل كل ما على الشاشة المختارة، بما فيه الإشعارات وكلمات المرور، وقد يظهر المحتوى الذي يحميه Windows فارغًا. الحاسوب المسجّل الدخول إلى خادم كضيف فقط لا يبث. يتصل المستمعون عبر شبكتك المحلية إذا فعّلتها، أو عبر خادم التبادل. يمكنك تحديد عددهم. كل مستمع متصل مباشرة يستخدم رفع هذا الكمبيوتر؛ وعبر خادم التبادل يرسل هذا الكمبيوتر نسخة واحدة لجميع المستمعين. الرابط أو الملف أو رمز QR الخاص بالبث الذي تسلّمه لآخرين يحمل اسم البث وعناوينه والمفاتيح التي تفتحه، ولا يحمل كلمة المرور أبدًا. في الإعدادات تختار كيف تُنشأ كلمة المرور: عشوائية لكل بث (الافتراضي)، أو واحدة تحدّدها أنت (من 1 إلى 64 حرفًا، تُحفظ فقط في مخزن أسرار Windows لحساب Windows الخاص بك)، أو بلا كلمة مرور، وعندها يستطيع كل من يحصل على الرابط المشاهدة والاستماع. أي تغيير أثناء البث يلغي كلمة المرور السابقة فورًا. تنسخ قائمة «مشاركة» في نافذة «البث» الرابط وكلمة المرور، وتعرض الرابط كرمز QR يمكن مسحه بالهاتف، وتحفظ ملف الواصف. تعامل مع الرابط كسر ولا تشاركه إلا مع من تختارهم. يحمل دليل الحساب هذه المفاتيح في صندوق مشفّر.
-
-في العارض ذي 64 بت، انقر بزر الفأرة الأيمن على فيديو أو ملف صوتي أو مجلده واختر البث. يصدر Share Manager ملف .spres أو رمز QR أو رابطاً سريعاً للاستيراد في StreamsPlayer. يصبح المجلد قناة واحدة بقائمة ثابتة؛ التحديث يستبدل القائمة والإلغاء يعطل الرابط. لبوابة HTTP مفتاح مستقل وهي متوقفة افتراضياً. يتيح كل رمز قراءة بث واحد فقط، عادة لمدة 24 ساعة. HTTP غير مشفر: شارك المستند بشكل خاص ولا تفعل الوصول عبر الإنترنت إلا عند الحاجة.</p>
+          <p>يتصل التطبيق فقط بناءً على إجرائك وإلى الوجهة التي يحتاجها هذا الإجراء فقط: دليل القنوات العام وحزمة المعاينات الاختيارية من GitHub عند الاستيراد؛ مزود البث الذي تشغله أو تسجله أو تفتح بطاقته أو تُحدّث معاينته في الشبكة؛ هاتف أو ساعة يعمل عليها Fast Media Sorter &amp; Organizer for Android في شبكتك المحلية؛ وفقط إذا طلبتها من الإعدادات في صفحة «التشغيل»، مكتبات FFmpeg الاختيارية لمحرك FlyleafLib (BtbN/FFmpeg-Builds). يذهب كل طلب مباشرة إلى وجهته؛ ولا يمر أي طلب بخدمات يديرها المؤلف. يتم تنزيل جدول البرامج فقط من العنوان الذي تدخله في الإعدادات في صفحة «المكتبة»، مرة واحدة عند الضغط على «تنزيل الجدول»، ولا يتم تنزيله في الخلفية أبدًا. يتصل مصدر التبادل الاختياري في إعدادات خادم التبادل بخادمك عبر TLS. يرسل اسم الدخول وكلمة المرور أو رمز الاقتران مرة واحدة للتسجيل، ثم هوية الجهاز وإصدار المنتج وقدرات الاستقبال ورمز الجهاز. يبقي اتصال تحكم واحداً مع رسائل نشاط وإعادة اتصال أثناء تفعيله؛ تعطيله يغلق الاتصال. استورد سلسلة اتصال أو ملفاً في إعدادات خادم التبادل، أو الصقه أو أسقطه في النافذة الرئيسية. يحتوي على عنوان الخادم وبصمة شهادة اختيارية دون أسرار. القراءة تملأ النموذج فقط. تحقق من العنوان قبل إدخال كلمة المرور أو الرمز عند كل تسجيل؛ لا يُحفظ أي منهما. يجب أن تطابق البصمة المقدمة دون سؤال ثقة. بدونها، وافق على البصمة قبل التسجيل؛ تغييرات الشهادة اللاحقة تحتاج موافقتك. لا يلزم وكيل محلي أو برنامج آخر.  عند تشغيل بث عبر خادم التبادل الخاص بك بشهادة مثبتة، يمر هذا البث الواحد عبر وسيط محلي مؤقت على 127.0.0.1 لا يوجد إلا أثناء تشغيل البث ولا يمكن الوصول إليه إلا من هذا الجهاز. البث: يمكن للتطبيق إرسال أربعة مصادر من هذا الحاسوب مباشرةً - ميكروفون تختاره، والصوت الذي يشغله الحاسوب، وشاشة كاملة تختارها، وكاميرا تختارها، على أن تحمل الشاشة والكاميرا اختياريًا صوتًا واحدًا لكل منهما (الميكروفون أو صوت النظام) في البث نفسه - إلى خادم التبادل الخاص بحسابك أو عبر شبكتك المحلية، وفقط عندما تسمح بذلك في الإعدادات وتبدأ كل مصدر بنفسك؛ قبل ذلك يكون مطفأً، ولا يُلتقط أي شيء وهو مطفأ، ويتحول زر «البث» في النافذة الرئيسية إلى اللون الأحمر ما دام مصدر مباشرًا، وتذكر نافذة «البث»، وفيها زر إيقاف لكل مصدر، اسم الشاشة أو الكاميرا المباشرة. الفيديو بصيغة H.264 حتى 1280x720 بمعدل 30 إطارًا في الثانية، بنحو 2 ميغابت/ث، ويُنتَج بمرمّز Windows نفسه؛ ولا يُضاف أي مكوّن. يُرسَل كل ما على الشاشة المختارة، بما فيه الإشعارات وكلمات المرور، وقد يظهر المحتوى الذي يحميه Windows فارغًا. الحاسوب المسجّل الدخول إلى خادم كضيف فقط لا يبث. يتصل المستمعون عبر شبكتك المحلية إذا فعّلتها، أو عبر خادم التبادل. يمكنك تحديد عددهم. كل مستمع متصل مباشرة يستخدم رفع هذا الكمبيوتر؛ وعبر خادم التبادل يرسل هذا الكمبيوتر نسخة واحدة لجميع المستمعين. الرابط أو الملف أو رمز QR الخاص بالبث الذي تسلّمه لآخرين يحمل اسم البث وعناوينه والمفاتيح التي تفتحه، ولا يحمل كلمة المرور أبدًا. في الإعدادات تختار كيف تُنشأ كلمة المرور: عشوائية لكل بث (الافتراضي)، أو واحدة تحدّدها أنت (من 1 إلى 64 حرفًا، تُحفظ فقط في مخزن أسرار Windows لحساب Windows الخاص بك)، أو بلا كلمة مرور، وعندها يستطيع كل من يحصل على الرابط المشاهدة والاستماع. أي تغيير أثناء البث يلغي كلمة المرور السابقة فورًا. تنسخ قائمة «مشاركة» في نافذة «البث» الرابط وكلمة المرور، وتعرض الرابط كرمز QR يمكن مسحه بالهاتف، وتحفظ ملف الواصف. تعامل مع الرابط كسر ولا تشاركه إلا مع من تختارهم. يحمل دليل الحساب هذه المفاتيح في صندوق مشفّر.</p>
         </section>
         <section class="privacy-section" id="exchange">
           <h2>خادم التبادل والبث والتشفير</h2>
@@ -201,13 +192,13 @@
           <p>تُستخدم كاميرا هذا الحاسوب بطريقتين، كل منهما لغرض واحد فقط. الأولى: قراءة رمز QR للاتصال عندما تضغط على «المسح بالكاميرا» في الإعدادات. ما دامت نافذة المسح مفتوحة تُفحص الصورة في الذاكرة فقط للعثور على الرمز؛ ولا تُحفظ أبداً ولا تُرسل ولا تُسجَّل، وتُحرَّر الكاميرا فور إغلاق النافذة. وإذا لم يُبلغ Windows عن وجود كاميرا فلا يُعرض هذا الزر. والثانية هي بث صورة الكاميرا التي تختارها. يمكنك بدء البث من نافذة «البث» أو بالأمر «broadcast start --source camera» إذا سمحت للأوامر بإرسال البيانات في الإعدادات. تُرمَّز الصورة على هذا الحاسوب وتُرسل بوصفها هذا البث، وتُحرَّر الكاميرا عند توقف البث.</p>
           <p>يسجّل هذا البرنامج الدخول ولا ينشئ حسابًا أبدًا. يُحذف الحساب في Fast Media Sorter &amp; Organizer for Android، أو بطلب ذلك ممّن يشغّل الخادم؛ وتشرح بوابة التبادل كيف. وتسجيل الخروج على هذا الجهاز يزيل هذا الجهاز لا الحساب.</p>
           <p>تسجيل الدخول إلى Google اختياري ويطلب drive.appdata فقط. تتلقى Google طلبات الدخول وواجهات API على accounts.google.com وoauth2.googleapis.com وwww.googleapis.com. لا تُقرأ إلا أسماء الأجهزة (fmsx-device-*) وإعلانات البث (fmsx-broadcast-*) في بيانات التطبيق المخفية. يكتب هذا الكمبيوتر إعلاناته ويجددها أثناء البث ويحذفها عند انتهائه؛ لا تمر الوسائط عبر Drive أبدًا. لا يُستعلم عن القائمة إلا ونافذتها مفتوحة وغير مصغرة. رمز التجديد محمي لمستخدم Windows الحالي. يحذفه تسجيل الخروج ويطلب من Google إلغاء الوصول؛ ويُبلّغ عن أي فشل. تبقى الإعلانات في حساب Google دون تشفير إضافي من طرف إلى طرف.</p>
-          <div class="button-group">
-            <a class="button button-ghost button-small" href="https://serzhyale.github.io/FastMediaSorter_mob_v2/docs/media-exchange-portal/account-deletion.html">كيفية حذف حساب</a>
+          <div class="btn-row">
+            <a class="btn btn-ghost" href="https://serzhyale.github.io/FastMediaSorter_mob_v2/docs/media-exchange-portal/account-deletion.html">كيفية حذف حساب<svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M19,19H5V5h7V3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2v-7h-2v7zM14,3v2h3.59l-9.83,9.83 1.41,1.41L19,6.41V10h2V3h-7z" fill="currentColor"/></svg></a>
           </div>
         </section>
         <section class="privacy-section" id="commands">
           <h2>أوامر من برامج أخرى</h2>
-          <p>يقبل STREAMS Player أوامر سطر الأوامر من البرامج النصية والمهام المجدولة والاختصارات وبرامج أخرى تعمل على هذا الحاسوب، وفي حساب Windows وجلسته لديك فقط؛ ولا يفتح لذلك أي منفذ شبكة. يُسلَّم الأمر إلى النسخة التي تعمل بالفعل، وتعود الإجابة إلى البرنامج الذي سأل. الأوامر التي تتحكم بالمشغّل فقط - الإظهار والتشغيل والإيقاف المؤقت والاستئناف والإنهاء والإغلاق وضبط مستوى الصوت وإضافة بث وإيقاف البث والسؤال عمّا إذا كان يعمل - تُقبل دائمًا. أما الأوامر التي تقرأ بياناتك (سرد ما يُشغَّل الآن) أو تكتبها (التسجيل في مجلد يسميه المستدعي) أو ترسلها خارج هذا الحاسوب (بدء بث الميكروفون أو الصوت أو الشاشة أو كاميرا) فتُرفض إلى أن تشغّل في الإعدادات مفتاح «السماح لبرامج أخرى بأن تطلب من STREAMS Player العمل مع ملفاتي أو الشاشة أو الحافظة أو الشبكة». وهو متوقف افتراضيًا ولا يستطيع أي أمر تشغيله. ويحتاج البث الذي يبدؤه أمر أيضًا إلى «السماح لهذا الحاسوب بالبث» في الإعدادات، ولا يذهب إلا إلى حيث يذهب البث الذي تبدؤه من نافذة «البث» نفسها - الشبكة المحلية وخادم التبادل الخاص بك بحسب ما تسمح به الإعدادات؛ ولا يرسل أي أمر آخر بياناتك خارج هذا الحاسوب.</p>
+          <p>يقبل STREAMS Player أوامر سطر الأوامر من البرامج النصية والمهام المجدولة والاختصارات وبرامج أخرى تعمل على هذا الحاسوب، وفي حساب Windows وجلسته لديك فقط؛ ولا يفتح لذلك أي منفذ شبكة. يُسلَّم الأمر إلى النسخة التي تعمل بالفعل، وتعود الإجابة إلى البرنامج الذي سأل. الأوامر التي تتحكم بالمشغّل فقط - الإظهار والتشغيل والإيقاف المؤقت والاستئناف والإنهاء والإغلاق وضبط مستوى الصوت وإضافة بث وإيقاف البث والسؤال عمّا إذا كان يعمل - تُقبل دائمًا. أما الأوامر التي تقرأ بياناتك (سرد ما يُشغَّل الآن) أو تكتبها (التسجيل في مجلد يسميه المستدعي) أو ترسلها خارج هذا الحاسوب (بدء بث الميكروفون أو الصوت أو الشاشة أو كاميرا) فتُرفض إلى أن تشغّل في الإعدادات مفتاح «السماح لبرامج أخرى بأن تطلب من STREAMS Player العمل مع ملفاتي أو الشاشة أو الحافظة أو الشبكة». وهو متوقف افتراضيًا ولا يستطيع أي أمر تشغيله. ويحتاج البث الذي يبدؤه أمر أيضًا إلى «السماح لهذا الحاسوب بالبث» في الإعدادات، ولا يذهب إلا إلى حيث يذهب البث الذي تبدؤه من نافذة «البث» نفسها - الشبكة المحلية وخادم التبادل الخاص بك بحسب ما تسمح به الإعدادات؛ ولا يرسل أي أمر آخر بياناتك خارج هذا الحاسوب. وينطبق المفتاح نفسه على الأوامر التي تحفظ لقطة للشاشة كلها في مجلد لقطات الشاشة لديك، أو تفتح ملف موارد بث بمساره، أو تتحكم في طاقة هذا الحاسوب وشاشته. أما الأمر القادم من جهاز آخر في حسابك فيسلك طريقًا منفصلًا: لا يُقبل إلا بعد أن تشغّل الاستماع وتمنح ذلك الجهاز هذا النوع من الأوامر، ويُجاب عن لقطة الشاشة بمسار الملف لا بالصورة. وتستطيع النسخ المنزَّلة من GitHub أو المثبَّتة عبر winget أن تشغّل أيضًا أمرًا طرفيًا واحدًا يرسله جهاز منحته هذا النوع: يعمل تحت حساب Windows لديك ولا يعمل أبدًا بصلاحيات المسؤول، ويعود ناتجه مشفّرًا إلى ذلك الجهاز، ويُحفظ نصه كاملًا في سجل هذا الحاسوب. ولا تتضمن نسخة Microsoft Store هذه الإمكانية.</p>
         </section>
         <section class="privacy-section">
           <h2>هذا الموقع</h2>
@@ -220,10 +211,10 @@
         <section class="privacy-section">
           <h2>الاتصال</h2>
           <p>يمكن طرح الأسئلة في متتبِّع المشكلات على GitHub أو إرسالها إلى <span dir="ltr">sza@ukr.net</span>.</p>
-          <div class="button-group">
-            <a class="button button-ghost button-small" href="support.html">الدعم</a>
-            <a class="button button-ghost button-small" href="https://github.com/SerZhyAle/StreamsPlayer/issues">GitHub issues</a>
-            <a class="button button-primary button-small" href="mailto:sza@ukr.net">Email</a>
+          <div class="btn-row">
+            <a class="btn btn-ghost" href="support.html">الدعم</a>
+            <a class="btn btn-ghost" href="https://github.com/SerZhyAle/StreamsPlayer/issues">GitHub issues<svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M19,19H5V5h7V3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2v-7h-2v7zM14,3v2h3.59l-9.83,9.83 1.41,1.41L19,6.41V10h2V3h-7z" fill="currentColor"/></svg></a>
+            <a class="btn btn-primary" href="mailto:sza@ukr.net">Email</a>
           </div>
         </section>
       </div>
@@ -241,6 +232,8 @@
           <a href="https://serzhyale.github.io/CyrFlip/"><b>CyrFlip</b><span>مصحح تخطيط لوحة المفاتيح لنظام Windows</span></a>
           <a href="https://serzhyale.github.io/doc-html-translate/"><b>doc-html-translate</b><span>محوّل كتب إلكترونية لنظام Windows</span></a>
           <a href="https://serzhyale.github.io/FileDO/"><b>FileDO</b><span>أداة سطر أوامر للتخزين على Windows</span></a>
+          <a href="https://serzhyale.github.io/StreamsPlayer_Android/"><b>StreamsPlayer</b><span>مشغل بث لنظامي Android وWear OS</span></a>
+          <a href="https://serzhyale.github.io/Filler_Android/"><b>Filler</b><span>أداة ملء التخزين لنظامي Android وWear OS</span></a>
           <a href="https://serzhyale.github.io/OneClickRunner/"><b>OneClickRunner</b><span>مشغّل في علبة النظام لنظام Windows</span></a>
           <a href="https://serzhyale.github.io/universal-agent-kit/"><b>Universal Agent Kit</b><span>منهجية التطوير بالذكاء الاصطناعي</span></a>
           <a href="https://serzhyale.github.io/DeviceInfo_Android/"><b>DeviceInfo</b><span>معلومات الجهاز لنظامي Android وWear OS</span></a>
@@ -252,12 +245,14 @@
         <span>© 2026 <a href="https://sza.od.ua/">Serhii Zhyhunenko</a></span>
         <span class="footer-links">
           <a href="../ar/#distribution">التنزيل</a>
-          <a href="https://github.com/SerZhyAle/StreamsPlayer/blob/main/README.md">التوثيق</a>
+          <a href="https://serzhyale.github.io/StreamsPlayer/ar/guide.html">التوثيق</a>
+          <a href="../help/en/index.html">مساعدة النوافذ</a>
           <a href="privacy.html">الخصوصية</a>
           <a href="trust.html">مساعدة التثبيت</a>
           <a href="whats-new.html">ما الجديد</a>
           <a href="support.html">الدعم</a>
-          <a href="https://github.com/SerZhyAle">GitHub</a>
+          <a href="https://github.com/SerZhyAle/StreamsPlayer/issues">الإبلاغ عن مشكلة</a>
+          <a href="https://github.com/SerZhyAle">SerZhyAle على GitHub</a>
           <a dir="ltr" href="mailto:sza@ukr.net">sza@ukr.net</a>
         </span>
       </div>
@@ -265,6 +260,6 @@
         <p>تُرجمت هذه الصفحة آليًا ولم يراجعها متحدث أصلي.</p>
       </div>
     </footer>
-    <button class="to-top" id="toTop" type="button" aria-label="عودة إلى الأعلى"><svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,11h3v10h2V11h3l-4,-4 -4,4zM4,3v2h16V3H4z" fill="currentColor"/></svg></button>
+    <button class="to-top" id="toTop" type="button" title="عودة إلى الأعلى" aria-label="عودة إلى الأعلى"><svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,11h3v10h2V11h3l-4,-4 -4,4zM4,3v2h16V3H4z" fill="currentColor"/></svg></button>
   </body>
 </html>

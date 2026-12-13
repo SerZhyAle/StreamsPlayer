@@ -7,7 +7,7 @@
     <link rel="canonical" href="{{page.canonical}}">
 {{page.alternates}}
     <meta property="og:type" content="website">
-    <meta property="og:site_name" content="STREAMS Player">
+    <meta property="og:site_name" content="{{page.siteName}}">
     <meta property="og:title" content="{{page.title}}">
     <meta property="og:description" content="{{page.description}}">
     <meta property="og:url" content="{{page.canonical}}">
@@ -35,6 +35,8 @@
   if(l==='uk')l='ua';
   if(l!=='ru'&&l!=='en'&&l!=='ua'){var n=(navigator.language||'en').toLowerCase();l=n.indexOf('ru')==0?'ru':n.indexOf('uk')==0?'ua':'en';}
   document.documentElement.setAttribute('data-lang',l);
+  var p=matchMedia('(pointer: coarse)').matches?'touch':'pointer';
+  document.documentElement.setAttribute('data-ui-profile',p);
 }catch(e){}})();
     </script>
     <script>
@@ -86,7 +88,7 @@
           shared = localStorage.getItem("sza-lang");
           further = localStorage.getItem("streamsplayer-locale") || "";
         } catch (error) {
-          // No storage: the browser's own preference decides below.
+          // No storage: stay on the English root (PAGE-STYLE 3.11).
         }
         if (shared === "uk") {
           shared = "ua";
@@ -100,19 +102,6 @@
           target = parts[0];
         } else if (shared) {
           target = shared === "ua" ? "uk" : shared;
-        } else {
-          // Walk the visitor's preference list in order and match on the base subtag, so de-AT
-          // reaches the German page. The table comes from the generated page, never from a list
-          // written here.
-          var preferred = navigator.languages && navigator.languages.length
-            ? navigator.languages
-            : [navigator.language || "en"];
-          for (var i = 0; i < preferred.length && !target; i += 1) {
-            var base = String(preferred[i]).toLowerCase().split("-")[0];
-            if (urls[base]) {
-              target = base;
-            }
-          }
         }
         if (target && target !== "en" && urls[target]) {
           window.location.replace(urls[target]);
@@ -121,8 +110,12 @@
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&amp;family=Plus+Jakarta+Sans:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{page.base}}assets/sza-kit.css">
+    <link rel="stylesheet" href="{{page.base}}assets/uikit/tokens.css">
+    <link rel="stylesheet" href="{{page.base}}assets/uikit/glyphs.css">
+    <link rel="stylesheet" href="{{page.base}}assets/uikit/sza-uikit.css">
     <link rel="stylesheet" href="{{page.base}}style.css">
+    <script src="{{page.base}}assets/uikit/sza-uikit.js" defer></script>
     <script src="{{page.base}}assets/wave-particles.js" defer></script>
     <script src="{{page.base}}site.js" defer></script>

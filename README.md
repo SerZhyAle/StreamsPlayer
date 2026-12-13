@@ -8,6 +8,7 @@
 
 <p align="center">
   <a href="https://serzhyale.github.io/StreamsPlayer/">Website</a> ·
+  <a href="https://serzhyale.github.io/StreamsPlayer/guide.html">Guide</a> ·
   <a href="https://github.com/SerZhyAle/StreamsPlayer">Source</a> ·
   <a href="https://serzhyale.github.io/StreamsPlayer/privacy.html">Privacy</a> ·
   <a href="https://serzhyale.github.io/FastMediaSorter_mob_v2/docs/media-exchange-portal/">Media exchange</a>
@@ -31,7 +32,8 @@
 >
 > The installer, the ZIP and the winget package are not code-signed, so Windows
 > may show **"Windows protected your PC"** the first time you run them -
-> [what that screen means and what to click](https://serzhyale.github.io/StreamsPlayer/trust.html).
+> [what that screen means and what to click](https://serzhyale.github.io/StreamsPlayer/trust.html);
+> see also [guide: Install it](https://serzhyale.github.io/StreamsPlayer/guide.html#install).
 >
 > To update or uninstall, close STREAMS Player first - the setup asks you to if it
 > is still open. A silent run (`winget`, `/VERYSILENT`) does not ask: it stops
@@ -62,7 +64,8 @@ code or features.
   under **Library** in **Settings** (or from **Library settings** in the **Operations** menu). It only adds and updates channels
   - it never removes any - and the app always says the list came from the
   built-in copy and how old that copy is, so it is never mistaken for a fresh
-  download. Applying it is always your choice; nothing happens on its own.
+  download. Applying it is always your choice; nothing happens on its own
+  ([guide: First run](https://serzhyale.github.io/StreamsPlayer/guide.html#first-run)).
 - Read the published stream bank with RFC-4180 CSV, ZIP entry-order, and optional
   favicon-atlas checks.
 - Protect your `MANUAL` and `IMPORTED` rows while updating the catalog by URL.
@@ -83,7 +86,7 @@ code or features.
   your search text intact. While the row is hidden, the button is marked and its
   tooltip counts the filters still narrowing the catalog. The broadcast-language
   filter leads with your interface language and its regional variants, and still
-  starts on **All**.
+  starts on **All** ([guide: Find a channel](https://serzhyale.github.io/StreamsPlayer/guide.html#find)).
 - Switch between watching and listening from the title line itself: three small
   buttons beside **Filters and sorting** are that same media filter in one
   click - press **video** to keep video and RTSP only, **audio** to keep radio
@@ -176,7 +179,7 @@ code or features.
   **Keep**, or remove it: a catalog channel is hidden and a channel of your own is
   deleted after a confirmation. Hidden catalog channels survive a refresh and come
   back from **Hidden** on the **Library** page in **Settings**.
-- Add a stream manually and keep local playback outcome marks.
+- Add a stream manually and keep local playback outcome marks ([guide: Open any URL directly](https://serzhyale.github.io/StreamsPlayer/guide.html#add)).
 - Ask **About channel**, from a channel's three-dot menu or from the player's
   actions menu, to see one page of everything known about it: what the channel is
   and where it came from, what the catalog claims about it, and what its stream is
@@ -252,11 +255,11 @@ code or features.
   STREAMS Player is its Windows player for live broadcasts; the portal's
   [live broadcast page](https://serzhyale.github.io/FastMediaSorter_mob_v2/docs/media-exchange-portal/live-broadcast.html)
   says who can go on air, how a broadcast travels and what works today. The same
-  link is on the **About** page in Settings.
+  link is on the **About** page in Settings, alongside [guide: Exchange media between your devices](https://serzhyale.github.io/StreamsPlayer/guide.html#exchange).
 - Sign in to an exchange server of your own in **Settings (Exchange server)**, with a login and a password or a pairing code; a limited number of guest accounts can sit beside your own account. The **My broadcasts** button in the main window then opens the list of what your other devices broadcast, grouped by device: **Play** opens a broadcast in a window of its own (video in a player window, audio in a small window with its own volume, stop and **Record**), several side by side, **Add to my channels** keeps one, and **Open by link** takes a link someone handed you without an account on that person's server. An optional Google sign-in adds the announcements your devices leave in the hidden app data of your Drive to the same list; the media never passes through Drive.
 - When the exchange server will not connect, press **Check the connection** in **Settings (Exchange server)**, in the broadcast list, or on a broadcast that stopped. The check runs only when you ask: it looks at one step at a time, from this PC outward, stops at the first step that fails and says in the family's common words what happened and what to try - the same words the other programs of the family show. The server's address and port appear only under **Details**, and the check leaves one line of codes in the log, with no address, login or password.
 - Keep your settings on your own exchange server: in **Settings (Exchange server)**, **Save as STANDARD** stores the appearance, playback and interface groups you tick, and **Read STANDARD** applies them on another PC. Each asks first, nothing runs on its own, and later changes stay on the PC where you make them. Folders, the audio device, window positions, history, passwords and keys never leave the PC, and the operator of the server can read the saved settings.
-- Control STREAMS Player from your other devices: turn on **Listen to commands from my other devices** in **Settings (Exchange server)**. In **External control**, allow the devices of your account that may send commands. From FastMediaSorter for Web, or an agent through its own client, they can then show the window, play, pause, resume or stop a stream, set the volume and close the player. Each kind of command runs at once or first asks you on this PC, with 60 seconds to answer; every request is sealed end to end and listed below the switch, on this PC only. The switch is off until you turn it on, and only you, here, can turn it on.
+- Control STREAMS Player from your other devices: turn on **Listen to commands from my other devices** in **Settings (Exchange server)**. In **External control**, allow the devices of your account that may send commands. From FastMediaSorter for Web, or an agent through its own client, they can then show the window, set the state or the full screen of a window, play, pause, resume, toggle or stop a stream, step to the next or previous station, open a broadcast resource file stored on this PC, set the volume, start or stop a broadcast of this PC (when broadcasting is allowed in Settings and that kind of command is granted), take a screenshot that stays on this PC and close the player. The window works in both directions: below its own log it lists **Devices you can control** - the devices of your account that take commands - and sends them their commands, from a status query to the device verbs: lock the screen, turn it off, set the volume or the brightness, keep the device awake, show a notification, ring it, or put it to sleep, hibernate, restart or shut it down, each of those one OS action, never a program or a script. The builds downloaded from GitHub or installed with winget add one command of another sort: `device exec` runs one terminal command on the target, under that Windows account and never as administrator. Its kind starts at **No access** for every device, its full text is kept in the target's log, and the Microsoft Store build does not contain it. A command that changes data, sends data off that device, controls its power and screen or runs terminal text there asks you first, and a power command then waits out a countdown on the target device that anyone present can cancel. Each kind of command runs at once or first asks you on this PC, with 60 seconds to answer; every request is sealed end to end and listed below the switch, on this PC only. The switch is off until you turn it on, and only you, here, can turn it on.
 - Broadcast what this PC captures - the screen, the camera, the microphone and the system sound - from the **Broadcast** button in the header. It opens the Broadcast window, where each source has a card that starts and stops it on its own, so several can be live at once. The card names where a live source went (the local network address, Google Drive) and has **Share** (copy the link or its password, show a QR code, save the descriptor file) and **Cast to your own device**. The button is red while anything is live, and closing the window does not stop a broadcast. The exchange server's status is the first line of the window; broadcasting is allowed, and its network, quality and link password are set, in **Settings (Broadcasting)**.
 - Broadcasts that go through the exchange server are protected end to end: what this PC sends is encrypted here and opened only on the devices of your account, or by whoever holds the link you handed out, and what it receives is opened here. A broadcast whose exchange endpoints are not protected (an older program, or a device with no key yet) is not played through the server - it still plays on the same network - and the broadcast list or the window says so. A device signed in before protection existed keeps working but cannot take part until you remove the server from the list and add it again. The exchange server connects your devices, so it knows the names of your account, devices, folders and broadcasts, sees which devices are online, and how much is sent and when. It cannot open what goes through it: folders and their files, broadcasts and the clipboard are encrypted on your device and opened only on your other devices or by the people you gave access to. To look inside, whoever runs the server would have to add a device of their own to your account, and it would appear in your list of devices.
 - Delete downloaded or imported catalog streams in one confirmed action from
@@ -324,13 +327,16 @@ code or features.
   `Current.log` for the running session, `Session-<date>-<time>.log` for the
   nine before it.
 - Report a problem with **Send logs to the author** on the **About** page in **Settings**:
-  it packs those diagnostic logs plus a short summary of your app
-  version, Windows version and settings into one archive in the **frames folder**
-  when you chose one on the **Files** page, or in Downloads, then opens
-  your mail program with the message prepared. Its confirmation shows the complete
-  path and can open that folder when you ask. Nothing is sent automatically - you
-  attach the archive and press Send. The logs name the streams that were played, so
-  send them only if you are comfortable sharing that.
+  it packs those redacted diagnostic logs plus a short count-only summary of your app
+  version, Windows version and settings into a temporary archive and shows a pre-send review
+  window with the filename, byte size, entry statuses, redacted preview, and privacy notice
+  before any mail program opens. Cancelling the review or the mail composer discards the
+  temporary archive without touching saved files. After you confirm, it opens your native
+  mail composer with the archive attached, or - when native MAPI is unavailable - saves the
+  archive in the **frames folder** chosen on the **Files** page (or Downloads), copies it to
+  the clipboard, reveals it in its folder, and opens a prepared message only when a mail
+  handler is registered. Nothing is sent automatically. The logs name the streams that were
+  played, so send them only if you are comfortable sharing that ([guide: Report a problem with the logs](https://serzhyale.github.io/StreamsPlayer/guide.html#logs)).
 
 Radio plays through the bundled LibVLC runtime in an audio-only engine, and a
 FastMediaSorter broadcast takes its own low-latency path; video and RTSP use
@@ -360,9 +366,7 @@ It needs FFmpeg libraries that are not shipped with the application; that page
 states whether they are installed, downloads them on request, and VLC
 stays the default until you change it.
 
-## .spres
-
-In the 64-bit viewer, right-click a video or audio file or its folder and choose Broadcast. Share Manager exports a .spres file, QR code or quick link for import in StreamsPlayer. A folder is one playlist channel with a frozen list; Refresh replaces that list and Revoke stops its link. The HTTP gateway has its own switch, off by default. Each token grants read-only access to one broadcast and normally expires after 24 hours. HTTP is unencrypted: share the document privately and keep internet access off unless you need it.
+On an Android phone and a Wear OS watch, the same catalog and the same playlist files play in [StreamsPlayer for Android](https://serzhyale.github.io/StreamsPlayer_Android/).
 
 ## Controls
 
@@ -413,7 +417,7 @@ StreamsPlayer.exe --url "https://example.test/live"
 
 For a saved channel, open its <img src="docs/assets/glyphs/nav.more.svg" width="16" height="16" alt=""> three-dot menu and use **Copy PowerShell launch command** or
 **Create desktop shortcut**. Paste the copied command into PowerShell. These entries carry the channel's persisted GUID and, when safe, its address,
-so the channel is still found after a catalog refresh gives it a new GUID:
+so the channel is still found after a catalog refresh gives it a new GUID ([guide: Save a channel to a shortcut](https://serzhyale.github.io/StreamsPlayer/guide.html#shortcuts)):
 
 ```powershell
 StreamsPlayer.exe --id "channel-guid" --url "https://example.test/live"
@@ -426,11 +430,11 @@ Recreate shortcuts made by older versions to remove any address they already sto
 
 An ordinary launch without arguments starts nothing. Turn on **Resume playback on startup** on the
 Playback page in Settings and a launch brings back whatever was playing when you last closed the app -
-the radio station and every player window alike. It is off by default.
+the radio station and every player window alike. It is off by default ([guide: Pick, play or receive a broadcast](https://serzhyale.github.io/StreamsPlayer/guide.html#play)).
 
 ## Command line
 
-Scripts, scheduled tasks, shortcuts and other programs can give STREAMS Player commands. `StreamsPlayerCli.exe commands --json` lists all of them, and [docs/CLI.md](docs/CLI.md) describes each one: its options, the answer it returns, its exit codes and PowerShell and cmd examples. A command is carried to the copy that is already running, and the process you start exits with the answer's exit code:
+Scripts, scheduled tasks, shortcuts and other programs can give STREAMS Player commands. `StreamsPlayerCli.exe commands --json` lists all of them, [docs/CLI.md](docs/CLI.md) describes each one (its options, the answer it returns, its exit codes and PowerShell and cmd examples), and the [command-line section of the guide](https://serzhyale.github.io/StreamsPlayer/guide.html#command-line) summarizes how external commands work. A command is carried to the copy that is already running, and the process you start exits with the answer's exit code:
 
 ```powershell
 StreamsPlayerCli.exe status
@@ -438,7 +442,7 @@ StreamsPlayerCli.exe playback stop --all
 (Start-Process .\StreamsPlayer.exe -ArgumentList 'play','--url','https://example.org/live.mp3' -Wait -PassThru).ExitCode
 ```
 
-`StreamsPlayerCli.exe` is the console companion that the zip, the installer and winget install beside `StreamsPlayer.exe`; it prints the answer on standard output for pipelines. The Microsoft Store package puts only `StreamsPlayer.exe` on the PATH. Commands that only control the player work at once. Commands that read your data (`playback status`), write it (`record start`, `record stop`) or send it off this PC (`broadcast start`, which broadcasts the microphone, the sound, the screen or a camera exactly as the Broadcast window does) are refused until you turn on **Let other programs ask STREAMS Player to work with my files, screen, clipboard or the network** in Settings. It is off by default and no command can turn it on; `broadcast start` also needs **Allow this PC to broadcast** on the Broadcasting page of Settings, which no command changes either. Ten of the commands can also come from your other devices through your exchange server, once you turn on listening in **Settings (Exchange server)** and allow the device in **External control**; [docs/CLI.md](docs/CLI.md) marks them.
+`StreamsPlayerCli.exe` is the console companion that the zip, the installer and winget install beside `StreamsPlayer.exe`; it prints the answer on standard output for pipelines. The Microsoft Store package puts only `StreamsPlayer.exe` on the PATH. Commands that only control the player work at once. Commands that read your data (`playback status`, `open file`, `device screenshot`), write it (`record start`, `record stop`), control this PC's power and screen or send it off this PC (`broadcast start`, which broadcasts the microphone, the sound, the screen or a camera exactly as the Broadcast window does) are refused until you turn on **Let other programs ask STREAMS Player to work with my files, screen, clipboard or the network** in Settings. It is off by default and no command can turn it on; `broadcast start` also needs **Allow this PC to broadcast** on the Broadcasting page of Settings, which no command changes either. Thirty-five of the commands can also come from or go to your other devices through your exchange server: turn on listening in **Settings (Exchange server)** and allow the device in **External control**, and the same window lists the devices you can control in return; [docs/CLI.md](docs/CLI.md) marks them. `device exec` is accepted only from another device, never from a program on this PC.
 
 ## Development
 
@@ -512,7 +516,7 @@ This device keeps one exchange account of its own and a limited number of guest 
 
 Google sign-in is optional and requests only drive.appdata. Google receives the sign-in and API requests at accounts.google.com, oauth2.googleapis.com and www.googleapis.com. Only device names (fmsx-device-*) and broadcast announcements (fmsx-broadcast-*) in your hidden application data are read. This PC writes and renews its own announcements while broadcasting and removes them at the end; media never passes through Drive. The directory is polled only while its window is open and not minimized. The refresh token is protected for your Windows user. Signing out forgets it and asks Google to revoke access; a failed revocation is reported. Announcements stay in your Google account without additional end-to-end encryption.
 
-**Commands from other programs.** STREAMS Player takes commands on its command line from scripts, scheduled tasks, shortcuts and other programs that run on this PC, in your Windows account and session only; it opens no network port for this. A command is carried to the copy that is already running, and the answer comes back to the program that asked. Commands that only control the player - show, play, pause, resume, stop, close, set the volume, add a stream, stop a broadcast, ask whether it is running - are always accepted. Commands that read your data (list what is playing now), write it (record into a folder the caller names) or send it off this PC (start a broadcast of the microphone, the sound, the screen or a camera) are refused until you turn on the Settings switch "Let other programs ask STREAMS Player to work with my files, screen, clipboard or the network". That switch is off by default and no command can turn it on. A broadcast started by a command also needs "Allow this PC to broadcast" in Settings and goes only where the Broadcast window's own start sends it - the local network and your exchange server as Settings allow; no other command sends your data off this PC.
+**Commands from other programs.** STREAMS Player takes commands on its command line from scripts, scheduled tasks, shortcuts and other programs that run on this PC, in your Windows account and session only; it opens no network port for this. A command is carried to the copy that is already running, and the answer comes back to the program that asked. Commands that only control the player - show, play, pause, resume, stop, close, set the volume, add a stream, stop a broadcast, ask whether it is running - are always accepted. Commands that read your data (list what is playing now), write it (record into a folder the caller names) or send it off this PC (start a broadcast of the microphone, the sound, the screen or a camera) are refused until you turn on the Settings switch "Let other programs ask STREAMS Player to work with my files, screen, clipboard or the network". That switch is off by default and no command can turn it on. A broadcast started by a command also needs "Allow this PC to broadcast" in Settings and goes only where the Broadcast window's own start sends it - the local network and your exchange server as Settings allow; no other command sends your data off this PC. The same switch covers the commands that take a screenshot of the whole screen into your screenshots folder, open a broadcast resource file by its path, or control this PC's power and screen. A command from another device of your account takes a separate way: it is accepted only after you turn on listening and grant that device that kind of command, and a screenshot is answered with the path of the file, not with the picture. The builds downloaded from GitHub or installed with winget can also run one terminal command sent by a device you granted that kind to: it runs under your Windows account and never as administrator, its output goes back to that device sealed, and its text is kept whole in the log on this PC. The Microsoft Store build does not contain it.
 
 ## Ownership and license
 

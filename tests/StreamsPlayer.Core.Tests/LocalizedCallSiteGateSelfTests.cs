@@ -134,6 +134,25 @@ public sealed class LocalizedCallSiteGateSelfTests
     }
 
     [Fact]
+    public void ASwitchIsReadByWhatItNamesAndNotByWhatItMatches()
+    {
+        Assert.Empty(Problems("""    string M(string? r) => LocalizationService.Get(r switch { "a" or "b" => "Ready", _ => "Ready" });"""));
+
+        var problem = Assert.Single(Problems("""    string M(string? r) => LocalizationService.Get(r switch { "a" => "Gone", _ => "Ready" });"""));
+        Assert.Contains("names \"Gone\"", problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TextThatIsAlreadyRenderedIsCheckedAtItsOwnCall()
+    {
+        Assert.Empty(Problems("""    void M() { session.SetStatus(LocalizationService.Get("Ready"), Tone.Info); }"""));
+
+        Assert.Contains("supplies 0",
+            Assert.Single(Problems("""    void M() { session.SetStatus(LocalizationService.Get("AddedStream"), Tone.Info); }""")),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void BothBranchesOfAConditionalKeyAreChecked()
     {
         var problems = Problems("""    void M() { SetStatus(ok ? "Ready" : "AddedStream"); }""");

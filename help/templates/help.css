@@ -1,7 +1,8 @@
 /* ============================================================
-   help.css - the help-page layer over sza-kit.css (CONTEXT-HELP rule 10).
-   Load it AFTER sza-kit.css. It adds only what a help page needs: the numbered pin on the screenshot, the
-   element entry (short to see, complete to open), the order list, the related links, the footer.
+   help.css - the help-page layer over sza-kit.css and Sza.UiKit.Web 0.1.0 (CONTEXT-HELP rule 10, PAGE-STYLE 3.15).
+   Load it AFTER sza-kit.css, uikit/tokens.css, uikit/glyphs.css and uikit/sza-uikit.css. It adds only what a help
+   page needs: the numbered pin on the screenshot, the element entry (short to see, complete to open), the order
+   list, the related links, the footer. Full device width (--wide: 100%) and CSS-only fallback stay intact.
    It makes no request: no font, no image, no @import. Logical (start / end) properties throughout,
    so a right-to-left page mirrors; the pins alone use physical left / top, because they track pixels of an
    image, and an image is not mirrored by the page direction.
@@ -34,8 +35,8 @@
 .help h2 { font-size:1.15rem; margin-block:2rem .8rem; }
 .help .hero { padding-block: .6rem 1rem; }
 .help .hero h1 { font-size: clamp(1.6rem, 4vw, 2.2rem); display:flex; align-items:center; gap:.7rem; }
-/* the product's picture beside the title (PRODUCT-IDENTITY rule 8) and a control's glyph beside an entry's name */
-.help .hero h1 .product { flex:none; width:48px; height:48px; }
+/* the product's picture beside the title (PRODUCT-IDENTITY rule 8 & 11) and a control's glyph beside an entry's name */
+.help .hero h1 .product { flex:none; width:1.3em; height:1.3em; }
 details.el > summary .glyph { flex:none; width:20px; height:20px; }
 
 /* ---------- the screenshot and its pins ---------- */

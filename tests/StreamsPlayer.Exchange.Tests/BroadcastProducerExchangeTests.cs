@@ -491,4 +491,35 @@ public sealed partial class ExchangeLoopRecoveryTests
 
         server.ThrowIfScriptFailed();
     }
+
+    [Fact]
+    public async Task AKeyframeHintReachesTheProducerWithoutEndingTheSession()
+    {
+        using var certificate = Certificate();
+        using var scope = new TestDirectory();
+        await using var server = new ScriptedServer(certificate, async (_, tls, token) =>
+        {
+            await Handshake(tls, token);
+            await ExchangeProtocol.WriteAsync(tls, new
+            {
+                schemaVersion = 2, type = "broadcast-keyframe-hint", broadcastId = "video-1"
+            }, true, token);
+            await HoldOpen(tls, token);
+        });
+        scope.Save(Account(server.Port, certificate));
+        var service = new ExchangeSourceService(scope.Path);
+        var hinted = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        try
+        {
+            service.BroadcastKeyframeHintReceived += id => hinted.TrySetResult(id);
+            service.Start();
+            Assert.Equal("video-1", await hinted.Task.WaitAsync(TimeSpan.FromSeconds(30)));
+        }
+        finally
+        {
+            await service.StopAsync();
+        }
+
+        server.ThrowIfScriptFailed();
+    }
 }

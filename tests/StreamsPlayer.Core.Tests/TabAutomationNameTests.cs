@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
 
@@ -82,6 +83,25 @@ public sealed class TabAutomationNameTests
                         $"{where}: this row announces {name} while its label shows {label}. The " +
                         "accessible name must be the label the user reads.");
                 }
+            }
+        }
+
+        foreach (var file in AppSourceFile.LoadAll("KitSettingsShell.cs"))
+        {
+            var english = LocalizationDictionary.Load(Path.Combine(LocalizationDictionary.Directory, "Localization.en.xaml")).Values;
+            foreach (Match match in Regex.Matches(file.Text, @"RailIndex:\s*\d+,\s*PersistedIndex:\s*\d+,\s*""(?<key>[^""]+)"""))
+            {
+                found++;
+                var key = match.Groups["key"].Value;
+                if (!english.ContainsKey(key))
+                {
+                    problems.Add($"{file.Name}: PageNode uses missing NameKey '{key}'.");
+                }
+            }
+
+            if (!file.Text.Contains("new PageNode(page.Id, LocalizationService.Get(page.NameKey)", StringComparison.Ordinal))
+            {
+                problems.Add($"{file.Name}: PageNode does not resolve its accessible name from page.NameKey.");
             }
         }
 

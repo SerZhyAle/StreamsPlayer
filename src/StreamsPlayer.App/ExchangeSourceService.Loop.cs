@@ -9,10 +9,11 @@ namespace StreamsPlayer.App;
 // it (HoldAsync). What each frame does is in ExchangeSourceService.Frames.cs.
 internal sealed partial class ExchangeSourceService
 {
-    private void StartLoop(ExchangeTlsConnection? enrolled, int interval, bool announceConnecting = true)
+    private void StartLoop(ExchangeTlsConnection? enrolled, int interval, bool announceConnecting = true,
+        bool initialKeepaliveSent = false)
     {
         _connectionCancellation = new CancellationTokenSource();
-        _connectionTask = RunAsync(enrolled, interval, announceConnecting, _connectionCancellation.Token);
+        _connectionTask = RunAsync(enrolled, interval, announceConnecting, initialKeepaliveSent, _connectionCancellation.Token);
     }
 
     private async Task StopLoopAsync()
@@ -46,7 +47,7 @@ internal sealed partial class ExchangeSourceService
     }
 
     private async Task RunAsync(ExchangeTlsConnection? connection, int interval, bool announceConnecting,
-        CancellationToken cancellationToken)
+        bool initialKeepaliveSent, CancellationToken cancellationToken)
     {
         var backoffSeconds = 1;
         var authenticated = connection is not null;
@@ -100,10 +101,14 @@ internal sealed partial class ExchangeSourceService
                     RememberLeaf(connection);
                     RememberServerFacts(welcome.RootElement);
                     authenticated = true;
+                    initialKeepaliveSent = false;
                 }
 
+                ConnectedSince = DateTimeOffset.UtcNow;
+                // A session that came up ends the run of failures: the next loss retries at once again.
+                backoffSeconds = 1;
                 SetStatus("ExchangeOnline");
-                await HoldAsync(connection, interval, cancellationToken).ConfigureAwait(false);
+                await HoldAsync(connection, interval, initialKeepaliveSent, cancellationToken).ConfigureAwait(false);
                 ClearDirectory();
                 return;
             }
@@ -169,7 +174,8 @@ internal sealed partial class ExchangeSourceService
         }
     }
 
-    private async Task HoldAsync(ExchangeTlsConnection connection, int interval, CancellationToken cancellationToken)
+    private async Task HoldAsync(ExchangeTlsConnection connection, int interval, bool initialKeepaliveSent,
+        CancellationToken cancellationToken)
     {
         var lastAnswer = System.Diagnostics.Stopwatch.StartNew();
         // The read loop and the cast answers share one stream, and a frame is several writes: they take turns.
@@ -192,7 +198,10 @@ internal sealed partial class ExchangeSourceService
             }
         }
 
-        await SendAsync(new { schemaVersion = 2, type = "keepalive" }, cancellationToken).ConfigureAwait(false);
+        if (!initialKeepaliveSent)
+        {
+            await SendAsync(new { schemaVersion = 2, type = "keepalive" }, cancellationToken).ConfigureAwait(false);
+        }
         Task<JsonDocument>? pending = null;
         var castTasks = new List<OpenCastAnswer>();
         var castFailed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -218,6 +227,11 @@ internal sealed partial class ExchangeSourceService
                 await SendAsync(new { schemaVersion = 2, type = "list" }, cancellationToken).ConfigureAwait(false);
             }
 
+            if (PublicEndpoint is not null && MayBroadcast)
+            {
+                SessionOnline?.Invoke();
+            }
+
             while (!cancellationToken.IsCancellationRequested)
             {
                 pending ??= ExchangeProtocol.ReadAsync(connection.Stream, true, readCancellation.Token);
@@ -235,8 +249,13 @@ internal sealed partial class ExchangeSourceService
                         throw new IOException("Exchange keepalive window expired.");
                     }
 
+                    // Every tick owes a keepalive; only the first one after `enrolled` may already be out (item HP).
                     await SendAsync(new { schemaVersion = 2, type = "keepalive" }, cancellationToken).ConfigureAwait(false);
                     nextTick = Task.Delay(TimeSpan.FromSeconds(interval), cancellationToken);
+                    if (PublicEndpoint is not null && MayBroadcast)
+                    {
+                        SessionKeepalive?.Invoke();
+                    }
                     continue;
                 }
 
@@ -266,9 +285,18 @@ internal sealed partial class ExchangeSourceService
                 pending = null;
                 ExchangeHandshake.ValidateSchema(response.RootElement);
                 var type = ExchangeProtocol.String(response.RootElement, "type");
-                if (await HandleFrameAsync(type, response.RootElement, session, cancellationToken).ConfigureAwait(false))
+                try
                 {
-                    return;
+                    if (await HandleFrameAsync(type, response.RootElement, session, cancellationToken).ConfigureAwait(false))
+                    {
+                        return;
+                    }
+                }
+                catch (InvalidOperationException exception) when (exception is not ObjectDisposedException)
+                {
+                    // A frame whose strings are not valid UTF-8 throws this on reading. It ends the connection like any
+                    // other bad frame, so the loop reconnects instead of ending for good.
+                    throw new InvalidDataException("An exchange frame could not be read.", exception);
                 }
             }
         }

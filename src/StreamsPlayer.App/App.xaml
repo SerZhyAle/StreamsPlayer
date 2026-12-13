@@ -27,6 +27,7 @@
             <SolidColorBrush x:Key="SectionBrush" Color="#FFEEF2F7" />
             <SolidColorBrush x:Key="FaviconPlateBrush" Color="#FFF0F2F5" />
             <SolidColorBrush x:Key="DisabledTextBrush" Color="#FF8A96A8" />
+            <SolidColorBrush x:Key="DisabledBorderBrush" Color="#FF788496" />
             <SolidColorBrush x:Key="InfoBrush" Color="#FF386C8D" />
             <SolidColorBrush x:Key="GeoHintBrush" Color="#22B36B00" />
             <SolidColorBrush x:Key="GeoTextBrush" Color="#FF8A5300" />
@@ -34,10 +35,10 @@
             <SolidColorBrush x:Key="SuccessBrush" Color="#FF1E7E34" />
             <SolidColorBrush x:Key="WarningBrush" Color="#FFEF6C00" />
             <SolidColorBrush x:Key="DangerBrush" Color="#FFB22222" />
-            <!-- SP-0218: the ink on a DangerBrush face (design-time default). The six faces of the dialog
-                 answers (AnswerAffirm* / AnswerDismiss*) have no default here: they are derived from the
-                 palette by ThemeService.ApplyAnswerFaces on every theme change, so a literal copy would be
-                 a second source that could disagree with the first. -->
+            <SolidColorBrush x:Key="DangerHoverBrush" Color="#FF961A1A" />
+            <SolidColorBrush x:Key="DangerPressedBrush" Color="#FF7C1414" />
+            <!-- SP-0218 / SP-0231: the ink on a DangerBrush face (design-time default). Non-destructive
+                 dialog answers use neutral ControlBrush faces under BUTTONS 2.4 section 3 rule 5. -->
             <SolidColorBrush x:Key="DangerTextBrush" Color="White" />
             <!-- SP-0191: the settings navigation's identity inks (design-time defaults; the live pairs
                  are ThemeService's NavInk* table). -->
@@ -73,6 +74,11 @@
             <!-- The same gaps as thickness, for the places a gap is a Margin. WPF mirrors a margin with the
                  flow direction, so "after" means the reading-end side in both directions. -->
             <Thickness x:Key="UiBorderThickness">1</Thickness>
+            <Thickness x:Key="UiButtonPadding">12,6</Thickness>
+            <Thickness x:Key="UiButtonMargin">4</Thickness>
+            <Thickness x:Key="UiGlyphGapMargin">0,0,8,0</Thickness>
+            <Thickness x:Key="UiTrailingMarkerMargin">8,0,0,0</Thickness>
+            <Thickness x:Key="UiSemanticGroupMargin">16,0,0,0</Thickness>
             <Thickness x:Key="UiOptionCellMargin">8,0,0,0</Thickness>
             <Thickness x:Key="UiOptionHeadingMargin">0,4,0,0</Thickness>
             <Thickness x:Key="UiInlineGapAfter">0,0,8,0</Thickness>
@@ -145,8 +151,10 @@
                 <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
                 <Setter Property="Background" Value="{DynamicResource ControlBrush}" />
                 <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
-                <Setter Property="Padding" Value="12,7" />
-                <Setter Property="Margin" Value="3" />
+                <Setter Property="BorderThickness" Value="{DynamicResource UiBorderThickness}" />
+                <Setter Property="MinHeight" Value="{DynamicResource UiTargetHeight}" />
+                <Setter Property="Padding" Value="{DynamicResource UiButtonPadding}" />
+                <Setter Property="Margin" Value="{DynamicResource UiButtonMargin}" />
                 <Setter Property="Cursor" Value="Hand" />
                 <Setter Property="FocusVisualStyle" Value="{StaticResource ThemedFocusVisual}" />
                 <Setter Property="Template">
@@ -154,7 +162,7 @@
                         <ControlTemplate TargetType="Button">
                             <Border x:Name="ButtonBorder" Background="{TemplateBinding Background}"
                                     BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
-                                    CornerRadius="4" Padding="{TemplateBinding Padding}">
+                                    CornerRadius="{DynamicResource UiCornerRadius}" Padding="{TemplateBinding Padding}">
                                 <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                                   VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
                                                   Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
@@ -688,14 +696,19 @@
                 <Setter Property="ContentTemplate">
                     <Setter.Value>
                         <DataTemplate>
-                            <StackPanel Orientation="Horizontal">
-                                <Viewbox Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center" FlowDirection="LeftToRight">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Viewbox Width="{DynamicResource UiGlyphSize}" Height="{DynamicResource UiGlyphSize}"
+                                         Margin="{DynamicResource UiGlyphGapMargin}" VerticalAlignment="Center" FlowDirection="LeftToRight">
                                     <Path Data="{Binding (local:Glyph.Geometry), RelativeSource={RelativeSource AncestorType=Button}}" Width="24" Height="24"
                                           Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                                 </Viewbox>
-                                <TextBlock Text="{Binding}" VerticalAlignment="Center"
+                                <TextBlock Grid.Column="1" Text="{Binding}" TextWrapping="Wrap" VerticalAlignment="Center"
                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
-                            </StackPanel>
+                            </Grid>
                         </DataTemplate>
                     </Setter.Value>
                 </Setter>
@@ -704,13 +717,65 @@
                 <Setter Property="ContentTemplate">
                     <Setter.Value>
                         <DataTemplate>
-                            <Viewbox Width="16" Height="16" VerticalAlignment="Center" FlowDirection="LeftToRight">
+                            <Viewbox Width="{DynamicResource UiGlyphSize}" Height="{DynamicResource UiGlyphSize}" VerticalAlignment="Center" FlowDirection="LeftToRight">
                                 <Path Data="{Binding (local:Glyph.Geometry), RelativeSource={RelativeSource AncestorType=Button}}" Width="24" Height="24"
                                       Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                             </Viewbox>
                         </DataTemplate>
                     </Setter.Value>
                 </Setter>
+            </Style>
+            <!-- SP-0231 (BUTTONS 2.4 section 2 rule 5): base style for glyph-only toggles so pressed state is exposed via
+                 ToggleButton.IsChecked and distinct non-color border/accent cue without shifting border thickness. -->
+            <Style x:Key="GlyphOnlyToggleButton" TargetType="ToggleButton">
+                <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+                <Setter Property="Background" Value="{DynamicResource ControlBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+                <Setter Property="BorderThickness" Value="{DynamicResource UiBorderThickness}" />
+                <Setter Property="MinHeight" Value="{DynamicResource UiTargetHeight}" />
+                <Setter Property="Padding" Value="{DynamicResource UiButtonPadding}" />
+                <Setter Property="Margin" Value="{DynamicResource UiButtonMargin}" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="FocusVisualStyle" Value="{StaticResource ThemedFocusVisual}" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ToggleButton">
+                            <Border x:Name="ButtonBorder" Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                                    CornerRadius="{DynamicResource UiCornerRadius}" Padding="{TemplateBinding Padding}">
+                                <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                  VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                                  Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+                            </Border>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+                <Setter Property="ContentTemplate">
+                    <Setter.Value>
+                        <DataTemplate>
+                            <Viewbox Width="{DynamicResource UiGlyphSize}" Height="{DynamicResource UiGlyphSize}" VerticalAlignment="Center" FlowDirection="LeftToRight">
+                                <Path Data="{Binding (local:Glyph.Geometry), RelativeSource={RelativeSource AncestorType=ToggleButton}}" Width="24" Height="24"
+                                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" />
+                            </Viewbox>
+                        </DataTemplate>
+                    </Setter.Value>
+                </Setter>
+                <Style.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True">
+                        <Setter Property="Background" Value="{DynamicResource ControlHoverBrush}" />
+                    </Trigger>
+                    <Trigger Property="IsPressed" Value="True">
+                        <Setter Property="Background" Value="{DynamicResource ControlPressedBrush}" />
+                    </Trigger>
+                    <Trigger Property="IsChecked" Value="True">
+                        <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+                        <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                    </Trigger>
+                    <Trigger Property="IsEnabled" Value="False">
+                        <Setter Property="Foreground" Value="{DynamicResource DisabledTextBrush}" />
+                    </Trigger>
+                </Style.Triggers>
             </Style>
             <!-- The caption of a button whose Foreground is chosen for the surface it sits on - a dark
                  status bar, live video - rather than inherited from the theme. A string handed to a
@@ -736,10 +801,11 @@
             <Style x:Key="PlayerOverlayButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                 <Setter Property="Background" Value="#FF141A24" />
                 <Setter Property="BorderBrush" Value="#FF7E8B9E" />
-                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="BorderThickness" Value="{DynamicResource UiBorderThickness}" />
                 <Setter Property="Foreground" Value="White" />
-                <Setter Property="Padding" Value="10,6" />
-                <Setter Property="Margin" Value="3" />
+                <Setter Property="MinHeight" Value="{DynamicResource UiTargetHeight}" />
+                <Setter Property="Padding" Value="{DynamicResource UiButtonPadding}" />
+                <Setter Property="Margin" Value="{DynamicResource UiButtonMargin}" />
                 <Setter Property="Cursor" Value="Hand" />
                 <Setter Property="FocusVisualStyle" Value="{StaticResource PlayerOverlayFocusVisual}" />
                 <Setter Property="ContentTemplate" Value="{StaticResource ButtonOwnColourCaption}" />
@@ -756,14 +822,18 @@
                 <Setter Property="ContentTemplate">
                     <Setter.Value>
                         <DataTemplate>
-                            <StackPanel Orientation="Horizontal">
-                                <Viewbox Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center" FlowDirection="LeftToRight">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Viewbox Width="{DynamicResource UiGlyphSize}" Height="{DynamicResource UiGlyphSize}" Margin="{DynamicResource UiGlyphGapMargin}" VerticalAlignment="Center" FlowDirection="LeftToRight">
                                     <Path Data="{Binding (local:Glyph.Geometry), RelativeSource={RelativeSource AncestorType=Button}}" Width="24" Height="24"
                                           Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                                 </Viewbox>
-                                <TextBlock Text="{Binding}" VerticalAlignment="Center"
+                                <TextBlock Grid.Column="1" Text="{Binding}" TextWrapping="Wrap" VerticalAlignment="Center"
                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
-                            </StackPanel>
+                            </Grid>
                         </DataTemplate>
                     </Setter.Value>
                 </Setter>
@@ -808,7 +878,7 @@
                 <Setter Property="ContentTemplate">
                     <Setter.Value>
                         <DataTemplate>
-                            <Viewbox Width="16" Height="16" VerticalAlignment="Center" FlowDirection="LeftToRight">
+                            <Viewbox Width="{DynamicResource UiGlyphSize}" Height="{DynamicResource UiGlyphSize}" VerticalAlignment="Center" FlowDirection="LeftToRight">
                                 <Path Data="{Binding (local:Glyph.Geometry), RelativeSource={RelativeSource AncestorType=Button}}" Width="24" Height="24"
                                       Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                             </Viewbox>
@@ -816,21 +886,68 @@
                     </Setter.Value>
                 </Setter>
             </Style>
+            <!-- Out of theme (APP-STYLE 5): out-of-theme toggle base for the player control panel over video. -->
+            <Style x:Key="PlayerOverlayGlyphOnlyToggleButton" TargetType="ToggleButton">
+                <Setter Property="Background" Value="#FF141A24" />
+                <Setter Property="BorderBrush" Value="#FF7E8B9E" />
+                <Setter Property="BorderThickness" Value="{DynamicResource UiBorderThickness}" />
+                <Setter Property="Foreground" Value="White" />
+                <Setter Property="MinHeight" Value="{DynamicResource UiTargetHeight}" />
+                <Setter Property="Padding" Value="{DynamicResource UiButtonPadding}" />
+                <Setter Property="Margin" Value="{DynamicResource UiButtonMargin}" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="FocusVisualStyle" Value="{StaticResource PlayerOverlayFocusVisual}" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ToggleButton">
+                            <Border x:Name="ButtonBorder" Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                                    CornerRadius="{DynamicResource UiCornerRadius}" Padding="{TemplateBinding Padding}">
+                                <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                  VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                                  Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+                            </Border>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+                <Setter Property="ContentTemplate">
+                    <Setter.Value>
+                        <DataTemplate>
+                            <Viewbox Width="{DynamicResource UiGlyphSize}" Height="{DynamicResource UiGlyphSize}" VerticalAlignment="Center" FlowDirection="LeftToRight">
+                                <Path Data="{Binding (local:Glyph.Geometry), RelativeSource={RelativeSource AncestorType=ToggleButton}}" Width="24" Height="24"
+                                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" />
+                            </Viewbox>
+                        </DataTemplate>
+                    </Setter.Value>
+                </Setter>
+                <Style.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True">
+                        <Setter Property="Background" Value="#FF27303D" />
+                    </Trigger>
+                    <Trigger Property="IsPressed" Value="True">
+                        <Setter Property="Background" Value="#FF39445A" />
+                    </Trigger>
+                    <Trigger Property="IsChecked" Value="True">
+                        <Setter Property="Background" Value="#FF27303D" />
+                        <Setter Property="BorderBrush" Value="White" />
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
             <Style x:Key="PlayerOverlaySaveFrameGlyphButton" TargetType="Button" BasedOn="{StaticResource PlayerOverlayGlyphOnlyButton}">
                 <Setter Property="local:Glyph.Geometry" Value="{StaticResource Icon.media.capture-frame}" />
             </Style>
             <Style x:Key="PlayerOverlayRecordGlyphButton" TargetType="Button" BasedOn="{StaticResource PlayerOverlayGlyphOnlyButton}">
-                <Setter Property="Background" Value="#FFFF9800" />
+                <Setter Property="Background" Value="#FFB04E00" />
                 <Setter Property="Foreground" Value="White" />
-                <Setter Property="BorderBrush" Value="#FFF57C00" />
+                <Setter Property="BorderBrush" Value="#FF8F3E00" />
                 <Setter Property="local:Glyph.Geometry" Value="{StaticResource Icon.media.record}" />
                 <Style.Triggers>
                     <Trigger Property="IsMouseOver" Value="True">
-                        <Setter Property="Background" Value="#FFFFA726" />
+                        <Setter Property="Background" Value="#FFC25900" />
                         <Setter Property="Foreground" Value="White" />
                     </Trigger>
                     <Trigger Property="IsPressed" Value="True">
-                        <Setter Property="Background" Value="#FFF57C00" />
+                        <Setter Property="Background" Value="#FF944100" />
                         <Setter Property="Foreground" Value="White" />
                     </Trigger>
                 </Style.Triggers>
@@ -906,14 +1023,11 @@
                     </Setter.Value>
                 </Setter>
             </Style>
-            <!-- SP-0187: the colour is a palette role on the ordinary control plate, so it follows the theme and keeps its contrast in both; no literal fill, no declared exception (APP-STYLE 5). -->
+            <!-- SP-0231 (BUTTONS 2.4 section 3 rule 5): ordinary command glyphs stay monochrome. -->
             <Style x:Key="ListGlyphButton" TargetType="Button" BasedOn="{StaticResource GlyphButton}">
-                <Setter Property="Foreground" Value="{DynamicResource InfoBrush}" />
                 <Setter Property="local:Glyph.Geometry" Value="{StaticResource Icon.view.list}" />
             </Style>
-            <!-- SP-0187: the colour is a palette role on the ordinary control plate, so it follows the theme and keeps its contrast in both; no literal fill, no declared exception (APP-STYLE 5). -->
             <Style x:Key="GridGlyphButton" TargetType="Button" BasedOn="{StaticResource GlyphButton}">
-                <Setter Property="Foreground" Value="{DynamicResource InfoBrush}" />
                 <Setter Property="local:Glyph.Geometry" Value="{StaticResource Icon.view.grid}" />
             </Style>
             <Style x:Key="RefreshGlyphButton" TargetType="Button" BasedOn="{StaticResource GlyphButton}">
@@ -931,24 +1045,18 @@
             <Style x:Key="DeleteGlyphButton" TargetType="Button" BasedOn="{StaticResource GlyphButton}">
                 <Setter Property="local:Glyph.Geometry" Value="{StaticResource Icon.action.delete}" />
             </Style>
-            <!-- SP-0022, SP-0113: media.sleep-timer - the crescent moon with a small z. -->
+            <!-- SP-0022, SP-0113, SP-0231: media.sleep-timer with trailing dropdown marker (BUTTONS 2.4 section 2 rule 3). -->
             <Style x:Key="SleepTimerGlyphButton" TargetType="Button" BasedOn="{StaticResource GlyphButton}">
                 <Setter Property="local:Glyph.Geometry" Value="{StaticResource Icon.media.sleep-timer}" />
                 <Setter Property="ContentTemplate">
                     <Setter.Value>
                         <DataTemplate>
-                            <!-- SP-0022: the clock alone names the control - the caption beside it is the
-                                 running countdown and nothing else, so it is absent (and takes no width)
-                                 whenever no timer is set. The colour is bound rather than inherited
-                                 because this button sits on the dark status bar: the implicit TextBlock
-                                 style would otherwise repaint the countdown in the theme's text colour,
-                                 which is the bar's own near-black. -->
                             <StackPanel Orientation="Horizontal">
-                                <Viewbox Width="16" Height="16" VerticalAlignment="Center" FlowDirection="LeftToRight">
+                                <Viewbox Width="{DynamicResource UiGlyphSize}" Height="{DynamicResource UiGlyphSize}" VerticalAlignment="Center" FlowDirection="LeftToRight">
                                     <Path Data="{Binding (local:Glyph.Geometry), RelativeSource={RelativeSource AncestorType=Button}}" Width="24" Height="24"
                                           Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                                 </Viewbox>
-                                <TextBlock Text="{Binding}" VerticalAlignment="Center" Margin="6,0,0,0"
+                                <TextBlock Text="{Binding}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="{DynamicResource UiInlineGapBefore}"
                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock">
@@ -960,14 +1068,17 @@
                                         </Style>
                                     </TextBlock.Style>
                                 </TextBlock>
+                                <Viewbox Width="{DynamicResource UiMarkerSize}" Height="{DynamicResource UiMarkerSize}"
+                                         Margin="{DynamicResource UiTrailingMarkerMargin}" VerticalAlignment="Center" FlowDirection="LeftToRight">
+                                    <Path Data="{StaticResource Icon.nav.dropdown}" Width="24" Height="24"
+                                          Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                </Viewbox>
                             </StackPanel>
                         </DataTemplate>
                     </Setter.Value>
                 </Setter>
             </Style>
-            <!-- SP-0187: the colour is a palette role on the ordinary control plate, so it follows the theme and keeps its contrast in both; no literal fill, no declared exception (APP-STYLE 5). -->
             <Style x:Key="SettingsGlyphButton" TargetType="Button" BasedOn="{StaticResource GlyphButton}">
-                <Setter Property="Foreground" Value="{DynamicResource AccentMarkBrush}" />
                 <Setter Property="local:Glyph.Geometry" Value="{StaticResource Icon.app.settings}" />
             </Style>
             <Style x:Key="HiddenGlyphButton" TargetType="Button" BasedOn="{StaticResource GlyphButton}">
@@ -979,105 +1090,95 @@
             <Style x:Key="ClearFilterGlyphButton" TargetType="Button" BasedOn="{StaticResource GlyphButton}">
                 <Setter Property="local:Glyph.Geometry" Value="{StaticResource Icon.action.clear-filter}" />
             </Style>
-            <!-- SP-0113: nav.open-external is `rtl: mirror` - the arrow leaves the square towards the
-                 reading direction - so this template is the one that does not pin the glyph left-to-right. -->
+            <!-- SP-0113 / SP-0231 (BUTTONS 2.4 section 2 rule 3): external destination carries a trailing
+                 nav.open-external marker (not pinned LeftToRight so RTL mirrors it). -->
             <Style x:Key="OpenFolderGlyphButton" TargetType="Button" BasedOn="{StaticResource GlyphButton}">
                 <Setter Property="ContentTemplate">
                     <Setter.Value>
                         <DataTemplate>
-                            <StackPanel Orientation="Horizontal">
-                                <Viewbox Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding}" TextWrapping="Wrap" VerticalAlignment="Center"
+                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                <Viewbox Grid.Column="1" Width="{DynamicResource UiGlyphSize}" Height="{DynamicResource UiGlyphSize}"
+                                         Margin="{DynamicResource UiTrailingMarkerMargin}" VerticalAlignment="Center">
                                     <Path Data="{Binding (local:Glyph.Geometry), RelativeSource={RelativeSource AncestorType=Button}}" Width="24" Height="24"
                                           Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                                 </Viewbox>
-                                <TextBlock Text="{Binding}" VerticalAlignment="Center"
-                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
-                            </StackPanel>
+                            </Grid>
                         </DataTemplate>
                     </Setter.Value>
                 </Setter>
                 <Setter Property="local:Glyph.Geometry" Value="{StaticResource Icon.nav.open-external}" />
             </Style>
-            <!-- SP-0050: the operations menu carries a word next to its glyph, so the three dots stay a
-                 hint rather than the only thing distinguishing it from the gear beside it. -->
+            <!-- SP-0050 / SP-0231 (BUTTONS 2.4 section 2 rule 3): menu command with trailing dropdown marker. -->
             <Style x:Key="OperationsGlyphButton" TargetType="Button" BasedOn="{StaticResource GlyphButton}">
                 <Setter Property="local:Glyph.Geometry" Value="{StaticResource Icon.nav.more}" />
+                <Setter Property="ContentTemplate">
+                    <Setter.Value>
+                        <DataTemplate>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Viewbox Width="{DynamicResource UiGlyphSize}" Height="{DynamicResource UiGlyphSize}"
+                                         Margin="{DynamicResource UiGlyphGapMargin}" VerticalAlignment="Center" FlowDirection="LeftToRight">
+                                    <Path Data="{Binding (local:Glyph.Geometry), RelativeSource={RelativeSource AncestorType=Button}}" Width="24" Height="24"
+                                          Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                </Viewbox>
+                                <TextBlock Grid.Column="1" Text="{Binding}" TextWrapping="Wrap" VerticalAlignment="Center"
+                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                <Viewbox Grid.Column="2" Width="{DynamicResource UiMarkerSize}" Height="{DynamicResource UiMarkerSize}"
+                                         Margin="{DynamicResource UiTrailingMarkerMargin}" VerticalAlignment="Center" FlowDirection="LeftToRight">
+                                    <Path Data="{StaticResource Icon.nav.dropdown}" Width="24" Height="24"
+                                          Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                </Viewbox>
+                            </Grid>
+                        </DataTemplate>
+                    </Setter.Value>
+                </Setter>
             </Style>
             <Style x:Key="FilterGlyphButton" TargetType="Button" BasedOn="{StaticResource GlyphButton}">
                 <Setter Property="local:Glyph.Geometry" Value="{StaticResource Icon.action.filter}" />
             </Style>
-            <!-- SP-0094: the two quick media buttons in the title line. Pressed and unpressed have to be
-                 told apart across a room, so the trio swings the whole plate - a muted glyph on the
-                 ordinary control fill when off, an accent fill with its own foreground when on - rather
-                 than tinting the glyph alone. The Tag trigger is declared here, in the derived style, so
-                 it outranks the base style's IsMouseOver background and a pressed button keeps its accent
-                 while the pointer is over it. MainWindow.FilterPanel.cs drives the Tag; it is never set
-                 in markup, because the value it reflects is the Media facet and nothing else. -->
-            <Style x:Key="QuickMediaFilterButton" TargetType="Button" BasedOn="{StaticResource GlyphOnlyButton}">
-                <Setter Property="Padding" Value="8,6" />
-                <!-- SP-0113: MutedBrush at full opacity. The disabled-text colour at 0.75 opacity this
-                     replaced measured under the 3:1 a glyph needs (ICON-RENDER 3) on the light theme. -->
-                <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
-                <Style.Triggers>
-                    <Trigger Property="Tag" Value="Active">
-                        <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
-                        <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
-                        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-                    </Trigger>
-                </Style.Triggers>
-            </Style>
-            <!-- SP-0113: content.video, content.audio and the own-channels mark, source.own. -->
-            <Style x:Key="QuickVideoFilterButton" TargetType="Button" BasedOn="{StaticResource QuickMediaFilterButton}">
+            <!-- SP-0094 / SP-0231 (BUTTONS 2.4 section 2 rule 5): ToggleButton so pressed state is exposed via IsChecked. -->
+            <Style x:Key="QuickMediaFilterButton" TargetType="ToggleButton" BasedOn="{StaticResource GlyphOnlyToggleButton}" />
+            <Style x:Key="QuickVideoFilterButton" TargetType="ToggleButton" BasedOn="{StaticResource QuickMediaFilterButton}">
                 <Setter Property="local:Glyph.Geometry" Value="{StaticResource Icon.content.video}" />
             </Style>
-
-            <Style x:Key="QuickAudioFilterButton" TargetType="Button" BasedOn="{StaticResource QuickMediaFilterButton}">
+            <Style x:Key="QuickAudioFilterButton" TargetType="ToggleButton" BasedOn="{StaticResource QuickMediaFilterButton}">
                 <Setter Property="local:Glyph.Geometry" Value="{StaticResource Icon.content.audio}" />
             </Style>
-            <!-- SP-0100: "the channels I brought", added by hand or imported - the source.own glyph. -->
-            <Style x:Key="QuickOwnFilterButton" TargetType="Button" BasedOn="{StaticResource QuickMediaFilterButton}">
+            <Style x:Key="QuickOwnFilterButton" TargetType="ToggleButton" BasedOn="{StaticResource QuickMediaFilterButton}">
                 <Setter Property="local:Glyph.Geometry" Value="{StaticResource Icon.source.own}" />
             </Style>
-            <!-- SP-0034 decision 2: media transport glyphs are direction-independent by convention and
-                 must not mirror with the layout. Left to inherit, WPF would flip this triangle to point
-                 left under Arabic and Urdu, which reads as "rewind". Stop is a square and is pinned for
-                 the same reason only so the pair cannot drift apart later. -->
-            <!-- SP-0187: the colour is a palette role on the ordinary control plate, so it follows the theme and keeps its contrast in both; no literal fill, no declared exception (APP-STYLE 5). -->
+            <!-- SP-0034 / SP-0231 (BUTTONS 2.4 section 3 rule 5): media transport glyphs stay monochrome. -->
             <Style x:Key="PlayGlyphButton" TargetType="Button" BasedOn="{StaticResource GlyphButton}">
                 <Setter Property="FlowDirection" Value="LeftToRight" />
-                <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
                 <Setter Property="local:Glyph.Geometry" Value="{StaticResource Icon.media.play}" />
             </Style>
             <Style x:Key="MoreGlyphButton" TargetType="Button" BasedOn="{StaticResource GlyphOnlyButton}">
                 <Setter Property="local:Glyph.Geometry" Value="{StaticResource Icon.nav.more}" />
             </Style>
-            <!-- SP-0187: the colour is a palette role on the ordinary control plate, so it follows the theme and keeps its contrast in both; no literal fill, no declared exception (APP-STYLE 5). -->
             <Style x:Key="StopGlyphButton" TargetType="Button" BasedOn="{StaticResource GlyphButton}">
                 <Setter Property="FlowDirection" Value="LeftToRight" />
-                <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
                 <Setter Property="local:Glyph.Geometry" Value="{StaticResource Icon.media.stop}" />
             </Style>
-
-            <!-- SP-0080: the compact panel's row has room for glyphs and nothing else, so the transport
-                 pair gets caption-free variants. The shapes and the FlowDirection pin are the ones
-                 above, restated here rather than shared, because a style cannot swap only its template
-                 without also re-declaring the geometry its base resolved. -->
-            <!-- SP-0187: the colour is a palette role on the ordinary control plate, so it follows the theme and keeps its contrast in both; no literal fill, no declared exception (APP-STYLE 5). -->
             <Style x:Key="PlayGlyphOnlyButton" TargetType="Button" BasedOn="{StaticResource GlyphOnlyButton}">
                 <Setter Property="FlowDirection" Value="LeftToRight" />
-                <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
                 <Setter Property="local:Glyph.Geometry" Value="{StaticResource Icon.media.play}" />
             </Style>
-            <!-- SP-0187: the colour is a palette role on the ordinary control plate, so it follows the theme and keeps its contrast in both; no literal fill, no declared exception (APP-STYLE 5). -->
             <Style x:Key="StopGlyphOnlyButton" TargetType="Button" BasedOn="{StaticResource GlyphOnlyButton}">
                 <Setter Property="FlowDirection" Value="LeftToRight" />
-                <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
                 <Setter Property="local:Glyph.Geometry" Value="{StaticResource Icon.media.stop}" />
             </Style>
-            <!-- SP-0187: the colour is a palette role on the ordinary control plate, so it follows the theme and keeps its contrast in both; no literal fill, no declared exception (APP-STYLE 5). -->
             <Style x:Key="RecordGlyphOnlyButton" TargetType="Button" BasedOn="{StaticResource GlyphOnlyButton}">
                 <Setter Property="FlowDirection" Value="LeftToRight" />
-                <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
                 <Setter Property="local:Glyph.Geometry" Value="{StaticResource Icon.media.record}" />
             </Style>
             <Style x:Key="StopRecordGlyphOnlyButton" TargetType="Button" BasedOn="{StaticResource GlyphOnlyButton}">
@@ -1085,17 +1186,12 @@
                 <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
                 <Setter Property="local:Glyph.Geometry" Value="{StaticResource Icon.media.stop}" />
             </Style>
-            <!-- SP-0102: Compact panel previous/next station navigation glyph buttons, pinned to LeftToRight -->
-            <!-- SP-0187: the colour is a palette role on the ordinary control plate, so it follows the theme and keeps its contrast in both; no literal fill, no declared exception (APP-STYLE 5). -->
             <Style x:Key="PrevGlyphOnlyButton" TargetType="Button" BasedOn="{StaticResource GlyphOnlyButton}">
                 <Setter Property="FlowDirection" Value="LeftToRight" />
-                <Setter Property="Foreground" Value="{DynamicResource AccentMarkBrush}" />
                 <Setter Property="local:Glyph.Geometry" Value="{StaticResource Icon.media.previous}" />
             </Style>
-            <!-- SP-0187: the colour is a palette role on the ordinary control plate, so it follows the theme and keeps its contrast in both; no literal fill, no declared exception (APP-STYLE 5). -->
             <Style x:Key="NextGlyphOnlyButton" TargetType="Button" BasedOn="{StaticResource GlyphOnlyButton}">
                 <Setter Property="FlowDirection" Value="LeftToRight" />
-                <Setter Property="Foreground" Value="{DynamicResource AccentMarkBrush}" />
                 <Setter Property="local:Glyph.Geometry" Value="{StaticResource Icon.media.next}" />
             </Style>
             <!-- SP-0113: media.random - the die, not the shuffle arrows (a shuffle reorders a list; this
@@ -1181,29 +1277,27 @@
             <Style x:Key="PlayerOverlaySubtitlesGlyphButton" TargetType="Button" BasedOn="{StaticResource PlayerOverlayGlyphButton}">
                 <Setter Property="local:Glyph.Geometry" Value="{StaticResource Icon.media.subtitles}" />
             </Style>
-            <!-- SP-0218: the answer buttons of a dialog (WINDOWS-UI 0.4 section 11 item 4, ICON-RENDER 0.19
-                 section 14). The glyph is painted from the button's Foreground, set to the hue of the answer's
-                 polarity, and the face is a 12 percent tint of that hue (ThemeService.ApplyAnswerFaces); the
-                 caption is drawn in the text colour, so shape, word and hue say the same thing three ways and
-                 colour never carries the meaning alone. Everything is a DynamicResource, so a live theme change
-                 repaints an open dialog; an unavailable answer drops hue and tint together and mutes glyph and
-                 caption to DisabledTextBrush; under high contrast the palette itself resolves to system
-                 colours. Padding and the 6 px gap are the reference values of item 3 and item 2, one home for
-                 every answer. Only the caption differs from GlyphButton's template, which paints glyph and
-                 caption from one Foreground. -->
+            <!-- SP-0218 / SP-0231 (BUTTONS 2.4 section 3 rule 5): dialog answer buttons.
+                 Affirmative answers keep state.ok glyph on neutral control face; dismissing answers (Cancel, Close)
+                 use neutral face and neutral ink; destructive confirmations use DangerBrush with defined
+                 DangerHoverBrush / DangerPressedBrush states. -->
             <Style x:Key="AnswerGlyphButton" TargetType="Button" BasedOn="{StaticResource GlyphButton}">
-                <Setter Property="Padding" Value="14,6" />
+                <Setter Property="Padding" Value="{DynamicResource UiButtonPadding}" />
                 <Setter Property="ContentTemplate">
                     <Setter.Value>
                         <DataTemplate>
-                            <StackPanel Orientation="Horizontal">
-                                <Viewbox Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center" FlowDirection="LeftToRight">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Viewbox Width="{DynamicResource UiGlyphSize}" Height="{DynamicResource UiGlyphSize}" Margin="{DynamicResource UiGlyphGapMargin}" VerticalAlignment="Center" FlowDirection="LeftToRight">
                                     <Path Data="{Binding (local:Glyph.Geometry), RelativeSource={RelativeSource AncestorType=Button}}" Width="24" Height="24"
                                           Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                                 </Viewbox>
-                                <TextBlock x:Name="Caption" Text="{Binding}" VerticalAlignment="Center"
+                                <TextBlock Grid.Column="1" x:Name="Caption" Text="{Binding}" TextWrapping="Wrap" VerticalAlignment="Center"
                                            Foreground="{DynamicResource TextBrush}" />
-                            </StackPanel>
+                            </Grid>
                             <DataTemplate.Triggers>
                                 <DataTrigger Binding="{Binding IsEnabled, RelativeSource={RelativeSource AncestorType=Button}}" Value="False">
                                     <Setter TargetName="Caption" Property="Foreground" Value="{DynamicResource DisabledTextBrush}" />
@@ -1214,70 +1308,47 @@
                 </Setter>
             </Style>
             <Style x:Key="AffirmAnswerGlyphButton" TargetType="Button" BasedOn="{StaticResource AnswerGlyphButton}">
-                <Setter Property="Background" Value="{DynamicResource AnswerAffirmFaceBrush}" />
                 <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
                 <Style.Triggers>
-                    <Trigger Property="IsMouseOver" Value="True">
-                        <Setter Property="Background" Value="{DynamicResource AnswerAffirmHoverFaceBrush}" />
-                    </Trigger>
-                    <Trigger Property="IsPressed" Value="True">
-                        <Setter Property="Background" Value="{DynamicResource AnswerAffirmPressedFaceBrush}" />
-                    </Trigger>
                     <Trigger Property="IsEnabled" Value="False">
-                        <Setter Property="Background" Value="{DynamicResource ControlBrush}" />
                         <Setter Property="Foreground" Value="{DynamicResource DisabledTextBrush}" />
                     </Trigger>
                 </Style.Triggers>
             </Style>
             <Style x:Key="DismissAnswerGlyphButton" TargetType="Button" BasedOn="{StaticResource AnswerGlyphButton}">
-                <Setter Property="Background" Value="{DynamicResource AnswerDismissFaceBrush}" />
-                <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
                 <Style.Triggers>
-                    <Trigger Property="IsMouseOver" Value="True">
-                        <Setter Property="Background" Value="{DynamicResource AnswerDismissHoverFaceBrush}" />
-                    </Trigger>
-                    <Trigger Property="IsPressed" Value="True">
-                        <Setter Property="Background" Value="{DynamicResource AnswerDismissPressedFaceBrush}" />
-                    </Trigger>
                     <Trigger Property="IsEnabled" Value="False">
-                        <Setter Property="Background" Value="{DynamicResource ControlBrush}" />
                         <Setter Property="Foreground" Value="{DynamicResource DisabledTextBrush}" />
                     </Trigger>
                 </Style.Triggers>
             </Style>
-            <!-- Beside an irreversible act the dismissing answer keeps its red glyph and takes no tint, so
-                 the only red face in the window is the one that cannot be undone (item 7). The face is the
-                 ordinary control face with the base button's hover and press. -->
             <Style x:Key="DismissUntintedAnswerGlyphButton" TargetType="Button" BasedOn="{StaticResource AnswerGlyphButton}">
-                <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
                 <Style.Triggers>
                     <Trigger Property="IsEnabled" Value="False">
                         <Setter Property="Foreground" Value="{DynamicResource DisabledTextBrush}" />
                     </Trigger>
                 </Style.Triggers>
             </Style>
-            <!-- The acting button of an irreversible act: the danger face with its own ink (APP-STYLE 4), glyph
-                 and caption alike, so it keeps GlyphButton's single-Foreground template. It is never the
-                 default focus; the owner of the dialog keeps the safe answer there. -->
             <Style x:Key="DangerAnswerGlyphButton" TargetType="Button" BasedOn="{StaticResource GlyphButton}">
-                <Setter Property="Padding" Value="14,6" />
+                <Setter Property="Padding" Value="{DynamicResource UiButtonPadding}" />
                 <Setter Property="Background" Value="{DynamicResource DangerBrush}" />
                 <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
                 <Setter Property="Foreground" Value="{DynamicResource DangerTextBrush}" />
                 <Style.Triggers>
                     <Trigger Property="IsMouseOver" Value="True">
-                        <Setter Property="Background" Value="{DynamicResource DangerBrush}" />
-                        <Setter Property="Opacity" Value="0.88" />
+                        <Setter Property="Background" Value="{DynamicResource DangerHoverBrush}" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource DangerHoverBrush}" />
                     </Trigger>
                     <Trigger Property="IsPressed" Value="True">
-                        <Setter Property="Background" Value="{DynamicResource DangerBrush}" />
-                        <Setter Property="Opacity" Value="0.76" />
+                        <Setter Property="Background" Value="{DynamicResource DangerPressedBrush}" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource DangerPressedBrush}" />
                     </Trigger>
                     <Trigger Property="IsEnabled" Value="False">
                         <Setter Property="Background" Value="{DynamicResource ControlBrush}" />
                         <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
                         <Setter Property="Foreground" Value="{DynamicResource DisabledTextBrush}" />
-                        <Setter Property="Opacity" Value="1" />
                     </Trigger>
                 </Style.Triggers>
             </Style>            <Style x:Key="ConfirmAnswerGlyphButton" TargetType="Button" BasedOn="{StaticResource AffirmAnswerGlyphButton}">
@@ -1325,26 +1396,34 @@
                 <Setter Property="Command" Value="{x:Static ApplicationCommands.Help}" />
                 <Setter Property="local:Glyph.Geometry" Value="{StaticResource Icon.app.help}" />
             </Style>
-            <!-- SP-0231 (BOOLEAN-OPTION 2.0): the box alone. The row owns the caption, the explanation and the
-                 help, so the check box carries no content and is exposed as the one named checkbox of the option.
-                 Its visible square is UiCheckBoxBox (20 pointer / 24 touch at Standard) inside a hit target of
-                 UiTargetHeight; both come from the shared tokens. The outline is the muted ink and the checked
-                 fill the accent mark, both 3:1 or better on the page surface in the light and the dark theme
-                 (the ink on the mark is the surface role, never a baked white), and state is drawn as a check as
-                 well as a colour. -->
+            <!-- SP-0231 (BOOLEAN-OPTION 2.0) / STRWIN-0322 (BOOLEAN-OPTION 2.3): the box alone. The row owns
+                 the caption, the explanation and the help, so the check box carries no content and is exposed
+                 as the one named checkbox of the option. Its visible square is UiCheckBoxBox (20 pointer / 24
+                 touch at Standard) inside a hit target of UiTargetHeight; both come from the shared tokens.
+                 Enabled outline is MutedBrush and checked fill is AccentMarkBrush; disabled switches to a dashed
+                 DisabledBorderBrush outline over recessed SectionBrush (with DisabledBorderBrush check stroke
+                 when checked) so every state holds >= 3:1 without opacity fading and disabled stays distinct
+                 from unchecked without colour alone. -->
             <ControlTemplate x:Key="BooleanOptionBoxTemplate" TargetType="CheckBox">
                 <Border Background="Transparent" MinWidth="{DynamicResource UiTargetHeight}" MinHeight="{DynamicResource UiTargetHeight}">
-                    <Border x:Name="Box" Width="{DynamicResource UiCheckBoxBox}" Height="{DynamicResource UiCheckBoxBox}"
-                            HorizontalAlignment="Center" VerticalAlignment="Center"
-                            Background="{DynamicResource ControlBrush}" BorderBrush="{DynamicResource MutedBrush}"
-                            BorderThickness="{DynamicResource UiBorderThickness}" CornerRadius="{DynamicResource UiCornerRadius}">
-                        <!-- Never mirrored (SP-0113): a right-to-left layout flips the box's place, not the mark in it. -->
-                        <Viewbox Margin="2" FlowDirection="LeftToRight">
-                            <Path x:Name="CheckMark" Data="{StaticResource Chrome.check-box}" Width="15" Height="15"
-                                  Stroke="{DynamicResource SurfaceBrush}" StrokeThickness="2" StrokeLineJoin="Round"
-                                  Visibility="Collapsed" />
-                        </Viewbox>
-                    </Border>
+                    <Grid Width="{DynamicResource UiCheckBoxBox}" Height="{DynamicResource UiCheckBoxBox}"
+                          HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Border x:Name="Box"
+                                Background="{DynamicResource ControlBrush}" BorderBrush="{DynamicResource MutedBrush}"
+                                BorderThickness="{DynamicResource UiBorderThickness}" CornerRadius="{DynamicResource UiCornerRadius}">
+                            <!-- Never mirrored (SP-0113): a right-to-left layout flips the box's place, not the mark in it. -->
+                            <Viewbox Margin="2" FlowDirection="LeftToRight">
+                                <Path x:Name="CheckMark" Data="{StaticResource Chrome.check-box}" Width="15" Height="15"
+                                      Stroke="{DynamicResource SurfaceBrush}" StrokeThickness="2" StrokeLineJoin="Round"
+                                      Visibility="Collapsed" />
+                            </Viewbox>
+                        </Border>
+                        <Rectangle x:Name="DisabledOutline" IsHitTestVisible="False" Visibility="Collapsed"
+                                   Stroke="{DynamicResource DisabledBorderBrush}"
+                                   StrokeThickness="{DynamicResource UiBorderWidth}" StrokeDashArray="2.5,2"
+                                   RadiusX="{Binding CornerRadius.TopLeft, ElementName=Box}"
+                                   RadiusY="{Binding CornerRadius.TopLeft, ElementName=Box}" />
+                    </Grid>
                 </Border>
                 <ControlTemplate.Triggers>
                     <Trigger Property="IsMouseOver" Value="True">
@@ -1356,8 +1435,10 @@
                         <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource AccentMarkBrush}" />
                     </Trigger>
                     <Trigger Property="IsEnabled" Value="False">
-                        <Setter TargetName="Box" Property="Opacity" Value="0.5" />
-                        <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource DisabledTextBrush}" />
+                        <Setter TargetName="Box" Property="Background" Value="{DynamicResource SectionBrush}" />
+                        <Setter TargetName="Box" Property="BorderBrush" Value="Transparent" />
+                        <Setter TargetName="DisabledOutline" Property="Visibility" Value="Visible" />
+                        <Setter TargetName="CheckMark" Property="Stroke" Value="{DynamicResource DisabledBorderBrush}" />
                     </Trigger>
                 </ControlTemplate.Triggers>
             </ControlTemplate>
@@ -1453,10 +1534,10 @@
                  pin glyph when the panel is pinned, the declared off form when it is not. Out of theme
                  with every player overlay style (the panel sits over live video); the accessible name is
                  the one meaning either way and is re-pointed by resource wherever the style is swapped. -->
-            <Style x:Key="PlayerOverlayControlsUnpinnedGlyphButton" TargetType="Button" BasedOn="{StaticResource PlayerOverlayGlyphOnlyButton}">
+            <Style x:Key="PlayerOverlayControlsUnpinnedGlyphButton" TargetType="ToggleButton" BasedOn="{StaticResource PlayerOverlayGlyphOnlyToggleButton}">
                 <Setter Property="local:Glyph.Geometry" Value="{StaticResource Icon.action.pin--off}" />
             </Style>
-            <Style x:Key="PlayerOverlayControlsPinnedGlyphButton" TargetType="Button" BasedOn="{StaticResource PlayerOverlayGlyphOnlyButton}">
+            <Style x:Key="PlayerOverlayControlsPinnedGlyphButton" TargetType="ToggleButton" BasedOn="{StaticResource PlayerOverlayGlyphOnlyToggleButton}">
                 <Setter Property="local:Glyph.Geometry" Value="{StaticResource Icon.action.pin}" />
             </Style>
 
@@ -1539,17 +1620,29 @@
                 <Setter Property="Background" Value="Transparent" />
                 <Setter Property="BorderThickness" Value="0" />
                 <Setter Property="Padding" Value="0,5" />
-                <Setter Property="MinHeight" Value="28" />
+                <Setter Property="MinHeight" Value="{DynamicResource UiTargetHeight}" />
                 <Setter Property="HorizontalAlignment" Value="Left" />
                 <Setter Property="VerticalAlignment" Value="Center" />
                 <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="local:Glyph.Geometry" Value="{StaticResource Icon.nav.open-external}" />
                 <Setter Property="FocusVisualStyle" Value="{StaticResource ThemedFocusVisualInset}" />
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="Button">
                             <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
-                                <TextBlock Text="{TemplateBinding Content}" TextDecorations="Underline"
-                                           Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{TemplateBinding Content}" TextDecorations="Underline" TextWrapping="Wrap"
+                                               Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center" />
+                                    <Viewbox Grid.Column="1" Width="{DynamicResource UiGlyphSize}" Height="{DynamicResource UiGlyphSize}"
+                                             Margin="{DynamicResource UiTrailingMarkerMargin}" VerticalAlignment="Center">
+                                        <Path Data="{Binding (local:Glyph.Geometry), RelativeSource={RelativeSource AncestorType=Button}}" Width="24" Height="24"
+                                              Fill="{TemplateBinding Foreground}" />
+                                    </Viewbox>
+                                </Grid>
                             </Border>
                         </ControlTemplate>
                     </Setter.Value>

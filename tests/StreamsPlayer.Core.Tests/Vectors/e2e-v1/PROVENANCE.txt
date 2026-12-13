@@ -2,9 +2,9 @@ Sealed-content conformance vectors for DEVICE-EXCHANGE section 27 (end-to-end en
 
 e2e-v1.json
   producer:  FastMediaSorter Android, ticket S4240 (generator E2eVectorsGenerator, replayed there by E2eVectorsTest)
-  contract:  DEVICE-EXCHANGE vectors/e2e-v1.json, contract version 0.29, named as delivered by 1.0 (item DE to DR); read at 1.5
-  copied:    byte for byte on 2026-10-21 from the contract store (device-exchange/vectors/e2e-v1.json); never edited here
-  sha256:    5391a9ae33450c5de82b622278a5acb38773bdf2819ebe8ff8604114758fde35
+  contract:  DEVICE-EXCHANGE vectors/e2e-v1.json, contract version 1.24 (item GV, 2026-11-26)
+  copied:    byte for byte on 2026-12-03 from the contract store (device-exchange/vectors/e2e-v1.json); never edited here
+  sha256:    961de699ac475eea32b416aa8f773c7ac1f97df2dcbadd008a1716a9f3710fe3
   note:      the privateKey members exist only so a replaying product can open the boxes; a real key never leaves its device.
              The clipboard cases are not replayed: this product takes no part in the server clipboard (SP-0226, "Not in this ticket").
 

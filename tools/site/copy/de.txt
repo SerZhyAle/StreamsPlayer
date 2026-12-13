@@ -11,6 +11,9 @@
 # machine-note is rendered only on machine-translated pages (every language except en, ru and uk),
 # but the key is present in every file so the key sets stay comparable.
 
+@@site-name
+STREAMS Player
+
 @@title-home
 STREAMS Player - Internetradio, Live-Video und RTSP für Windows
 
@@ -39,12 +42,13 @@ Bedienung
 Datenschutz
 
 @@header-github
-GitHub
+GitHub-Quellcode
+
+@@footer-github
+SerZhyAle auf GitHub
 
 @@theme-label
 Farbthema wechseln
-@@theme-name
-Design
 
 @@lang-label
 Sprache der Website
@@ -126,6 +130,15 @@ STREAMS Player ist eine unabhängige Windows-Desktop-App für Internetradio, Liv
 
 @@what-p2
 Der Sinn ist Ruhe: ein Player, der ein Player bleibt. Der Katalog wird nur aktualisiert, wenn Sie es verlangen, Ihre manuell hinzugefügten und importierten Streams werden von einer Aktualisierung nie überschrieben, und es gibt keine Kontopflicht, keine Werbung, keine Analyse und keinen vom Autor betriebenen Dienst. Auf Ihrem PC läuft nur, was Sie gestartet haben.
+
+@@streams-note
+Der Katalog listet Streams, die andere Personen betreiben - um die Entfernung eines Eintrags zu bitten, schreiben Sie an [[email]].
+
+@@android-sibling-name
+StreamsPlayer für Android
+
+@@what-android-sibling
+Auf einem Android-Telefon und einer Wear-OS-Uhr werden derselbe Katalog und dieselben Wiedergabelistendateien in [[android-sibling]] abgespielt.
 
 @@features-title
 Was es kann
@@ -271,8 +284,6 @@ Wählen, abspielen oder eine Übertragung empfangen
 @@use-2-text
 Katalog durchsuchen, filtern oder suchen und dann einen Kanal auswählen. Radio startet im Hauptfenster; Video und RTSP öffnen sich im Playerfenster. Ein gewöhnlicher Start spielt nichts ab; aktivieren Sie in den [[glyph:app.settings]] Einstellungen „Wiedergabe beim Start fortsetzen“, und der Start holt zurück, was beim letzten Schließen lief.
 
-Übertragungen Ihrer eigenen Dateien kommen aus Fast Media Sorter & Sharing for Windows und dessen 64-Bit-Betrachter. Klicken Sie im 64-Bit-Betrachter mit der rechten Maustaste auf ein Video, eine Audiodatei oder deren Ordner und wählen Sie die Übertragung. Share Manager exportiert eine .spres-Datei, einen QR-Code oder einen Schnelllink für StreamsPlayer. Ein Ordner wird zu einem Kanal mit einer festen Wiedergabeliste; Aktualisieren ersetzt die Liste, Widerrufen deaktiviert den Link. Das HTTP-Gateway hat einen eigenen Schalter und ist standardmäßig aus. Jeder Token erlaubt nur das Lesen einer Übertragung, gewöhnlich für 24 Stunden. HTTP ist unverschlüsselt: Geben Sie das Dokument privat weiter und aktivieren Sie den Internetzugang nur bei Bedarf.
-
 
 @@use-3-title
 Eine beliebige URL direkt öffnen
@@ -290,7 +301,7 @@ Einen Kanal als Verknüpfung speichern
 Ein Problem mithilfe der Protokolle melden
 
 @@use-5-text
-Öffnen Sie die Einstellungen über die Zahnrad-Schaltfläche in der Kopfzeile (oder über den Eintrag «Bibliothekseinstellungen» im Menü [[glyph:nav.more]] «Aktionen») und drücken Sie auf der Seite «Über» auf «Protokolle an den Autor senden». Die App packt die Diagnoseprotokolle der letzten zehn Starts mit einer kurzen Zusammenfassung Ihrer Version, Windows und Einstellungen in den Ordner, der auf der Seite «Dateien» der Einstellungen unter «Ordner für Bilder» festgelegt ist (ist keiner festgelegt, Downloads), und öffnet dann Ihr E-Mail-Programm mit der vorbereiteten Nachricht. Die Bestätigung zeigt den vollständigen Pfad und kann diesen Ordner auf Wunsch öffnen; Sie hängen das Archiv an und drücken selbst auf Senden.
+Öffnen Sie die Einstellungen über die Zahnrad-Schaltfläche in der Kopfzeile (oder über den Eintrag «Bibliothekseinstellungen» im Menü [[glyph:nav.more]] «Aktionen») und drücken Sie auf der Seite «Über» auf «Protokolle an den Autor senden». Die App packt die bereinigten Diagnoseprotokolle der letzten zehn Starts mit einer kurzen Zusammenfassung Ihrer Version, Windows und Einstellungen und öffnet ein Vorschaufenster vor dem Senden, in dem Sie Dateiname, Größe, Inhaltsliste und Inhalt prüfen können, bevor etwas gesendet wird. Nach Ihrer Bestätigung versucht sie zuerst, Ihr Desktop-E-Mail-Programm mit bereits angehängtem Archiv zu öffnen; ist keines verfügbar, speichert sie das Archiv in den Ordner, der auf der Seite «Dateien» der Einstellungen unter «Ordner für Bilder» festgelegt ist (ist keiner festgelegt, Downloads), kopiert die Datei in die Zwischenablage, zeigt sie im Explorer an und öffnet eine vorbereitete Nachricht nur, wenn ein E-Mail-Handler registriert ist. Ein Abbruch im Vorschau- oder E-Mail-Fenster verwirft das temporäre Archiv, ohne vorhandene gespeicherte Dateien anzutasten.
 @@use-6-title
 Medien zwischen Ihren Geräten austauschen
 
@@ -339,8 +350,6 @@ Netzwerkzugriff
 @@privacy-network
 Die Anwendung verbindet sich nur auf Ihre Aktion hin und nur mit dem Ort, den diese Aktion erfordert: dem öffentlichen Stream-Katalog und dem optionalen Vorschau-Paket auf GitHub beim Importieren oder Annehmen; dem Anbieter eines Streams, den Sie abspielen, aufnehmen oder für den Sie «Über den Kanal» öffnen, oder dessen Videovorschau im Rastermodus aktualisiert wird; einem Telefon oder einer Uhr mit Fast Media Sorter & Organizer for Android in Ihrem lokalen Netzwerk; und, nur wenn Sie diese in den Einstellungen auf der Seite «Wiedergabe» anfordern, den optionalen FFmpeg-Bibliotheken für die FlyleafLib-Engine von GitHub (BtbN/FFmpeg-Builds). Jede Anfrage geht direkt an dieses Ziel und unterliegt dessen Richtlinien; keine läuft über einen vom Autor betriebenen Dienst. Ein TV-Programm wird nur von der Adresse heruntergeladen, die Sie selbst in den Einstellungen auf der Seite «Bibliothek» eingeben, jeweils einmal beim Drücken von «Programm herunterladen» und niemals im Hintergrund. Die optionale Austauschquelle in den Austauschserver-Einstellungen verbindet sich über TLS mit Ihrem eigenen Server. Zur Registrierung sendet sie Anmeldename und Passwort oder Kopplungscode, danach Geräteidentität, Produktversion, Empfangsfähigkeiten und Gerätetoken. Solange sie aktiviert ist, hält sie eine Kontrollverbindung mit Lebenszeichen und Wiederverbindung; Deaktivieren schließt sie. Importieren Sie eine Verbindungszeichenfolge oder Datei in den Austauschserver-Einstellungen oder fügen Sie sie im Hauptfenster ein. Sie enthält die Serveradresse und einen optionalen Zertifikatfingerabdruck, kein Geheimnis. Lesen füllt nur das Formular. Prüfen Sie die Adresse vor jeder Registrierung mit Passwort oder Kopplungscode; beides wird nicht gespeichert. Ein mitgelieferter Fingerabdruck muss ohne Rückfrage übereinstimmen. Ohne ihn bestätigen Sie den Fingerabdruck vor der Registrierung; spätere Zertifikatänderungen brauchen Ihre Zustimmung. Kein lokaler Agent oder zweites Programm ist nötig.  Läuft eine Übertragung über Ihren Austauschserver mit gepinntem Zertifikat, leitet ein temporärer lokaler Proxy auf 127.0.0.1 genau diesen einen Stream weiter; er existiert nur, während die Broadcast läuft, und ist nur von diesem Gerät aus erreichbar. Übertragen: Die Anwendung kann vier Quellen dieses PCs live senden - ein von Ihnen gewähltes Mikrofon, den Klang, den der PC wiedergibt, einen von Ihnen gewählten Monitor als Ganzes und eine von Ihnen gewählte Kamera, wobei Bildschirm und Kamera jeweils einen Ton (das Mikrofon oder den Systemton) in derselben Übertragung mitführen können - an den Exchange-Server Ihres eigenen Kontos oder über Ihr lokales Netzwerk, und zwar nur, wenn Sie es in den Einstellungen erlauben und jede Quelle selbst starten; bis dahin ist es aus, es wird nichts aufgezeichnet, solange es aus ist, und während eine Quelle live ist, wird die Schaltfläche „Übertragung“ im Hauptfenster rot, und das Fenster „Übertragung“ mit einem Stopp für jede Quelle nennt den Monitor oder die Kamera, die live ist. Das Video ist H.264 mit bis zu 1280x720 bei 30 Bildern pro Sekunde, etwa 2 Mbit/s, erzeugt vom eigenen Encoder von Windows; es wird keine Komponente hinzugefügt. Alles auf dem gewählten Monitor wird gesendet, auch Benachrichtigungen und Passwörter, und von Windows geschützte Inhalte können leer erscheinen. Ein PC, der nur als Gast bei einem Server angemeldet ist, überträgt nicht. Hörer verbinden sich über Ihr lokales Netzwerk, wenn Sie es aktivieren, oder über Ihren Austauschserver. Sie können die Zahl der Hörer begrenzen. Jeder direkt verbundene Hörer nutzt den Upload dieses PCs; über den Austauschserver sendet dieser PC eine Kopie für alle Hörer. Ein Link, eine Datei oder ein QR-Code der Übertragung, die Sie weitergeben, trägt den Titel, die Adressen und die Schlüssel, die die Übertragung öffnen, und nie das Passwort. In den Einstellungen wählen Sie, wie das Passwort entsteht: zufällig für jede Übertragung (Standard), von Ihnen festgelegt (1 bis 64 Zeichen, nur im Windows-Geheimnisspeicher Ihres Windows-Kontos abgelegt) oder keines - dann kann jeder, der den Link erhält, zusehen und zuhören. Eine Änderung während der Übertragung widerruft das bisherige Passwort sofort. Das Menü „Teilen“ des Fensters „Übertragung“ kopiert den Link, kopiert das Passwort, zeigt den Link als QR-Code zum Scannen mit einem Telefon und speichert die Deskriptordatei. Behandeln Sie den Link als Geheimnis und geben Sie ihn nur an Personen weiter, die Sie auswählen. Das Verzeichnis Ihres Kontos trägt diese Schlüssel in einer verschlüsselten Box.
 
-Klicken Sie im 64-Bit-Betrachter mit der rechten Maustaste auf ein Video, eine Audiodatei oder deren Ordner und wählen Sie die Übertragung. Share Manager exportiert eine .spres-Datei, einen QR-Code oder einen Schnelllink für StreamsPlayer. Ein Ordner wird zu einem Kanal mit einer festen Wiedergabeliste; Aktualisieren ersetzt die Liste, Widerrufen deaktiviert den Link. Das HTTP-Gateway hat einen eigenen Schalter und ist standardmäßig aus. Jeder Token erlaubt nur das Lesen einer Übertragung, gewöhnlich für 24 Stunden. HTTP ist unverschlüsselt: Geben Sie das Dokument privat weiter und aktivieren Sie den Internetzugang nur bei Bedarf.
-
 
 @@privacy-exchange-title
 Austauschserver, Übertragen und Verschlüsselung
@@ -370,7 +379,7 @@ So löschen Sie ein Konto
 Befehle anderer Programme
 
 @@privacy-commands
-STREAMS Player nimmt Befehle auf der Befehlszeile von Skripten, geplanten Aufgaben, Verknüpfungen und anderen Programmen an, die auf diesem PC laufen, nur in Ihrem Windows-Konto und Ihrer Sitzung; dafür wird kein Netzwerkport geöffnet. Ein Befehl wird an die bereits laufende Kopie übergeben, und die Antwort geht an das Programm zurück, das gefragt hat. Befehle, die nur den Player steuern - anzeigen, abspielen, pausieren, fortsetzen, stoppen, schließen, die Lautstärke einstellen, einen Stream hinzufügen, eine Übertragung beenden, fragen, ob er läuft - werden immer angenommen. Befehle, die Ihre Daten lesen (auflisten, was gerade läuft), schreiben (in einen vom Aufrufer genannten Ordner aufnehmen) oder von diesem PC wegsenden (eine Übertragung des Mikrofons, des Tons, des Bildschirms oder einer Kamera starten), werden abgelehnt, bis Sie in den Einstellungen den Schalter „Anderen Programmen erlauben, STREAMS Player mit meinen Dateien, dem Bildschirm, der Zwischenablage oder dem Netzwerk arbeiten zu lassen“ einschalten. Er ist standardmäßig aus, und kein Befehl kann ihn einschalten. Eine per Befehl gestartete Übertragung braucht außerdem „Übertragen von diesem PC erlauben“ in den Einstellungen und geht nur dorthin, wohin auch der Start im Fenster „Übertragung“ selbst sie schickt - ins lokale Netzwerk und an Ihren Austauschserver, soweit die Einstellungen es erlauben; kein anderer Befehl sendet Ihre Daten von diesem PC weg.
+STREAMS Player nimmt Befehle auf der Befehlszeile von Skripten, geplanten Aufgaben, Verknüpfungen und anderen Programmen an, die auf diesem PC laufen, nur in Ihrem Windows-Konto und Ihrer Sitzung; dafür wird kein Netzwerkport geöffnet. Ein Befehl wird an die bereits laufende Kopie übergeben, und die Antwort geht an das Programm zurück, das gefragt hat. Befehle, die nur den Player steuern - anzeigen, abspielen, pausieren, fortsetzen, stoppen, schließen, die Lautstärke einstellen, einen Stream hinzufügen, eine Übertragung beenden, fragen, ob er läuft - werden immer angenommen. Befehle, die Ihre Daten lesen (auflisten, was gerade läuft), schreiben (in einen vom Aufrufer genannten Ordner aufnehmen) oder von diesem PC wegsenden (eine Übertragung des Mikrofons, des Tons, des Bildschirms oder einer Kamera starten), werden abgelehnt, bis Sie in den Einstellungen den Schalter „Anderen Programmen erlauben, STREAMS Player mit meinen Dateien, dem Bildschirm, der Zwischenablage oder dem Netzwerk arbeiten zu lassen“ einschalten. Er ist standardmäßig aus, und kein Befehl kann ihn einschalten. Eine per Befehl gestartete Übertragung braucht außerdem „Übertragen von diesem PC erlauben“ in den Einstellungen und geht nur dorthin, wohin auch der Start im Fenster „Übertragung“ selbst sie schickt - ins lokale Netzwerk und an Ihren Austauschserver, soweit die Einstellungen es erlauben; kein anderer Befehl sendet Ihre Daten von diesem PC weg. Derselbe Schalter gilt auch für die Befehle, die einen Screenshot des gesamten Bildschirms in Ihren Screenshot-Ordner legen, eine Übertragungs-Ressourcendatei über ihren Pfad öffnen oder Energie und Bildschirm dieses PCs steuern. Ein Befehl von einem anderen Gerät Ihres Kontos nimmt einen eigenen Weg: Er wird erst angenommen, nachdem Sie den Empfang eingeschaltet und diesem Gerät diese Art von Befehlen erlaubt haben, und auf einen Screenshot antwortet der PC mit dem Pfad der Datei, nicht mit dem Bild. Die von GitHub geladenen oder mit winget installierten Builds können außerdem einen Terminalbefehl ausführen, den ein Gerät schickt, dem Sie diese Art erlaubt haben: Er läuft unter Ihrem Windows-Konto und nie als Administrator, seine Ausgabe geht versiegelt an dieses Gerät zurück, und sein Text bleibt vollständig im Protokoll auf diesem PC. Der Build aus dem Microsoft Store enthält ihn nicht.
 
 @@privacy-site-title
 Diese Website
@@ -423,7 +432,7 @@ Es ist ein Hinweis zur Vorsicht bei einer Datei, die Windows noch nicht kennt, k
 Warum er bei dieser App erscheint
 
 @@trust-why-1
-Das Installationsprogramm, das portable ZIP und das winget-Paket von STREAMS Player sind nicht codesigniert. Ein Codesignaturzertifikat kostet Hunderte Dollar im Jahr, und für eine kostenlose App ohne Einnahmen haben wir uns vorerst entschieden, keines zu kaufen. Das ist eine Entscheidung, kein Versehen - und bei einer nicht signierten Datei ist eine Warnung genau das, was Windows zeigen sollte.
+Das Installationsprogramm, das portable ZIP und das winget-Paket von STREAMS Player sind nicht codesigniert. Ein Codesignaturzertifikat kostet Hunderte Dollar im Jahr, und für eine kostenlose App ohne Einnahmen haben wir uns entschieden, keines zu kaufen. Das ist eine Entscheidung, kein Versehen - und bei einer nicht signierten Datei ist eine Warnung genau das, was Windows zeigen sollte.
 
 @@trust-why-2
 SmartScreen berücksichtigt außerdem die Reputation: Je mehr Menschen dieselbe Datei ohne Probleme ausführen, desto eher erkennt Windows sie, und die Warnung bleibt aus. Jedes Release ist eine neue Datei, die bei null beginnt - deshalb kann die Warnung nach einem Update wiederkommen, und deshalb lässt sie nach, je mehr ein Release genutzt wird.
@@ -600,6 +609,12 @@ Wander-Set für Android und Wear OS
 @@type-android-sorter
 Medien-Sortierer für Android
 
+@@type-android-stream-player
+Stream-Player für Android und Wear OS
+
+@@type-android-storage-filler
+Speicherfüller für Android und Wear OS
+
 @@type-ebook-converter
 E-Book-Konverter für Windows
 
@@ -638,3 +653,114 @@ Wenn Sie das portable ZIP verwenden, entpacken Sie es zuerst in einen Ordner, de
 
 @@trust-admin-4
 Bei jeder Installationsart verknüpft das Installationsprogramm außerdem .spres-Dateien - von Fast Media Sorter gespeicherte Übertragungen - mit STREAMS Player. Diese Einstellung gilt nur für Ihr Konto, braucht keine Administratorrechte und wird beim Deinstallieren zusammen mit der App entfernt; die Microsoft-Store-Version meldet denselben Dateityp in ihrem Paket an.
+
+@@nav-help
+Fensterhilfe
+
+@@footer-issues
+Problem melden
+
+@@title-guide
+Leitfaden - installieren, abspielen und Streams verwalten - STREAMS Player
+
+@@description-guide
+Das Handbuch auf der Website: STREAMS Player installieren, einen Kanal finden, Radio, Live-Video und RTSP abspielen, eigene Streams hinzufügen, die Befehlszeile nutzen und Protokolle senden.
+
+@@guide-eyebrow
+Dokumentation
+
+@@guide-title
+Leitfaden
+
+@@guide-intro
+Alle Aufgaben in einem Handbuch: den Player installieren, die Kanalliste füllen, einen Sender finden, Radio, Live-Video und RTSP abspielen, die eigenen Streams griffbereit halten, den Player über die Befehlszeile steuern und Protokolle senden, wenn etwas nicht stimmt. Das Sachverzeichnis listet die Abschnitte; das Glossar erklärt die Begriffe.
+
+@@guide-readme-link
+Das vollständige README auf GitHub
+
+@@guide-subjects-title
+Sachverzeichnis
+
+@@guide-first-run-title
+Erster Start
+
+@@guide-first-run-text
+Beim ersten Start mit leerer Liste bietet die App die im Programm mitgelieferte Kopie des Katalogs an, sodass die Kanalliste ganz ohne Internet gefüllt wird; das Übernehmen ist Ihre Wahl, und die App sagt, wie alt diese Kopie ist. Die Oberfläche spricht [[languages]] Sprachen, das Thema folgt dem System, wenn Sie kein eigenes wählen, und nichts wird im Hintergrund geladen - die Katalogaktualisierung läuft nur, wenn Sie sie anfordern.
+
+@@guide-find-title
+Einen Kanal finden
+
+@@guide-find-text
+Stöbern Sie im Katalog und grenzen Sie ein: nach Kategorie, Thema, Sprache, Land und Medientyp filtern, jederzeit über die Titelzeile suchen und Wichtiges oben anheften. Die drei Schaltflächen neben Filtern und Sortierung behalten mit einem Klick nur Video, nur Audio oder nur Ihre eigenen Kanäle. Ein Kanal, mit dem Sie etwas gemacht haben - angeheftet, in einer Sammlung, mit Wiedergabemarkierung, Hörverlauf oder eigenem Symbol -, wird beim Verschwinden aus dem Katalog nicht gelöscht, sondern aufgehoben, sodass nichts von Ihnen verloren geht.
+
+@@guide-cli-title
+Die Befehlszeile
+
+@@guide-cli-text
+StreamsPlayerCli.exe, neben dem Player installiert, gibt Skripten, Verknüpfungen und anderen Programmen [[commands]] Befehle - status, playback, record, broadcast und weitere; commands --json listet sie alle auf. Befehle, die nur den Player steuern, wirken sofort; Befehle, die Ihre Daten lesen, sie schreiben oder von diesem PC senden, werden abgelehnt, bis Sie sie in den Einstellungen erlauben, und kein Befehl kann das für Sie einschalten.
+
+@@guide-cli-link
+Referenz der Befehlszeile
+
+@@guide-glossary-title
+Glossar
+
+@@guide-term-1-name
+Stream
+
+@@guide-term-1-def
+Eine Radio-, Live-Video- oder RTSP-Adresse, die der Player öffnen kann. Radio läuft im Hauptfenster; Live-Video und RTSP öffnen sich im Playerfenster.
+
+@@guide-term-2-name
+Katalog
+
+@@guide-term-2-def
+Die veröffentlichte Kanalliste, mit der die App startet, gelesen aus der gemeinsamen FastMediaSorter-Streambank. Er aktualisiert sich nur, wenn Sie es wählen.
+
+@@guide-term-3-name
+Kanal
+
+@@guide-term-3-def
+Eine Zeile Ihrer Liste: ein benannter Stream aus dem Katalog, einer nach Adresse hinzugefügt oder ein importierter.
+
+@@guide-term-4-name
+Anheften
+
+@@guide-term-4-def
+Ein Kanal, der oben auf der Liste festgesetzt ist und damit immer griffbereit bleibt.
+
+@@guide-term-5-name
+Sammlung
+
+@@guide-term-5-def
+Eine benannte Gruppe von Kanälen, die Sie selbst zusammengestellt haben; der Player hält jeden Kanal in allen Sammlungen, in die Sie ihn gelegt haben.
+
+@@guide-term-6-name
+Wiedergabeliste
+
+@@guide-term-6-def
+Eine Datei mit Kanälen im M3U-Format; die Einstellungen (Bibliothek) importieren und exportieren sie.
+
+@@guide-term-7-name
+Live-Übertragung
+
+@@guide-term-7-def
+Das, was ein Telefon oder eine Uhr mit Fast Media Sorter & Organizer in Echtzeit an diesen PC sendet; das Medienaustauschportal erklärt die Wege, es zu empfangen.
+
+@@guide-term-8-name
+Austauschserver
+
+@@guide-term-8-def
+Ein privater Server, den Sie oder jemand, dem Sie vertrauen, betreiben und der Ihre Geräte verbindet. Er leitet weiter, was sie senden, und kann es nicht öffnen: der Inhalt ist auf Ihrem Gerät verschlüsselt.
+
+@@guide-term-9-name
+RTSP
+
+@@guide-term-9-def
+Das Protokoll, das viele Netzwerkkameras und Überwachungsstreams sprechen; eine solche Adresse öffnet sich im Playerfenster.
+
+@@guide-term-10-name
+M3U8
+
+@@guide-term-10-def
+Die Dateiform eines HTTP-Live-Videostreams (HLS); wie jede Streamadresse spielt es ohne den Katalog.

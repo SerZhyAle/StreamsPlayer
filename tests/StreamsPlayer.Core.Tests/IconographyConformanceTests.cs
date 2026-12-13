@@ -70,10 +70,41 @@ public sealed class IconographyConformanceTests
             .Order(StringComparer.Ordinal);
         Assert.Equal(expected, generated.Order(StringComparer.Ordinal));
 
-        var referenced = AppSourceFile.LoadAll("*.xaml").Concat(AppSourceFile.LoadAll("*.cs"))
+        var sources = AppSourceFile.LoadAll("*.cs");
+        var referenced = AppSourceFile.LoadAll("*.xaml").Concat(sources)
             .Where(file => file.Name != "Glyphs.xaml")
             .SelectMany(file => StaticReference.Matches(file.Text).Select(match => match.Groups["key"].Value))
             .ToHashSet(StringComparer.Ordinal);
+
+        // STRWIN-0353..0365: Sza.UiKit surfaces resolve precompiled geometries via StreamsPlayerKitHost.TryGetGlyphGeometry("Icon." + id).
+        foreach (var file in sources)
+        {
+            foreach (Match match in Regex.Matches(file.Text, @"""(?<key>(?:Icon|Chrome|Illustration)\.[\w.\-]+)"""))
+            {
+                referenced.Add(match.Groups["key"].Value);
+            }
+
+            foreach (Match match in Regex.Matches(file.Text, @"(?:glyph:|Glyph\s*=)\s*""(?<id>[a-z]+\.[\w.\-]+)"""))
+            {
+                referenced.Add("Icon." + match.Groups["id"].Value);
+            }
+        }
+
+        var shell = sources.SingleOrDefault(file => file.Name == "KitSettingsShell.cs");
+        if (shell is not null)
+        {
+            foreach (Match match in Regex.Matches(shell.Text, @"PersistedIndex:\s*\d+,\s*""[^""]+"",\s*""[^""]+"",\s*""(?<id>[a-z]+\.[\w.\-]+)"""))
+            {
+                referenced.Add("Icon." + match.Groups["id"].Value);
+            }
+
+            if (shell.Text.Contains("WindowKind.Shell", StringComparison.Ordinal)
+                && sources.Any(file => file.Name == "StreamsPlayerKitHost.cs" && file.Text.Contains("IKitGlyphProvider", StringComparison.Ordinal)))
+            {
+                // Sza.UiKit's narrow drawer requests "nav.menu" through IKitGlyphProvider.TryGetGlyphGeometry.
+                referenced.Add("Icon.nav.menu");
+            }
+        }
 
         Assert.Empty(referenced.Except(generated));
         Assert.Empty(generated.Except(referenced));
@@ -180,11 +211,22 @@ public sealed class IconographyConformanceTests
             Check("AccentTextBrush", "AccentBrush", palette["AccentTextBrush"][theme], palette["AccentBrush"][theme], theme);
         }
 
-        // The player's overlay is out of theme (APP-STYLE 5): white and the stop-recording red on its fills.
+        // The player's overlay is out of theme (APP-STYLE 5): white and the stop-recording red on its fills,
+        // plus white on the record button's darkened orange states (BUTTONS 2.4 section 3 rule 6).
         foreach (var (name, fill) in new[] { ("overlay", "#FF141A24"), ("overlay hover", "#FF27303D") })
         {
             Check("White", name, Hex("#FFFFFFFF"), Hex(fill), 0);
             Check("#FF4D4D", name, Hex("#FFFF4D4D"), Hex(fill), 0);
+        }
+
+        foreach (var (name, fill) in new[]
+                 {
+                     ("overlay record", "#FFB04E00"),
+                     ("overlay record hover", "#FFC25900"),
+                     ("overlay record pressed", "#FF944100")
+                 })
+        {
+            Check("White", name, Hex("#FFFFFFFF"), Hex(fill), 0);
         }
 
         Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));

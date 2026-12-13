@@ -48,6 +48,51 @@ public sealed class KeyboardFocusAndMarkContrastTests
         }
     }
 
+    /// <summary>STRWIN-0322 (<c>BOOLEAN-OPTION</c> 2.3): the disabled option box outline and check mark hold >= 3:1 in both themes.</summary>
+    [Theory]
+    [InlineData("WindowBackground")]
+    [InlineData("SurfaceBrush")]
+    [InlineData("ControlBrush")]
+    [InlineData("SectionBrush")]
+    public void TheDisabledOptionBoxOutlineHoldsThreeToOneAgainstEveryOptionSurface(string surface)
+    {
+        Assert.True(Contrast("DisabledBorderBrush", surface, dark: true) >= 3.0, Describe("DisabledBorderBrush", surface, dark: true));
+        Assert.True(Contrast("DisabledBorderBrush", surface, dark: false) >= 3.0, Describe("DisabledBorderBrush", surface, dark: false));
+    }
+
+    [Fact]
+    public void TheDisabledOptionBoxTemplateUsesTheDisabledOutlineRoleWithoutOpacityFading()
+    {
+        var template = App().Descendants().Single(element =>
+            element.Name.LocalName == "ControlTemplate" &&
+            element.Attribute(Xaml + "Key")?.Value == "BooleanOptionBoxTemplate");
+
+        Assert.DoesNotContain(template.Descendants(), element =>
+            element.Name.LocalName == "Setter" && element.Attribute("Property")?.Value == "Opacity");
+
+        var outline = template.Descendants().Single(element =>
+            element.Name.LocalName == "Rectangle" && element.Attribute(Xaml + "Name")?.Value == "DisabledOutline");
+        Assert.Equal("{DynamicResource DisabledBorderBrush}", outline.Attribute("Stroke")?.Value);
+        Assert.False(string.IsNullOrWhiteSpace(outline.Attribute("StrokeDashArray")?.Value));
+
+        var disabledTrigger = template.Descendants().Single(element =>
+            element.Name.LocalName == "Trigger" &&
+            element.Attribute("Property")?.Value == "IsEnabled" &&
+            element.Attribute("Value")?.Value == "False");
+        Assert.Contains(disabledTrigger.Elements(), setter =>
+            setter.Attribute("TargetName")?.Value == "DisabledOutline" &&
+            setter.Attribute("Property")?.Value == "Visibility" &&
+            setter.Attribute("Value")?.Value == "Visible");
+        Assert.Contains(disabledTrigger.Elements(), setter =>
+            setter.Attribute("TargetName")?.Value == "Box" &&
+            setter.Attribute("Property")?.Value == "Background" &&
+            setter.Attribute("Value")?.Value == "{DynamicResource SectionBrush}");
+        Assert.Contains(disabledTrigger.Elements(), setter =>
+            setter.Attribute("TargetName")?.Value == "CheckMark" &&
+            setter.Attribute("Property")?.Value == "Stroke" &&
+            setter.Attribute("Value")?.Value == "{DynamicResource DisabledBorderBrush}");
+    }
+
     [Fact]
     public void EveryFocusableControlTypeNamesAFocusVisualThatIsNotTheBlackDottedDefault()
     {

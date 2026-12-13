@@ -15,8 +15,21 @@ public sealed class RemoteControlTests
 
     private static readonly AppCommandManifest Manifest = AppCommandManifest.Embedded;
 
-    private static readonly string[] FirstSlice =
-        ["commands", "version", "status", "show", "quit", "play", "playback stop", "playback pause", "playback resume", "volume set"];
+    // STRWIN-0341: the 0.11 device verbs joined the remote slice at cliVersion 1.4 (rule 19; flashlight and
+    // dnd-set are omitted on Windows, rule 20).
+    private static readonly string[] DeviceVerbs =
+        ["device status", "device volume-get", "device volume-set", "device media-control", "device lock", "device screen-off", "device keep-awake", "device brightness-set", "device notify", "device ring", "device sleep", "device hibernate", "device power-cancel", "device restart", "device shutdown"];
+
+    // STRWIN-0342: the player's own normal verbs and the two of rules 26 and 27, at cliVersion 1.5.
+    private static readonly string[] Verbs015 =
+        ["open file", "playback toggle", "playback next", "playback previous", "window set", "window full-screen", "device screenshot", "device exec"];
+
+    // STRWIN-0359: REMOTE-CONTROL 0.15 exchange status and broadcast list verbs, at cliVersion 1.6.
+    private static readonly string[] Verbs016 =
+        ["exchange status", "broadcast list"];
+
+    private static readonly string[] RemoteSlice =
+        ["commands", "version", "status", "show", "quit", "play", "playback stop", "playback pause", "playback resume", "volume set", "broadcast start", "broadcast stop", .. DeviceVerbs, .. Verbs015, .. Verbs016];
 
     private static RemoteControlSettings Listening(RemoteControllerGrant? grant = null) =>
         new(true, [grant ?? RemoteControllerGrant.Ticked(Controller, "Phone")]);
@@ -37,31 +50,126 @@ public sealed class RemoteControlTests
 
     // ----- the manifest member of rule 7 (A1) -------------------------------------------------------------------
 
+    // Rule 12 across a restart: these verbs never run on the strength of a ring that is only in memory.
+    [Theory]
+    [InlineData("quit", RemoteRiskClass.Safe, true)]
+    [InlineData("device restart", RemoteRiskClass.DevicePower, true)]
+    [InlineData("device exec", RemoteRiskClass.RunsCode, true)]
+    [InlineData("status", RemoteRiskClass.Safe, false)]
+    [InlineData("device volume-set", RemoteRiskClass.WritesUserData, false)]
+    public void AVerbThatActsOnTheMachineNeedsItsRequestOnDisk(string verb, string riskClass, bool expected) =>
+        Assert.Equal(expected, RemoteRiskClass.NeedsRingOnDisk(riskClass, verb));
+
     [Fact]
-    public void ExactlyTheFirstSliceIsRemoteAndEachConfirmsByGrant()
+    public void ExactlyTheRemoteSliceIsRemoteAndEachConfirmsByGrant()
     {
         var remote = Manifest.Commands.Where(command => command.Remote is not null).Select(command => command.Name).ToArray();
 
-        Assert.Equal(FirstSlice, remote);
+        Assert.Equal(RemoteSlice, remote);
         Assert.All(Manifest.Commands.Where(command => command.Remote is not null), command =>
         {
             Assert.Equal(AppCommandRemote.ConfirmGrant, command.Remote!.Confirm);
-            Assert.Equal(RemoteRiskClass.Safe, command.Risk);
+            if (command.Name == AppBroadcastCommands.StartVerb)
+            {
+                Assert.Equal(RemoteRiskClass.LeavesMachine, command.Risk);
+                Assert.Equal("1.3", command.Remote.Since);
+            }
+            else if (command.Name == AppBroadcastCommands.StopVerb)
+            {
+                Assert.Equal(RemoteRiskClass.Safe, command.Risk);
+                Assert.Equal("1.3", command.Remote.Since);
+            }
+            else if (DeviceVerbs.Contains(command.Name))
+            {
+                // Rule 19's table: the power and screen verbs are of the fifth class (rule 21), the rest safe.
+                Assert.Equal(DeviceVerbs.IndexOf(command.Name) is 4 or 5 or 10 or 11 or 13 or 14
+                    ? RemoteRiskClass.DevicePower : RemoteRiskClass.Safe, command.Risk);
+                Assert.Equal("1.4", command.Remote.Since);
+            }
+            else if (Verbs015.Contains(command.Name))
+            {
+                Assert.Equal(command.Name switch
+                {
+                    "open file" or "device screenshot" => RemoteRiskClass.ReadsUserData,
+                    "device exec" => RemoteRiskClass.RunsCode,
+                    _ => RemoteRiskClass.Safe
+                }, command.Risk);
+                Assert.Equal("1.5", command.Remote.Since);
+            }
+            else if (Verbs016.Contains(command.Name))
+            {
+                Assert.Equal(RemoteRiskClass.Safe, command.Risk);
+                Assert.Equal("1.6", command.Remote.Since);
+            }
+            else
+            {
+                Assert.Equal(RemoteRiskClass.Safe, command.Risk);
+                Assert.Equal("1.1", command.Remote.Since);
+            }
         });
-        Assert.Equal("1.2", Manifest.CliVersion);
+        Assert.Equal("1.7", Manifest.CliVersion);
     }
 
     [Fact]
-    public void TheRemoteViewListsOnlyRemoteEntriesWithoutPathOrJsonOptions()
+    public void TheRemoteViewListsOnlyRemoteEntriesWithoutLocalPathOrJsonOptions()
     {
         var view = RemoteCommandArguments.RemoteView(AppCommandManifest.EmbeddedBytes.Span);
         var commands = view["commands"]!.AsArray().OfType<JsonObject>().ToArray();
 
-        Assert.Equal(FirstSlice, commands.Select(command => command["name"]!.GetValue<string>()));
+        Assert.Equal(RemoteSlice, commands.Select(command => command["name"]!.GetValue<string>()));
         var options = commands.SelectMany(command => command["args"]!.AsArray().OfType<JsonObject>()).ToArray();
-        Assert.DoesNotContain(options, option => option["kind"]!.GetValue<string>() == RemoteCommandArguments.PathKind);
+        // STRWIN-0342: the one path another device may pass is the file `open file` reads as data.
+        var path = Assert.Single(options, option => option["kind"]!.GetValue<string>() == RemoteCommandArguments.PathKind);
+        Assert.True(path["remoteData"]!.GetValue<bool>());
         Assert.DoesNotContain(options, option => option["name"]!.GetValue<string>() == RemoteCommandArguments.JsonOption);
         Assert.Contains(options, option => option["name"]!.GetValue<string>() == "url");
+        Assert.Contains(options, option => option["name"]!.GetValue<string>() == "source");
+    }
+
+    [Fact]
+    public void BroadcastStopRunsWithSafeGrantWhileBroadcastStartRequiresLeavesMachineGrant()
+    {
+        var ticked = RemoteControllerGrant.Ticked(Controller, "Phone");
+
+        var stopDecision = Decide(Listening(ticked), AppBroadcastCommands.StopVerb);
+        var missingGrant = Decide(Listening(ticked), AppBroadcastCommands.StartVerb);
+
+        Assert.Equal(RemoteDecisionKind.Run, stopDecision.Kind);
+        Assert.Equal(RemoteDecisionKind.Refuse, missingGrant.Kind);
+        Assert.Equal(RemoteCommandReason.NotPermitted, missingGrant.Refusal!.Reason);
+        Assert.Equal(AppCommandExit.Permission, missingGrant.Refusal.ExitCode);
+
+        var askGrant = ticked.With(RemoteRiskClass.LeavesMachine, RemoteConsent.DefaultFor(RemoteRiskClass.LeavesMachine));
+        Assert.Equal(RemoteConsent.Ask, RemoteConsent.DefaultFor(RemoteRiskClass.LeavesMachine));
+        Assert.Equal(RemoteDecisionKind.Ask, Decide(Listening(askGrant), AppBroadcastCommands.StartVerb).Kind);
+
+        var alwaysGrant = ticked.With(RemoteRiskClass.LeavesMachine, RemoteConsent.Always);
+        Assert.Equal(RemoteDecisionKind.Run, Decide(Listening(alwaysGrant), AppBroadcastCommands.StartVerb).Kind);
+    }
+
+    [Fact]
+    public void RemoteBroadcastArgumentsTranslateToLocalWordsAndRefuseConsoleOptions()
+    {
+        var startEntry = Manifest.Find(AppBroadcastCommands.StartVerb)!;
+        var stopEntry = Manifest.Find(AppBroadcastCommands.StopVerb)!;
+
+        var startWords = RemoteCommandArguments.ToWords(startEntry, Args("""{"source":"mic"}"""), RequestId, out var startRefusal);
+        var startParse = AppCommandLine.Parse(["broadcast", "start", .. startWords!], Manifest);
+        Assert.Null(startRefusal);
+        Assert.Equal(["--source", "mic"], startWords);
+        Assert.Equal(AppCommandParseKind.Verb, startParse.Kind);
+
+        var stopWords = RemoteCommandArguments.ToWords(stopEntry, Args("""{"all":true}"""), RequestId, out var stopRefusal);
+        var stopParse = AppCommandLine.Parse(["broadcast", "stop", .. stopWords!], Manifest);
+        Assert.Null(stopRefusal);
+        Assert.Equal(["--all", "true"], stopWords);
+        Assert.Equal(AppCommandParseKind.Verb, stopParse.Kind);
+
+        Assert.Null(RemoteCommandArguments.ToWords(startEntry, Args("""{"source":"mic","json":true}"""), RequestId, out var jsonRefusal));
+        Assert.Equal(AppCommandReason.BadArgument, jsonRefusal!.Reason);
+
+        Assert.Null(RemoteCommandArguments.ToWords(startEntry, Args("""{"source":"mic","result":"C:\\out.json"}"""), RequestId, out var pathRefusal));
+        Assert.Equal(AppCommandReason.BadArgument, pathRefusal!.Reason);
     }
 
     // ----- R1 to R3: the switch, the controller, the class --------------------------------------------------------
@@ -171,11 +279,11 @@ public sealed class RemoteControlTests
     {
         var entry = Manifest.Find("volume set")!;
 
-        var words = RemoteCommandArguments.ToWords(entry, Args("""{"level":40,"muted":false}"""), RequestId, out var refusal);
+        var words = RemoteCommandArguments.ToWords(entry, Args("""{"level":40,"target":"video","muted":false}"""), RequestId, out var refusal);
         var parse = AppCommandLine.Parse(["volume", "set", .. words!], Manifest);
 
         Assert.Null(refusal);
-        Assert.Equal(["--level", "40", "--muted", "false"], words);
+        Assert.Equal(["--level", "40", "--target", "video", "--muted", "false"], words);
         Assert.Equal(AppCommandParseKind.Verb, parse.Kind);
     }
 

@@ -35,7 +35,8 @@
       ],
       "why": "The quickest way to a channel you already have in mind.",
       "next": "The list updates a moment after you stop typing. Pinned channels are searched too.",
-      "undo": "Empty the box and the full list is back; {@clear-search} does it in one press."
+      "undo": "Empty the box and the full list is back; {@clear-search} does it in one press.",
+      "shortcut": "[[Ctrl+F]] focuses the search box and selects its text; in a narrow window it opens {@search-tools} first."
     },
     {
       "id": "clear-search",
@@ -283,7 +284,7 @@
       "control": "SortMode",
       "one": "Sets the order of the list.",
       "full": [
-        "Sort by Name, Topic, Language, Country or Recently added. The order applies to the pinned section and to the list alike. Sorting only reorders: it does not count as a filter, and {@clear-filters} leaves it alone."
+        "Sort by Name, Preferences, Topic, Language, Country or Recently added. The order applies to the pinned section and to the list alike. Sorting only reorders: it does not count as a filter, and {@clear-filters} leaves it alone."
       ]
     },
     {
@@ -546,8 +547,8 @@
       "note": "The live broadcasts of your account's devices."
     },
     {
-      "site": "use",
-      "note": "The whole task, from the first start to your own playlists."
+      "site": "guide-find",
+      "note": "Browse, filter, search, pin and keep your own channels."
     },
     {
       "site": "support",

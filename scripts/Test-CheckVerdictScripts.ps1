@@ -110,7 +110,9 @@ try {
         'scripts/Test-SmokeVerdictGate.ps1', 'scripts/Test-ExistingReleaseState.ps1', 'scripts/Assert-ReleaseArtifactVersion.ps1')
     $legacyPass = [regex]::new('PASS \(\$[\w().$]+ (checks|assertions|scenarios)')
     $grammarPass = [regex]::new('PASS \(run=\$[\w().$]+ skipped=0')
+    $hasLocalAudit = [bool](Get-ChildItem -LiteralPath (Join-Path $repo 'tools/audit') -Filter '*.ps1' -File | Select-Object -First 1)
     foreach ($testLinePath in $testLinePaths) {
+        if (-not $hasLocalAudit -and $testLinePath.StartsWith('tools/audit/')) { continue }
         $testLineSource = [System.IO.File]::ReadAllText((Join-Path $repo $testLinePath))
         Check (-not $legacyPass.IsMatch($testLineSource)) "$($testLinePath): no pass line prints the legacy 'PASS (N checks)' spelling"
         Check ($grammarPass.IsMatch($testLineSource)) "$($testLinePath): the pass line prints 'PASS (run=N skipped=0)'"
@@ -137,6 +139,7 @@ try {
     )
     $tryOpen = [regex]::new('(?m)^try \{[ \t]*\r?$')
     foreach ($runner in $runners) {
+        if (-not $hasLocalAudit -and $runner.Path.StartsWith('tools/audit/')) { continue }
         $source = [System.IO.File]::ReadAllText((Join-Path $repo $runner.Path)).Replace('$PSScriptRoot', '$env:SP0239_PROBE_ROOT')
         Check ($tryOpen.IsMatch($source)) "$($runner.Path): the fixture found the try block to inject into"
         $env:SP0239_PROBE_ROOT = Join-Path $repo (Split-Path $runner.Path -Parent)
@@ -379,6 +382,10 @@ try {
         Write-File (Join-Path $tree 'docs/assets/sza-kit.css') 'kit'
         Write-File (Join-Path $tree 'docs/help/help.css') 'layer'
         Write-File (Join-Path $tree 'docs/help/sza-kit.css') 'kit'
+        foreach ($uFile in 'tokens.css', 'glyphs.css', 'sza-uikit.css', 'sza-uikit.js') {
+            Write-File (Join-Path $tree "docs/assets/uikit/$uFile") "uikit-$uFile"
+            Write-File (Join-Path $tree "docs/help/uikit/$uFile") "uikit-$uFile"
+        }
         Write-File (Join-Path $tree 'docs/help/en/index.html') ($script:helpPage -f 'en', $script:headMeta)
         return $tree
     }
@@ -486,6 +493,10 @@ try {
         Write-File (Join-Path $tree 'help/content/en/_chrome.json') ($chrome | ConvertTo-Json -Depth 5)
         Write-File (Join-Path $tree 'help/templates/help.css') 'layer'
         Write-File (Join-Path $tree 'docs/assets/sza-kit.css') 'kit'
+        Write-Bytes (Join-Path $tree 'docs/assets/favicon-32.png') ([byte[]]@(1, 2, 3))
+        foreach ($uFile in 'tokens.css', 'glyphs.css', 'sza-uikit.css', 'sza-uikit.js') {
+            Write-File (Join-Path $tree "docs/assets/uikit/$uFile") "uikit-$uFile"
+        }
         Write-File (Join-Path $tree 'src/StreamsPlayer.App/Localization.en.xaml') '<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:sys="clr-namespace:System;assembly=mscorlib"><sys:String x:Key="ProductName">Fixture</sys:String></ResourceDictionary>'
         foreach ($frame in 'mark-24.png', 'mark-48.png') { Write-Bytes (Join-Path $tree "assets/exchange-mark/png/$frame") ([byte[]]@(1, 2, 3)) }
         return $tree
@@ -600,13 +611,13 @@ try {
     $checkText = Get-Content -LiteralPath (Join-Path $repo 'scripts/check.ps1') -Raw
     $children = @([regex]::Matches($checkText, "Join-Path \`$root '([^']+\.ps1)'") | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
     Check ($children.Count -gt 10 -and $children -contains 'tools/site/make-demo.ps1') "check.ps1: the fixture found its child scripts (expected: more than 10, make-demo among them | actual: $($children.Count))"
-    function New-CheckTree([string] $Name, [hashtable] $Exits = @{}, [switch] $WithDemo) {
+    function New-CheckTree([string] $Name, [hashtable] $Exits = @{}, [switch] $WithDemo, [string] $DotnetBody = '@exit /b 0') {
         $tree = Join-Path $work $Name
         New-Item -ItemType Directory -Path (Join-Path $tree 'scripts') -Force | Out-Null
         Copy-Item -LiteralPath (Join-Path $script:repo 'scripts/check.ps1') -Destination (Join-Path $tree 'scripts/check.ps1')
         foreach ($child in $script:children) { Write-File (Join-Path $tree $child) "exit $(if ($Exits.ContainsKey($child)) { $Exits[$child] } else { 0 })`n" }
         if ($WithDemo) { Write-File (Join-Path $tree 'docs/assets/demo/streamsplayer-demo.mp4') 'stub' }
-        Write-File (Join-Path $tree 'shim/dotnet.cmd') "@exit /b 0`r`n"
+        Write-File (Join-Path $tree 'shim/dotnet.cmd') ($DotnetBody.Replace("`n", "`r`n") + "`r`n")
         return $tree
     }
     function Invoke-Check([string] $Tree) {
@@ -622,13 +633,54 @@ try {
     Expect (Invoke-Check $tree) 1 '^check: FAIL \(Release, site-sync; 1 skipped\)$' 'check.ps1: a defect outranks a child that answers 4'
     $tree = New-CheckTree 'check-odd-code' @{ 'scripts/check-docs.ps1' = 7 }
     Expect (Invoke-Check $tree) 1 '^check: FAIL \(Release, docs-quality; 1 skipped\)$' 'check.ps1: a child code outside 0 to 4 is read as a defect (rule 2.14)'
+    # A local-only input may be missing on a runner and nowhere else (STRWIN-0373, S01-1).
+    $savedRunner = $env:GITHUB_ACTIONS
+    try {
+        $noRegistry = New-CheckTree 'check-no-registry' @{ 'scripts/check-docs.ps1' = 2 }
+        $noAudit = New-CheckTree 'check-no-audit-tools'
+        Get-ChildItem -LiteralPath (Join-Path $noAudit 'tools/audit') -Filter '*.ps1' -File | Remove-Item -Force
+        $env:GITHUB_ACTIONS = ''
+        Expect (Invoke-Check $noRegistry) 2 '^check: COULD NOT VERIFY \(Release, docs-quality; 1 skipped\)$' 'check.ps1: without the document registry a local run could not verify'
+        Expect (Invoke-Check $noAudit) 2 '^check: COULD NOT VERIFY \(Release, audit-verdict-test, audit-tools-test; 1 skipped\)$' 'check.ps1: without the audit campaign scripts a local run could not verify'
+        $env:GITHUB_ACTIONS = 'true'
+        Expect (Invoke-Check $noRegistry) 0 "^check: PASS \(Release, $($children.Count - 2) checks, 2 skipped\)$" 'check.ps1: a runner without the document registry counts the skip'
+        Expect (Invoke-Check $noAudit) 0 "^check: PASS \(Release, $($children.Count - 3) checks, 3 skipped\)$" 'check.ps1: a runner without the audit campaign scripts counts the skips'
+    }
+    finally { $env:GITHUB_ACTIONS = $savedRunner }
     # BUILD-EVIDENCE rule 1: the verdict names the configuration a Debug call judged as well.
     $tree = New-CheckTree 'check-pass-debug'
     Expect (Invoke-Script (Join-Path $tree 'scripts/check.ps1') @('-Configuration', 'Debug') "$(Join-Path $tree 'shim')$([System.IO.Path]::PathSeparator)$env:PATH") 0 "^check: PASS \(Debug, $($children.Count - 1) checks, 1 skipped\)$" 'check.ps1: a Debug run names Debug on its verdict line'
     $tree = New-CheckTree 'check-no-dotnet'
     $emptyPath = Join-Path $work 'empty-path'
     New-Item -ItemType Directory -Path $emptyPath -Force | Out-Null
-    Expect (Invoke-Script (Join-Path $tree 'scripts/check.ps1') @() $emptyPath) 2 '^check: COULD NOT VERIFY \(Release, .*dotnet' 'check.ps1: a missing dotnet could not be verified instead of throwing'
+    $r = Invoke-Script (Join-Path $tree 'scripts/check.ps1') @() $emptyPath
+    Expect $r 2 '^check: COULD NOT VERIFY \(Release, restore, build, tests; 1 skipped\)$' 'check.ps1: a missing dotnet could not verify restore/build/tests and still ran remaining checks'
+    Check ($r.Text -match 'check: docs-quality exit 0') 'check.ps1: remaining checks still run when dotnet is missing'
+
+    # CHECK-VERDICT rule 9: restore or build failure does not stop remaining checks.
+    $tree = New-CheckTree 'check-restore-fail' @{ 'scripts/check-docs.ps1' = 1 } -DotnetBody "@if `"%1`"==`"restore`" exit /b 1`n@exit /b 0"
+    $r = Invoke-Check $tree
+    Expect $r 1 '^check: FAIL \(Release, restore, docs-quality; 1 skipped\)$' 'check.ps1: restore failure runs remaining checks and reports all failures'
+    Check ($r.Text -match 'check: build exit 2' -and $r.Text -match 'check: tests exit 2' -and $r.Text -match 'check: help exit 0') 'check.ps1: restore failure marks build/tests 2 and runs remaining checks'
+
+    $tree = New-CheckTree 'check-build-fail' @{} -DotnetBody "@if `"%1`"==`"build`" exit /b 1`n@exit /b 0"
+    $r = Invoke-Check $tree
+    Expect $r 1 '^check: FAIL \(Release, build; 1 skipped\)$' 'check.ps1: build failure runs remaining checks and reports build'
+    Check ($r.Text -match 'check: tests exit 2' -and $r.Text -match 'check: docs-quality exit 0') 'check.ps1: build failure marks tests 2 and runs remaining checks'
+
+    # --- STRWIN-0239 item 5: Assert-*, smoke-playback, Get-AuditCampaign emit CHECK-VERDICT lines -----------------
+    Expect (Invoke-Script (Join-Path $repo 'scripts/smoke-playback.ps1') @('-AppPath', (Join-Path $work 'missing.exe'))) 2 '^smoke-playback: COULD NOT VERIFY \(Not found: ' 'smoke-playback.ps1: missing -AppPath exits 2 with COULD NOT VERIFY'
+    Expect (Invoke-Script (Join-Path $repo 'scripts/Assert-ConsoleCompanion.ps1') @('-Folder', (Join-Path $work 'missing-folder'))) 2 '^console-companion: COULD NOT VERIFY \(' 'Assert-ConsoleCompanion.ps1: missing folder exits 2 with COULD NOT VERIFY'
+    Expect (Invoke-Script (Join-Path $repo 'scripts/Assert-PinnedNatives.ps1') @('-Folder', $work, '-ProjectPath', (Join-Path $work 'missing.csproj'))) 2 '^pinned-natives: COULD NOT VERIFY \(' 'Assert-PinnedNatives.ps1: missing project exits 2 with COULD NOT VERIFY'
+    Expect (Invoke-Script (Join-Path $repo 'scripts/Assert-AuditVerdict.ps1') @('-Version', 'bad')) 2 '^audit-verdict: COULD NOT VERIFY \(' 'Assert-AuditVerdict.ps1: invalid version exits 2 with COULD NOT VERIFY'
+    Expect (Invoke-Script (Join-Path $repo 'scripts/Assert-SmokeVerdict.ps1') @('-Version', 'bad')) 2 '^smoke-verdict: COULD NOT VERIFY \(' 'Assert-SmokeVerdict.ps1: invalid version exits 2 with COULD NOT VERIFY'
+    Expect (Invoke-Script (Join-Path $repo 'scripts/assert-release-version.ps1') @('-Version', 'bad')) 2 '^release-version-order: COULD NOT VERIFY \(' 'assert-release-version.ps1: invalid version exits 2 with COULD NOT VERIFY'
+    Expect (Invoke-Script (Join-Path $repo 'scripts/assert-release-version.ps1') @('-Version', '26.0101.0000', '-PublishedVersions', '26.1010.0106')) 1 '^release-version-order: FAIL \(' 'assert-release-version.ps1: older version exits 1 with FAIL'
+    Expect (Invoke-Script (Join-Path $repo 'scripts/assert-release-version.ps1') @('-Version', '26.1203.0500', '-PublishedVersions', '26.1010.0106')) 0 '^release-version-order: PASS \(' 'assert-release-version.ps1: newer version exits 0 with PASS'
+    Expect (Invoke-Script (Join-Path $repo 'msix/Assert-MsixPackage.ps1') @('-PackagePath', (Join-Path $work 'none.msix'), '-ExpectedVersion', '26.1003.030.0')) 2 '^msix-package: COULD NOT VERIFY \(' 'Assert-MsixPackage.ps1: invalid expected version exits 2 with COULD NOT VERIFY'
+    if ($hasLocalAudit) {
+        Expect (Invoke-Script (Join-Path $repo 'tools/audit/Get-AuditCampaign.ps1') @('-Parent', 'STRWIN-9999', '-RepoRoot', $emptyPath)) 2 '^audit-campaign: COULD NOT VERIFY \(' 'Get-AuditCampaign.ps1: missing PLAN exits 2 with COULD NOT VERIFY'
+    }
 }
 catch {
     # The fixture itself could not run (a tool it needs is missing, a temp folder was refused): nothing was judged past

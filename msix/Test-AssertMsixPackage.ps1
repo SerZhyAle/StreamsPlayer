@@ -9,7 +9,8 @@
 
     accepts   a correct unsigned upload; a correct self-signed test package; a test identity under -TestIdentity
     refuses   the wrong Publisher, Identity Name or PublisherDisplayName; a signed package named as the upload
-              candidate; a package missing the notices file; a signed upload; an unsigned "self-signed" package;
+              candidate; a package missing the notices file; a package that names the terminal verb or its class
+              (STRWIN-0342, UTF-8 or UTF-16); a signed upload; an unsigned "self-signed" package;
               a version with a leading zero, a part over 65535, a revision other than 0, three parts or a value
               that is not the tag's remap; a missing archive, a missing or unreadable manifest, an absent
               Identity or an absent attribute (fail closed)
@@ -53,8 +54,8 @@ function New-Manifest($IdentityName, $IdentityPublisher, $IdentityVersion, $Disp
 $work = Join-Path ([System.IO.Path]::GetTempPath()) ('sp0190-msix-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory -Path $work -Force | Out-Null
 
-# Writes a zip shaped like a packed MSIX. -Manifest $null leaves AppxManifest.xml out.
-function New-Package([string] $FileName, $Manifest, [bool] $Notices = $true, [bool] $Signature = $false) {
+# Writes a zip shaped like a packed MSIX. -Manifest $null leaves AppxManifest.xml out. -Assembly adds a binary member.
+function New-Package([string] $FileName, $Manifest, [bool] $Notices = $true, [bool] $Signature = $false, [byte[]] $Assembly = $null) {
     $path = Join-Path $work $FileName
     Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
     $zip = [System.IO.Compression.ZipFile]::Open($path, 'Create')
@@ -67,6 +68,10 @@ function New-Package([string] $FileName, $Manifest, [bool] $Notices = $true, [bo
             $entry = $zip.CreateEntry($member)
             $writer = [System.IO.StreamWriter]::new($entry.Open(), [System.Text.UTF8Encoding]::new($false))
             try { $writer.Write($members[$member]) } finally { $writer.Dispose() }
+        }
+        if ($Assembly) {
+            $stream = $zip.CreateEntry('StreamsPlayer.Core.dll').Open()
+            try { $stream.Write($Assembly, 0, $Assembly.Length) } finally { $stream.Dispose() }
         }
     }
     finally { $zip.Dispose() }
@@ -87,10 +92,10 @@ try {
     # --- accepted ------------------------------------------------------------------------------------------
     $upload = New-Package 'StreamsPlayer-26.1003.0030-windows-x64.msix' $good
     $r = Invoke-Assert $upload
-    Check ($r.Exit -eq 0 -and $r.Output -match 'msix-package: PASS \(run=9 skipped=0 scope=upload-ready\)') 'a correct unsigned upload passes'
+    Check ($r.Exit -eq 0 -and $r.Output -match 'msix-package: PASS \(run=10 skipped=0 scope=upload-ready\)') 'a correct unsigned upload passes'
     $verdictLines = @($r.Output -split "`n" | Where-Object { $_ -match '^msix-package: (PASS|FAIL) \S+ - ' })
-    Check ($verdictLines.Count -eq 9) "one verdict line per assertion (got $($verdictLines.Count) of 9)"
-    foreach ($assertion in 'name', 'archive', 'manifest', 'identity-name', 'identity-publisher', 'display-name', 'version', 'signature', 'notices') {
+    Check ($verdictLines.Count -eq 10) "one verdict line per assertion (got $($verdictLines.Count) of 10)"
+    foreach ($assertion in 'name', 'archive', 'manifest', 'identity-name', 'identity-publisher', 'display-name', 'version', 'signature', 'notices', 'reduced-build') {
         Check ([bool]($verdictLines | Where-Object { $_ -match "^msix-package: PASS $assertion - " })) "verdict line for $assertion"
     }
 
@@ -116,6 +121,14 @@ try {
 
     $r = Invoke-Assert (New-Package 'no-notices.msix' $good -Notices $false)
     Check (Refuses $r 'notices') 'a package without THIRD-PARTY-NOTICES.txt is refused'
+
+    # --- STRWIN-0342: the reduced Store build (REMOTE-CONTROL rule 28, case R19) --------------------------------
+    $utf8Named = [System.Text.Encoding]::UTF8.GetBytes('{"name":"device exec"}')
+    $r = Invoke-Assert (New-Package 'full-manifest.msix' $good -Assembly $utf8Named)
+    Check ((Refuses $r 'reduced-build') -and $r.Output -match 'UTF-8') 'a package whose assembly names the terminal verb is refused'
+    $utf16Named = [System.Text.Encoding]::Unicode.GetBytes('xRuns-Code')
+    $r = Invoke-Assert (New-Package 'full-literal.msix' $good -Assembly $utf16Named)
+    Check ((Refuses $r 'reduced-build') -and $r.Output -match 'UTF-16') 'a package holding the class as a .NET string is refused'
 
     # --- identity values ---------------------------------------------------------------------------------------
     $r = Invoke-Assert (New-Package 'wrong-name.msix' (New-Manifest 'WRONG.StreamsPlayer' $publisher $version 'SZA'))

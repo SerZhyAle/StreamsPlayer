@@ -1,6 +1,9 @@
-/* SP-0195: the colour, type and radius tokens come from the kit (assets/sza-kit.css, linked before this file),
-   so a kit revision reaches the site without a second edit. What is declared here is only this layer: the
-   colour-scheme, and the older names this stylesheet uses for kit tokens. */
+/* SP-0195 / STRWIN-0350: linked AFTER assets/sza-kit.css (PAGE-STYLE 3.15) and the additive Sza.UiKit.Web 0.1.0
+   layer (assets/uikit/tokens.css, glyphs.css, sza-uikit.css). The base colour, type and radius tokens come from
+   sza-kit.css and the component library tokens (--uk-*) come from uikit/tokens.css so kit revisions reach the site
+   without a second edit. Theme hooks stay html[data-theme="dark"|"light"] (sza-theme never stores contrast) and
+   --wide stays 100% (full device width). What is declared here is only this page layer: the colour-scheme, and
+   the older names this stylesheet uses for kit tokens. */
 :root {
   color-scheme: dark;
   --accent: var(--acc);
@@ -16,12 +19,6 @@
 
 html[data-theme="light"] {
   color-scheme: light;
-  /* SP-0197 (SITE-EXPERIENCE rule 17): the kit's light accent #2f8f3a gives white ink only 4.11 : 1. This layer
-     darkens the accent so a filled button measures 5.37 : 1 and accent text on the page 4.77 : 1; the strong
-     accent (links, hover, text on a tinted badge) measures 6.66 : 1 on white and 5.05 : 1 on the badge tint.
-     Declared here, after the kit, until the kit's light accent is revised (a dated registry exception). */
-  --acc: #267a30;
-  --acc-strong: #1f6a29;
 }
 
 * {
@@ -197,26 +194,75 @@ code {
 }
 
 /* PAGE-STYLE section 4.2: RU EN UA are the kit's segmented control (.seg). The kit draws its buttons;
-   here each is a link to a standalone page, so the same look is given to the anchors. */
+   here each is a link to a standalone page, so the same rectangular treatment is given to the anchors. */
 .seg a {
   display: inline-flex;
   align-items: center;
-  border-radius: 14px;
-  color: var(--muted);
+  justify-content: center;
+  min-height: var(--ui-target);
+  min-width: var(--ui-target);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
   font-family: var(--font-heading);
-  font-size: 11px;
+  font-size: var(--ui-font);
   font-weight: 700;
   letter-spacing: 0.04em;
-  padding: 5px 10px;
+  text-decoration: none;
+  padding: calc(4px * var(--ui-scale)) var(--ui-pad-x);
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.seg a + a {
+  border-inline-start: 1px solid var(--ctl-border);
+}
+
+.seg a:first-child {
+  border-start-start-radius: calc(var(--ui-radius) - 1px);
+  border-end-start-radius: calc(var(--ui-radius) - 1px);
+}
+
+.seg a:last-child {
+  border-start-end-radius: calc(var(--ui-radius) - 1px);
+  border-end-end-radius: calc(var(--ui-radius) - 1px);
 }
 
 .seg a:hover {
+  background: var(--ctl-face-hover);
   color: var(--text);
 }
 
+.seg a:active {
+  background: var(--ctl-face-press);
+}
+
+.seg a:focus-visible {
+  outline-offset: -3px;
+  border-radius: var(--ui-radius);
+}
+
 .seg a[aria-current="page"] {
-  background: var(--acc);
-  color: var(--acc-ink);
+  background: var(--sel-face);
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.2em;
+}
+
+.seg a[aria-current="page"]:hover {
+  background: var(--sel-face-hover);
+}
+
+@media (forced-colors: active) {
+  .seg a[aria-current="page"],
+  .seg a[aria-current="page"]:hover {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+    border-color: ButtonText;
+    outline-color: Highlight;
+  }
 }
 
 /* The further locales: a secondary text-only row of two-letter codes, below the header and above the
@@ -257,84 +303,15 @@ code {
   font-size: 0.74rem;
 }
 
-/* PAGE-STYLE section 4.3 (1.4), carried by the 2026-10-07 kit revision: the control is labelled - the
-   app.theme glyph beside its visible name - so it is a pill in the .seg family. This page's own name for
-   the kit's .theme-btn, drawn like the kit's. */
-.theme-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-  font-family: var(--font-heading);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  padding: 5px 10px;
+/* SP-0231 P5: buttons and the theme switch use the vendored sza-kit.css classes (.btn, .btn-primary,
+   .btn-ghost, .btn-row, .theme-btn). Spacing overrides only below. */
+.hero .btn-row {
+  margin-top: 1.4rem;
 }
 
-.theme-button:hover {
-  border-color: var(--border-hover);
-  color: var(--text);
-}
-
-.button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.45rem;
-  border: 1px solid transparent;
-  border-radius: var(--radius-pill);
-  cursor: pointer;
-  font-size: 0.88rem;
-  font-weight: 650;
-  padding: 0.7rem 1.25rem;
-  transition: transform 0.25s, box-shadow 0.25s, background 0.25s, border-color 0.25s;
-}
-
-.button:hover {
-  transform: translateY(-2px);
-}
-
-.button-small {
-  border-radius: var(--radius-small);
-  font-size: 0.78rem;
-  padding: 0.48rem 0.9rem;
-}
-
-.button-primary {
-  background: var(--accent);
-  box-shadow: var(--glow);
-  color: var(--accent-ink);
-}
-
-.button-primary:hover {
-  background: var(--accent-strong);
-  color: var(--accent-ink);
-}
-
-.button-gold {
-  background: var(--gold);
-  color: var(--gold-ink);
-}
-
-.button-gold:hover {
-  background: var(--gold-strong);
-  color: var(--gold-ink);
-}
-
-.button-ghost {
-  border-color: var(--border);
-  background: rgb(255 255 255 / 3%);
-  color: var(--text);
-}
-
-.button-ghost:hover {
-  border-color: var(--border-hover);
-  color: var(--text);
+.section .btn-row,
+.privacy-section .btn-row {
+  margin-top: 1.1rem;
 }
 
 .hero {
@@ -403,13 +380,6 @@ code {
   font-size: 1rem;
 }
 
-.button-group {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.7rem;
-  margin-top: 1.4rem;
-}
-
 .status-card,
 .card,
 .privacy-card {
@@ -455,13 +425,7 @@ code {
 }
 
 .status-links {
-  display: grid;
-  gap: 0.55rem;
   margin-top: 1rem;
-}
-
-.status-links .button {
-  width: 100%;
 }
 
 .hero-shot {
@@ -899,41 +863,19 @@ code {
 }
 
 .to-top {
-  position: fixed;
   right: auto;
   inset-inline-end: 18px;
-  bottom: 18px;
-  z-index: 40;
-  display: none;
-  width: 44px;
-  height: 44px;
-  place-items: center;
-  border: 0;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: var(--shadow);
-  color: var(--accent-ink);
-  cursor: pointer;
 }
 
-.to-top.show {
-  display: grid;
-}
-
-/* SP-0113: an ICON-SET glyph inlined beside the name of the control it stands for - one text line
-   high, in the text's own colour, so it follows both themes (ICON-RENDER 2, 5). */
+/* SP-0113: an ICON-SET glyph inlined beside the name of the control it stands for - scaled by --ui-glyph
+   in the text's own colour, so it follows both themes and profile sizing (ICON-RENDER 2, 5). */
 .glyph {
   display: inline-block;
-  width: 1.05em;
-  height: 1.05em;
+  width: var(--ui-glyph);
+  height: var(--ui-glyph);
   vertical-align: -0.17em;
   fill: currentColor;
   flex: none;
-}
-
-.to-top .glyph {
-  width: 24px;
-  height: 24px;
 }
 
 /* Plates: every block of running text stands on a semi-transparent plate, so the backdrop shows through
@@ -1015,17 +957,33 @@ code {
     display: none;
   }
 
-  .site-header > .button {
-    display: none;
-  }
-
   .card-grid,
   .cap-grid {
     grid-template-columns: 1fr;
   }
 
   .hero {
-    padding-top: 2.4rem;
+    padding-top: 1.15rem;
+    padding-bottom: 1.5rem;
+  }
+
+  .product-icon {
+    width: 64px;
+    height: 64px;
+  }
+
+  .hero .lead {
+    margin-top: 0.7rem;
+  }
+
+  .hero .btn-row {
+    margin-top: 0.9rem;
+  }
+
+  .language-list {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    max-width: 100%;
   }
 
   .step {
@@ -1033,11 +991,7 @@ code {
   }
 
   .hero h1 {
-    font-size: clamp(2.25rem, 12vw, 3.5rem);
-  }
-
-  .button-group .button {
-    flex: 1 1 10rem;
+    font-size: clamp(1.65rem, 7.5vw, 2.4rem);
   }
 
   .footer-row {
@@ -1050,57 +1004,16 @@ code {
   }
 }
 
-/* SP-0197 (SITE-EXPERIENCE rule 17): every interactive element is at least 28 px on a mouse or pen, and 44 px on a
-   touch screen. A text link keeps its inline width; only its hit area grows. */
+/* UI-SIZING 1.5 / PAGE-STYLE 3.14: non-kit navigation and footer links take their minimum target from --ui-target. */
 .brand,
 .header-link,
 .footer-row a,
-.language-list a,
-.seg a,
-.theme-button,
-.button-small {
+.language-list a {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 28px;
-  min-height: 28px;
-}
-
-/* SP-0209 (PAGE-STYLE 1.4, kit revision of 2026-10-07): the button, the segmented-control items and the
-   theme control are 44 px for every pointer, not only a touch screen - this product's names for the kit's
-   .btn, .seg button and .theme-btn, restated here because the kit's selectors do not reach them. */
-.button,
-.seg a,
-.theme-button {
-  min-height: 44px;
-}
-
-.seg a,
-.theme-button {
-  min-width: 44px;
-}
-
-@media (pointer: coarse) {
-  .button,
-  .button-small,
-  .brand,
-  .header-link,
-  .footer-row a,
-  .language-list a,
-  .seg a,
-  .theme-button {
-    min-height: 44px;
-  }
-
-  /* SP-0199: on the privacy, trust and not-found pages the brand is the icon alone (30 px wide below 620 px). */
-  .brand,
-  .header-link,
-  .footer-row a,
-  .language-list a,
-  .seg a,
-  .theme-button {
-    min-width: 44px;
-  }
+  min-width: var(--ui-target);
+  min-height: var(--ui-target);
 }
 
 /* SP-0197: gold text on a light badge. The kit's light gold (#9a6a13) measures 3.83 : 1 on the pill and

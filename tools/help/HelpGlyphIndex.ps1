@@ -60,6 +60,80 @@ function Get-GlyphIndex([object] $GlyphMap, [string] $AppFolder, [string] $Glyph
         $placedBy[$file.BaseName] = $placed
     }
 
+    # STRWIN-0357: KitSettingsShell renders settings pages from C# models (KitSettings*.cs) rather than SettingsWindow.xaml.
+    $kitSettingsFiles = @(Get-ChildItem -LiteralPath $AppFolder -Filter 'KitSettings*.cs' -File)
+    if ($kitSettingsFiles.Count -gt 0) {
+        $kitKeys = @{}
+        $addKitKey = {
+            param([string] $KeyName, [string] $GlyphId)
+            if (-not $KeyName -or -not $GlyphId) { return }
+            if (-not $kitKeys.ContainsKey($KeyName)) { $kitKeys[$KeyName] = [System.Collections.Generic.HashSet[string]]::new() }
+            [void] $kitKeys[$KeyName].Add($GlyphId)
+        }
+
+        foreach ($csFile in $kitSettingsFiles) {
+            $csText = Get-Content -LiteralPath $csFile.FullName -Raw -Encoding utf8
+            $localKeys = @{}
+            foreach ($varMatch in [regex]::Matches($csText, '\bvar\s+(\w+)\s*=\s*LocalizationService\.Get\(\s*"([^"]+)"\s*\)')) {
+                $localKeys[$varMatch.Groups[1].Value] = $varMatch.Groups[2].Value
+            }
+
+            if ($csFile.Name -eq 'KitSettingsShell.cs' -and $csText -match '\bHelpSurface\s*=\s*WindowId\b') {
+                & $addKitKey 'HelpName' 'app.help'
+            }
+
+            foreach ($rowMatch in [regex]::Matches($csText, 'ToolsActionRow\s*\((?<body>[\s\S]*?)\)\s*(?:,|;|\))')) {
+                $body = $rowMatch.Groups['body'].Value
+                $argsMatch = [regex]::Match($body, '^\s*session\s*,\s*"[^"]+"\s*,\s*"[^"]+"\s*,\s*"([^"]+)"')
+                $glyphMatch = [regex]::Match($body, '\bglyph:\s*"([^"]+)"')
+                if ($argsMatch.Success -and $glyphMatch.Success) {
+                    & $addKitKey $argsMatch.Groups[1].Value $glyphMatch.Groups[1].Value
+                }
+            }
+
+            foreach ($cmdMatch in [regex]::Matches($csText, '(?:KitSettingsSession\.Command|session\.ToolsActionCommand|session\.AsyncChoiceRow|KitSettingsSession\.ChoiceRow)\s*\(')) {
+                $startIdx = $cmdMatch.Index + $cmdMatch.Length
+                $depth = 1
+                $pos = $startIdx
+                while ($pos -lt $csText.Length -and $depth -gt 0) {
+                    $ch = $csText[$pos]
+                    if ($ch -eq '(') { $depth++ }
+                    elseif ($ch -eq ')') { $depth-- }
+                    $pos++
+                }
+                if ($depth -ne 0) { continue }
+                $body = $csText.Substring($startIdx, $pos - $startIdx - 1)
+                $glyphMatch = [regex]::Match($body, '\bglyph:\s*"([^"]+)"')
+                if (-not $glyphMatch.Success) { continue }
+                $glyphId = $glyphMatch.Groups[1].Value
+
+                $locMatch = [regex]::Match($body, 'LocalizationService\.Get\(\s*"([^"]+)"\s*\)')
+                if ($locMatch.Success) {
+                    & $addKitKey $locMatch.Groups[1].Value $glyphId
+                    continue
+                }
+                $argLines = @($body -split ',' | ForEach-Object { $_.Trim() })
+                if ($argLines.Count -ge 2 -and $localKeys.ContainsKey($argLines[1])) {
+                    & $addKitKey $localKeys[$argLines[1]] $glyphId
+                }
+            }
+
+            foreach ($linkMatch in [regex]::Matches($csText, 'KitDialogHelper\.CreateLinkButton\(\s*LocalizationService\.Get\(\s*"([^"]+)"\s*\)')) {
+                & $addKitKey $linkMatch.Groups[1].Value 'nav.open-external'
+            }
+
+            foreach ($resMatch in [regex]::Matches($csText, 'AddResourceLink\([^,]+,\s*[^,]+,\s*"([^"]+)"')) {
+                & $addKitKey $resMatch.Groups[1].Value 'nav.open-external'
+            }
+
+            foreach ($autoMatch in [regex]::Matches($csText, 'AutomationProperties\.SetName\(\s*siteButton\s*,\s*LocalizationService\.Get\(\s*"([^"]+)"\s*\)\s*\)')) {
+                & $addKitKey $autoMatch.Groups[1].Value 'nav.open-external'
+            }
+        }
+
+        $keysOf['KitSettingsShell'] = $kitKeys
+    }
+
     $svgs = @{}
     $index = @{}
     foreach ($document in $keysOf.Keys) {

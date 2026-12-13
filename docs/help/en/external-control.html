@@ -6,7 +6,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <title>Help - External control</title>
-<link rel="icon" type="image/png" sizes="48x48" href="../product-48.png">
+<link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png">
 <script>
 (function () {
   try {
@@ -17,7 +17,11 @@
 })();
 </script>
 <link rel="stylesheet" href="../sza-kit.css">
+<link rel="stylesheet" href="../uikit/tokens.css">
+<link rel="stylesheet" href="../uikit/glyphs.css">
+<link rel="stylesheet" href="../uikit/sza-uikit.css">
 <link rel="stylesheet" href="../help.css">
+<script src="../uikit/sza-uikit.js" defer></script>
 </head>
 <body class="help">
 <main class="container">
@@ -28,34 +32,36 @@
   <header class="hero">
     <p class="kicker">Window help</p>
     <h1><img class="product" src="../product-48.png" srcset="../product-48.png 1x, ../product-96.png 2x" width="48" height="48" alt="STREAMS Player">External control</h1>
-    <p class="lead">Open this window from External control on the Exchange server page of Settings. You can open it before you sign in or turn on listening. Changes take effect as soon as they are saved.</p>
+    <p class="lead">Open this window from External control on the Exchange server page of Settings. The window has two views: Control others and Who controls this one. When you turn listening on from Settings, it opens on Who controls this one; otherwise it opens on the view you used last. Changes take effect immediately.</p>
   </header>
 
   <figure class="shot">
     <div class="frame on-light">
       <img src="../shot-external-control-en-light.png" width="720" height="760" alt="External control">
-      <a class="pin" style="--x:4.1667%;--y:15.5263%" href="#e-remote-listening" aria-label="1, Listen to commands from my other devices">1</a>
-      <a class="pin" style="--x:2.5%;--y:27.3579%" href="#e-remote-consent" aria-label="2, Waiting for your answer">2</a>
-      <a class="pin" style="--x:2.5%;--y:47.6%" href="#e-remote-controllers" aria-label="3, Who can control this device">3</a>
-      <a class="pin" style="--x:2.5%;--y:57.9947%" href="#e-remote-commands" aria-label="4, Commands this program accepts">4</a>
-      <a class="pin" style="--x:2.5%;--y:63.2579%" href="#e-remote-log" aria-label="5, Recent requests">5</a>
+      <a class="pin" style="--x:4.1667%;--y:43.2684%" href="#e-remote-listening" aria-label="1, Listen to commands from my other devices">1</a>
+      <a class="pin" style="--x:2.5%;--y:17.2368%" href="#e-remote-consent" aria-label="2, Waiting for your answer">2</a>
+      <a class="pin" style="--x:2.5%;--y:55.1%" href="#e-remote-controllers" aria-label="3, Who can control this device">3</a>
+      <a class="pin" style="--x:2.5%;--y:65.4947%" href="#e-remote-commands" aria-label="4, Commands this program accepts">4</a>
+      <a class="pin" style="--x:2.5%;--y:70.7579%" href="#e-remote-log" aria-label="5, Recent requests">5</a>
     </div>
     <div class="frame on-dark">
       <img src="../shot-external-control-en-dark.png" width="720" height="760" alt="External control">
-      <a class="pin" style="--x:4.1667%;--y:15.5263%" href="#e-remote-listening" aria-label="1, Listen to commands from my other devices">1</a>
-      <a class="pin" style="--x:2.5%;--y:27.3579%" href="#e-remote-consent" aria-label="2, Waiting for your answer">2</a>
-      <a class="pin" style="--x:2.5%;--y:47.6%" href="#e-remote-controllers" aria-label="3, Who can control this device">3</a>
-      <a class="pin" style="--x:2.5%;--y:57.9947%" href="#e-remote-commands" aria-label="4, Commands this program accepts">4</a>
-      <a class="pin" style="--x:2.5%;--y:63.2579%" href="#e-remote-log" aria-label="5, Recent requests">5</a>
+      <a class="pin" style="--x:4.1667%;--y:43.2684%" href="#e-remote-listening" aria-label="1, Listen to commands from my other devices">1</a>
+      <a class="pin" style="--x:2.5%;--y:17.2368%" href="#e-remote-consent" aria-label="2, Waiting for your answer">2</a>
+      <a class="pin" style="--x:2.5%;--y:55.1%" href="#e-remote-controllers" aria-label="3, Who can control this device">3</a>
+      <a class="pin" style="--x:2.5%;--y:65.4947%" href="#e-remote-commands" aria-label="4, Commands this program accepts">4</a>
+      <a class="pin" style="--x:2.5%;--y:70.7579%" href="#e-remote-log" aria-label="5, Recent requests">5</a>
     </div>
   </figure>
 
   <h2>In this order</h2>
   <ol class="order">
-    <li>Turn on <a href="#e-remote-listening">Listen to commands from my other devices</a> on this PC.</li>
-    <li>Find your other device under <a href="#e-remote-controllers">Who can control this device</a> and allow it.</li>
-    <li>Choose whether the device must ask you before it sends a command.</li>
-    <li>Use <a href="#e-remote-consent">Waiting for your answer</a> to answer a request, or <a href="#e-remote-log">Recent requests</a> to see how it ended.</li>
+    <li>In Control others, pick an online device under Devices you can control; its current state fills in below the picker.</li>
+    <li>Under Commands, press a button or drag a slider to run an action immediately, or open a command ending in .. to fill its fields and Send.</li>
+    <li>List commands such as Broadcasts Show display active items with row buttons so you can stop or act on a row without typing an ID; commands the target does not permit sit disabled under Not allowed on that device.</li>
+    <li>Switch to Who controls this one and turn on <a href="#e-remote-listening">Listen to commands from my other devices</a> on this PC.</li>
+    <li>Allow your other device under <a href="#e-remote-controllers">Who can control this device</a> and choose whether it must ask you before running a command.</li>
+    <li>Answer incoming prompts in <a href="#e-remote-consent">Waiting for your answer</a> or inspect recent activity in <a href="#e-remote-log">Recent requests</a>.</li>
   </ol>
 
   <h2>The elements</h2>
@@ -77,6 +83,8 @@
       <summary><span><span class="name">Who can control this device</span><span class="one">Chooses which of your devices may send commands.</span></span></summary>
       <div class="full">
         <p>Listening must be on and the other device must be signed in to the same account. Allow a device to give it Safe commands with Always allow. Choose No access to take away a kind of command, or Ask each time to approve it on this PC.</p>
+        <p>Every other kind starts at No access. The kind that reads your data lets a device see what plays here, open a saved resource file on this PC by its path and take screenshots.</p>
+        <p>Where the list has a kind for commands that run your terminal text on this PC, grant it only to a device you trust with everything your Windows account can do. The Microsoft Store edition does not have that kind.</p>
         <p>A device that leaves the account or changes its key loses its access.</p>
       </div>
     </details>
@@ -84,12 +92,15 @@
       <summary><span><span class="name">Commands this program accepts</span><span class="one">Lists the commands that another device can ask this player to run.</span></span></summary>
       <div class="full">
         <p>Open the section to see each command and its kind. Commands that always need an answer on this PC say so.</p>
+        <p>Among them are pausing and resuming, the next and previous station, the state and full screen of a window, opening a saved resource file by its full path on this PC, and a screenshot. A screenshot is a picture of the whole screen saved in the screenshot folder of Settings; the other device gets the path of the file, not the picture. It cannot be taken while this PC is locked.</p>
+        <p>A power command that passed the grants shows a countdown on this PC before it runs; anyone present can cancel it, and so can a command from another device.</p>
+        <p>A terminal command, in the editions that have it, runs one command in the Windows command shell under your account, never as administrator. It is stopped when its time limit runs out, when you take the access away or when the app closes. A copy of the app started as administrator does not offer it.</p>
       </div>
     </details>
     <details class="el" id="e-remote-log">
       <summary><span><span class="name">Recent requests</span><span class="one">Shows the newest 20 requests, most recent first.</span></span></summary>
       <div class="full">
-        <p>Open the full log to see all the requests still kept on this PC. The log keeps up to 500 entries. It records what happened and omits the values of the arguments, such as a stream address. The log stays on this PC.</p>
+        <p>Open the full log to see all the requests still kept on this PC. The log keeps up to 500 entries. It records what happened and omits the values of the arguments, such as a stream address. The one exception is the text of a terminal command, which is kept whole, so a secret typed into such a command stays in the log. The log stays on this PC.</p>
       </div>
     </details>
   </div>
@@ -97,10 +108,11 @@
   <h2>Related</h2>
   <ul class="related">
     <li><a href="settings.html"><b>STREAMS Player settings</b><span class="pill">Window</span><small>Where you connect to your exchange server.</small></a></li>
+    <li><a href="https://serzhyale.github.io/StreamsPlayer/guide.html#command-line"><b>The command line</b><span class="pill gold">Guide</span><small>Command-line control and device permissions.</small></a></li>
   </ul>
 
   <footer class="help-foot">
-    <span>Written against STREAMS Player 26.1127.1125, 2026-11-27.</span>
+    <span>Written against STREAMS Player 26.1213.0121, 2026-12-13.</span>
     <a href="index.html">Help index</a>
     <a href="https://serzhyale.github.io/StreamsPlayer/support.html">Ask a question or report a problem</a>
   </footer>

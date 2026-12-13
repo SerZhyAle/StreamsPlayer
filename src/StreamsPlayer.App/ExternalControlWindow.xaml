@@ -2,84 +2,166 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:StreamsPlayer.App"
-        Title="{DynamicResource RemoteControlTitle}" FlowDirection="{DynamicResource UiFlowDirection}"
+        Title="{DynamicResource RemoteControlTitle}" FlowDirection="{DynamicResource UiFlowDirection}" FontSize="{DynamicResource UiFontSize}"
         Width="720" Height="600" MinWidth="560" MinHeight="480" WindowStartupLocation="CenterOwner"
         Background="{DynamicResource WindowBackground}"
-        PreviewKeyDown="Window_PreviewKeyDown" PreviewGotKeyboardFocus="Window_PreviewGotKeyboardFocus">
+        PreviewKeyDown="Window_PreviewKeyDown">
     <Grid Margin="18">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <DockPanel Margin="0,0,0,10">
+        <DockPanel Margin="0,0,0,8">
             <Button x:Name="HelpButton" DockPanel.Dock="Right" Style="{StaticResource HelpGlyphButton}"
                     ToolTip="{DynamicResource HelpTip}" AutomationProperties.Name="{DynamicResource HelpName}" />
             <TextBlock Text="{DynamicResource RemoteControlTitle}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
         </DockPanel>
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+        <!-- STRWIN-0370 / REMOTE-CONTROL 0.20 / WINDOW.md section 4: two views (Control others, Who controls this one). -->
+        <Border Grid.Row="1" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Margin="0,0,0,10">
+            <StackPanel Orientation="Horizontal">
+                <Button x:Name="ViewControlButton" Click="ViewControl_Click" Padding="12,7" Margin="0,0,4,0"
+                        BorderThickness="0,0,0,2" Background="Transparent" Cursor="Hand"
+                        AutomationProperties.AutomationId="view-control"
+                        Content="{DynamicResource RemoteViewControl}" />
+                <Button x:Name="ViewThisButton" Click="ViewThis_Click" Padding="12,7"
+                        BorderThickness="0,0,0,2" Background="Transparent" Cursor="Hand"
+                        AutomationProperties.AutomationId="view-this"
+                        Content="{DynamicResource RemoteViewThis}" />
+            </StackPanel>
+        </Border>
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
             <StackPanel>
-                <Expander Style="{StaticResource SettingsGroup}" IsExpanded="True" local:HelpAnchor.Id="e-remote-listening">
-                    <Expander.Header><TextBlock Text="{DynamicResource RemoteThisDevice}" TextWrapping="Wrap" /></Expander.Header>
-                    <StackPanel>
-                        <local:BooleanOptionRow x:Name="RemoteListeningOption" local:HelpAnchor.Id="e-remote-listening" Caption="{DynamicResource RemoteListening}"
-                                                Explanation="{DynamicResource RemoteListeningNote}" Toggled="Listening_Click" />
-                        <TextBlock x:Name="StateText" TextWrapping="Wrap" Margin="0,8,0,0" />
-                        <TextBlock x:Name="ListeningError" Text="{DynamicResource RemoteSaveFailed}" Visibility="Collapsed" TextWrapping="Wrap" />
-                        <Button x:Name="ExchangeAction" Style="{StaticResource SettingsLinkButton}" Click="ExchangeAction_Click"
-                                HorizontalAlignment="Left" Margin="0,4,0,0" />
-                    </StackPanel>
-                </Expander>
+                <!-- T2 stands above both views while a confirmation is open (WINDOW.md section 4). -->
                 <Expander x:Name="ConsentSection" Style="{StaticResource SettingsGroup}" IsExpanded="True"
-                          Visibility="Collapsed" local:HelpAnchor.Id="e-remote-consent">
+                          Visibility="Collapsed" local:HelpAnchor.Id="e-remote-consent"
+                          AutomationProperties.AutomationId="t2">
                     <Expander.Header><TextBlock Text="{DynamicResource RemoteWaiting}" TextWrapping="Wrap" /></Expander.Header>
                     <StackPanel>
                         <TextBlock x:Name="ConsentTitle" FontWeight="SemiBold" TextWrapping="Wrap" />
                         <TextBlock x:Name="ConsentCommand" TextWrapping="Wrap" />
+                        <TextBox x:Name="ConsentTerminalBox" IsReadOnly="True" FlowDirection="LeftToRight" TextWrapping="Wrap"
+                                 MaxHeight="200" VerticalScrollBarVisibility="Auto" Visibility="Collapsed" Margin="0,4,0,4"
+                                 AutomationProperties.Name="{DynamicResource RemoteTerminalText}" />
                         <TextBlock x:Name="ConsentKind" TextWrapping="Wrap" />
                         <TextBlock x:Name="ConsentCountdown" TextWrapping="Wrap" />
                         <WrapPanel Margin="0,4,0,0">
-                            <Button x:Name="AllowButton" Style="{StaticResource ConfirmAnswerGlyphButton}" Content="{DynamicResource RemotePromptAllow}"
-                                    Click="Allow_Click" Margin="0,0,8,0" />
                             <Button x:Name="DeclineButton" Style="{StaticResource CancelAnswerGlyphButton}" Content="{DynamicResource RemotePromptDecline}"
-                                    Click="Decline_Click" />
+                                    AutomationProperties.AutomationId="decline" Click="Decline_Click" />
+                            <Button x:Name="AllowButton" Style="{StaticResource ConfirmAnswerGlyphButton}" Content="{DynamicResource RemotePromptAllow}"
+                                    AutomationProperties.AutomationId="allow" Click="Allow_Click" />
                         </WrapPanel>
                     </StackPanel>
                 </Expander>
-                <Expander x:Name="ControllersSection" Style="{StaticResource SettingsGroup}" IsExpanded="True" local:HelpAnchor.Id="e-remote-controllers">
-                    <Expander.Header><TextBlock Text="{DynamicResource RemoteControllersTitle}" TextWrapping="Wrap" /></Expander.Header>
-                    <StackPanel>
-                        <TextBlock x:Name="ControllersState" TextWrapping="Wrap" />
-                        <StackPanel x:Name="ControllersList" />
-                    </StackPanel>
-                </Expander>
-                <Expander x:Name="CommandsSection" Style="{StaticResource SettingsGroup}" local:HelpAnchor.Id="e-remote-commands">
-                    <Expander.Header><TextBlock Text="{DynamicResource RemoteCommandsTitle}" TextWrapping="Wrap" /></Expander.Header>
-                    <ItemsControl x:Name="CommandsList">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,3" /></DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </Expander>
-                <Expander x:Name="LogSection" Style="{StaticResource SettingsGroup}" IsExpanded="True" local:HelpAnchor.Id="e-remote-log">
-                    <Expander.Header><TextBlock Text="{DynamicResource RemoteLogTitle}" TextWrapping="Wrap" /></Expander.Header>
-                    <StackPanel>
-                        <ItemsControl x:Name="RecentRequests">
+
+                <StackPanel x:Name="ControlViewPanel" AutomationProperties.AutomationId="view-control-panel">
+                    <Expander x:Name="DevicesSection" Style="{StaticResource SettingsGroup}" IsExpanded="True"
+                              AutomationProperties.AutomationId="c1">
+                        <Expander.Header><TextBlock Text="{DynamicResource RemoteDevicesTitle}" TextWrapping="Wrap" /></Expander.Header>
+                        <StackPanel>
+                            <TextBlock x:Name="DevicesEmpty" Text="{DynamicResource RemoteDevicesEmpty}" TextWrapping="Wrap"
+                                       AutomationProperties.AutomationId="c1-empty" />
+                            <ComboBox x:Name="DevicePicker" HorizontalAlignment="Stretch"
+                                      SelectionChanged="DevicePicker_SelectionChanged"
+                                      AutomationProperties.Name="{DynamicResource RemoteDevicePickerName}" />
+                            <TextBlock x:Name="DeviceStateLine" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="Collapsed"
+                                       AutomationProperties.LiveSetting="Polite" />
+                        </StackPanel>
+                    </Expander>
+                    <Expander x:Name="ChosenSection" Style="{StaticResource SettingsGroup}" IsExpanded="True" Visibility="Collapsed"
+                              AutomationProperties.AutomationId="c2">
+                        <Expander.Header><TextBlock Text="{DynamicResource RemoteChosenTitle}" TextWrapping="Wrap" /></Expander.Header>
+                        <StackPanel>
+                            <TextBlock x:Name="ChosenLoading" Text="{DynamicResource RemoteAnswerWaiting}" TextWrapping="Wrap"
+                                       Visibility="Collapsed" AutomationProperties.AutomationId="waiting" />
+                            <TextBlock x:Name="ChosenError" TextWrapping="Wrap" Visibility="Collapsed" />
+                            <StackPanel x:Name="PanelGroupsHost" />
+                            <Expander x:Name="NotAllowedSection" IsExpanded="False" Visibility="Collapsed" Margin="0,8,0,0"
+                                      AutomationProperties.AutomationId="not-allowed-there">
+                                <Expander.Header><TextBlock x:Name="NotAllowedHeader" TextWrapping="Wrap" /></Expander.Header>
+                                <WrapPanel x:Name="NotAllowedList" Margin="0,6,0,0" />
+                            </Expander>
+                        </StackPanel>
+                    </Expander>
+                    <Expander x:Name="SentSection" Style="{StaticResource SettingsGroup}" IsExpanded="False"
+                              AutomationProperties.AutomationId="c3">
+                        <Expander.Header><TextBlock Text="{DynamicResource RemoteSentTitle}" TextWrapping="Wrap" /></Expander.Header>
+                        <StackPanel>
+                            <TextBlock x:Name="SentEmpty" Text="{DynamicResource RemoteSentEmpty}" TextWrapping="Wrap"
+                                       AutomationProperties.AutomationId="c3-empty" />
+                            <ItemsControl x:Name="SentList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,3" /></DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Expander>
+                </StackPanel>
+
+                <StackPanel x:Name="ThisDeviceViewPanel" Visibility="Collapsed" AutomationProperties.AutomationId="view-this-panel">
+                    <Expander Style="{StaticResource SettingsGroup}" IsExpanded="True" local:HelpAnchor.Id="e-remote-listening"
+                              AutomationProperties.AutomationId="t1">
+                        <Expander.Header><TextBlock Text="{DynamicResource RemoteThisDevice}" TextWrapping="Wrap" /></Expander.Header>
+                        <StackPanel>
+                            <local:BooleanOptionRow x:Name="RemoteListeningOption" local:HelpAnchor.Id="e-remote-listening" Caption="{DynamicResource RemoteListening}"
+                                                    Explanation="{DynamicResource RemoteListeningNote}" Toggled="Listening_Click" />
+                            <TextBlock x:Name="StateText" TextWrapping="Wrap" Margin="0,8,0,0" />
+                            <TextBlock x:Name="ListeningError" Text="{DynamicResource RemoteSaveFailed}" Visibility="Collapsed" TextWrapping="Wrap"
+                                       AutomationProperties.AutomationId="save-failed" />
+                            <local:LinkButton x:Name="ExchangeAction" Style="{StaticResource SettingsLinkButton}" Click="ExchangeAction_Click"
+                                    HorizontalAlignment="Left" Margin="0,4,0,0" />
+                        </StackPanel>
+                    </Expander>
+                    <Expander x:Name="ControllersSection" Style="{StaticResource SettingsGroup}" IsExpanded="True" local:HelpAnchor.Id="e-remote-controllers"
+                              AutomationProperties.AutomationId="t3">
+                        <Expander.Header><TextBlock Text="{DynamicResource RemoteControllersTitle}" TextWrapping="Wrap" /></Expander.Header>
+                        <StackPanel>
+                            <TextBlock x:Name="ControllersState" TextWrapping="Wrap" />
+                            <StackPanel x:Name="ControllersList" />
+                        </StackPanel>
+                    </Expander>
+                    <Expander x:Name="CommandsSection" Style="{StaticResource SettingsGroup}" local:HelpAnchor.Id="e-remote-commands"
+                              AutomationProperties.AutomationId="t4">
+                        <Expander.Header><TextBlock Text="{DynamicResource RemoteCommandsTitle}" TextWrapping="Wrap" /></Expander.Header>
+                        <ItemsControl x:Name="CommandsList">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,3" /></DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <TextBlock x:Name="LogEmpty" Text="{DynamicResource RemoteLogEmpty}" TextWrapping="Wrap" />
-                        <Button x:Name="OpenLogButton" Style="{StaticResource SettingsLinkButton}" Content="{DynamicResource RemoteOpenLog}"
-                                Click="OpenLog_Click" HorizontalAlignment="Left" Margin="0,4,0,0" />
-                        <TextBox x:Name="FullLog" IsReadOnly="True" Visibility="Collapsed" MaxHeight="240"
-                                 TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
-                                 AutomationProperties.Name="{DynamicResource RemoteOpenLog}" />
-                    </StackPanel>
-                </Expander>
+                    </Expander>
+                    <Expander x:Name="LogSection" Style="{StaticResource SettingsGroup}" IsExpanded="True" local:HelpAnchor.Id="e-remote-log"
+                              AutomationProperties.AutomationId="t5">
+                        <Expander.Header><TextBlock Text="{DynamicResource RemoteLogTitle}" TextWrapping="Wrap" /></Expander.Header>
+                        <StackPanel>
+                            <ItemsControl x:Name="RecentRequests">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,3" /></DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock x:Name="LogEmpty" Text="{DynamicResource RemoteLogEmpty}" TextWrapping="Wrap"
+                                       AutomationProperties.AutomationId="t5-empty" />
+                            <local:LinkButton x:Name="RefusalOptInButton" Style="{StaticResource SettingsLinkButton}" Content="{DynamicResource RemoteOptInOfferButton}"
+                                    Click="RefusalOptIn_Click" HorizontalAlignment="Left" Margin="0,4,0,0" Visibility="Collapsed" />
+                            <local:LinkButton x:Name="OpenLogButton" Style="{StaticResource SettingsLinkButton}" Content="{DynamicResource RemoteOpenLog}"
+                                    AutomationProperties.AutomationId="open-log" Click="OpenLog_Click" HorizontalAlignment="Left" Margin="0,4,0,0" />
+                            <!-- STRWIN-0342: the log holds command text as it ran, so it is read left to right. -->
+                            <TextBox x:Name="FullLog" IsReadOnly="True" Visibility="Collapsed" MaxHeight="240"
+                                     FlowDirection="LeftToRight" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                                     AutomationProperties.Name="{DynamicResource RemoteOpenLog}" />
+                        </StackPanel>
+                    </Expander>
+                </StackPanel>
             </StackPanel>
         </ScrollViewer>
-        <Button Grid.Row="2" Style="{StaticResource CloseAnswerGlyphButton}" Content="{DynamicResource RemoteClose}"
-                Click="Close_Click" HorizontalAlignment="Right" Margin="0,10,0,0" />
+        <DockPanel Grid.Row="3" Margin="0,10,0,0">
+            <Button DockPanel.Dock="Right" Style="{StaticResource CloseAnswerGlyphButton}" Content="{DynamicResource RemoteClose}"
+                    AutomationProperties.AutomationId="close" Click="Close_Click" />
+            <local:LinkButton DockPanel.Dock="Left" Style="{StaticResource SettingsLinkButton}" Click="Guide_Click"
+                    HorizontalAlignment="Left" VerticalAlignment="Center"
+                    ToolTip="{DynamicResource DocumentationTip}"
+                    AutomationProperties.Name="{DynamicResource Documentation}"
+                    Content="{DynamicResource Documentation}" />
+        </DockPanel>
     </Grid>
 </Window>

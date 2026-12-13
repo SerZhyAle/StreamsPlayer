@@ -16,14 +16,19 @@ internal static class ExchangeFailures
     /// </summary>
     internal static ExchangeFailureRow Of(Exception exception, bool connectionOpen)
     {
-        if (exception is ExchangeCertificateException)
+        if (exception is ExchangeCertificateException certificate)
         {
-            return ExchangeFailureRows.CertificateChanged;
+            return certificate.FailureRow ?? ExchangeFailureRows.CertificateChanged;
         }
 
         if (exception is ExchangeTlsFailedException)
         {
             return ExchangeFailureRows.TlsFailed;
+        }
+
+        if (exception is ExchangeHandshakeDroppedException)
+        {
+            return ExchangeFailureRows.Unanswered;
         }
 
         return connectionOpen ? ExchangeFailureRows.Unanswered : ExchangeFailureRows.Unreachable;

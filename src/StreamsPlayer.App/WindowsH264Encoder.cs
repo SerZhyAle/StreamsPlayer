@@ -53,11 +53,11 @@ internal sealed class WindowsH264Encoder : IDisposable
         }
     }
 
-    internal IReadOnlyList<(byte[] Bytes, long Time, bool Keyframe)> Encode(byte[] nv12, long time)
+    internal IReadOnlyList<(byte[] Bytes, long Time, bool Keyframe)> Encode(byte[] nv12, long time, bool forceKeyframe = false)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (nv12.Length != _frameBytes) throw new ArgumentException("Unexpected video frame size.", nameof(nv12));
-        if (time - _lastForced >= 18_000_000)
+        if (forceKeyframe || time - _lastForced >= 18_000_000)
         {
             SetCodec("398c1b98-8353-475a-9ef2-8f265d260345", (uint)1);
             _lastForced = time;

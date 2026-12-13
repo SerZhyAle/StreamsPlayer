@@ -119,6 +119,7 @@ public static class AppCommandCaller
 
         var text = new StringBuilder();
         text.Append(AppCommandMessages.Product).Append(" commands (command set ").Append(manifest.CliVersion).AppendLine("):");
+        text.AppendLine(AppCommandMessages.AuthorLine);
         var width = manifest.Commands.Max(command => command.Name.Length) + 2;
         foreach (var command in manifest.Commands)
         {

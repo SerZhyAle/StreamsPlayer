@@ -11,278 +11,186 @@ namespace StreamsPlayer.Core.Tests;
 /// </summary>
 public sealed class DesktopUxConformanceTests
 {
-    /// <summary>
-    /// Every event handler the Settings markup may name, and why each one is allowed. A new handler
-    /// fails this gate until it is added here with its reason.
-    /// </summary>
-    private static readonly IReadOnlyDictionary<string, string> SettingsHandlers = new Dictionary<string, string>(StringComparer.Ordinal)
-    {
-        ["LanguageBox_SelectionChanged"] = "applies the language choice on touch",
-        ["ExchangeEnroll_Click"] = "explicitly enrolls with a one-use proof and approved certificate",
-        ["DriveSignIn_Click"] = "explicitly starts the single-scope Google consent flow in the system browser",
-        ["DriveSignOut_Click"] = "explicitly forgets and revokes the optional Google grant, preserving imported channels",
-        ["DriveCancel_Click"] = "cancels the browser sign-in operation without retaining a grant",
-        ["ExchangeEnabled_Click"] = "enables or disables the enrolled source on touch",
-        ["ExchangeAutoAcceptCasts_Click"] = "applies the auto-accept cast setting on touch",
-        ["ExchangeTrust_Click"] = "explicitly confirms a certificate replacement",
-        ["ExchangeForget_Click"] = "explicitly removes the account after confirmation",
-        ["ExchangeImportString_Click"] = "opens the paste/type editor without connecting",
-        ["ExchangeSettingsSave_Click"] = "explicitly saves the chosen groups on the server as the STANDARD after confirmation",
-        ["ExchangeSettingsRead_Click"] = "explicitly reads the STANDARD from the server and overwrites the chosen local groups after confirmation",
-        ["ExchangeImportFile_Click"] = "reads a bounded file and fills the form without connecting",
-        ["ExchangeReadString_Click"] = "parses the typed string and fills the form without connecting",
-        ["ExchangeImportQrFile_Click"] = "reads a bounded picture file and fills the form without connecting",
-        ["ExchangeImportQrClipboard_Click"] = "reads the clipboard's picture and fills the form without connecting",
-        ["ExchangeImportCamera_Click"] = "opens the camera scan window; a connection string it reads fills the form and never connects (SP-0229)",
-        ["ExchangeChangePassword_Click"] = "opens the change-password dialog; nothing is sent until the dialog's own confirmation",
-        ["ExchangeDiagnose_Click"] = "opens the connection check dialog; the check runs only inside it, on this press (SP-0225)",
-        ["ExchangeEndpoint_TextChanged"] = "discards the imported pin after an endpoint edit; commits nothing",
-        ["ExchangeCancel_Click"] = "cancels the current join before any further enrollment work",
-        ["BroadcastAllowed_Click"] = "applies the broadcast permission on touch; the consent gate itself is the Settings value (SP-0217)",
-        ["BroadcastStartWithApp_Click"] = "applies the start-with-application setting on touch",
-        ["BroadcastLan_Click"] = "applies the LAN listening opt-in on touch",
-        ["BroadcastLanPort_LostFocus"] = "applies a completed LAN port edit when focus leaves; invalid text commits nothing",
-        ["BroadcastLanPort_KeyDown"] = "Enter completes the LAN port edit the same way; any other key commits nothing",
-        ["BroadcastCap_TextChanged"] = "applies the listener cap as it is typed; invalid text commits nothing",
-        ["BroadcastQuality_Changed"] = "applies the audio quality choices on touch",
-        ["BroadcastOpenWindow_Click"] = "closes Settings and opens the broadcast window, where a source is started - the second consent step (SP-0252)",
-        ["BroadcastLinkChoice_Changed"] = "applies the link password choice on touch; with a broadcast live the previous password stops working (LIVE-BROADCAST item R)",
-        ["BroadcastLinkSave_Click"] = "saves the typed link password to the platform secret store - an explicit act, never on typing",
-        ["BroadcastLinkRenew_Click"] = "makes a new link password for the live broadcasts - an explicit act",
-        ["ThemeBox_SelectionChanged"] = "applies the theme choice on touch",
-        ["TileSizeBox_SelectionChanged"] = "applies the tile size on touch",
-        ["InterfaceSizeBox_SelectionChanged"] = "applies the interface size on touch; only an explicit choice resizes anything (SP-0231, UI-SIZING 2.1)",
-        ["InputProfileBox_SelectionChanged"] = "applies the input profile on touch; never inferred from an input event (SP-0231, UI-SIZING 2.1)",
-        ["AnimatedBackdropOption_Toggled"] = "applies the animated backdrop setting on touch; raised for a user's activation only (SP-0231, BOOLEAN-OPTION)",
-        ["AcceptsRestrictedCommandsOption_Toggled"] = "applies the let-other-programs-ask setting on touch; a reversible boolean whose off state takes effect at once (SP-0271, BOOLEAN-OPTION)",
-        ["HideAdultContentCheckBox_Click"] = "applies the adult content filter on touch",
-        ["UpdatePreviewsCheckBox_Click"] = "applies the thumbnail preview update setting on touch",
-        ["KeepAwakeCheckBox_Click"] = "applies the keep awake setting on touch",
-        ["SystemMediaControlsCheckBox_Click"] = "applies the system media controls setting on touch",
-        ["ResumePlaybackCheckBox_Click"] = "applies the resume playback setting on touch",
-        ["VideoBackendBox_SelectionChanged"] = "applies the video backend choice on touch",
-        ["VideoComponentsInstall_Click"] = "operation button to install FlyleafLib components",
-        ["VideoComponentsRemove_Click"] = "operation button to remove FlyleafLib components",
-        ["FrameFolderBrowse_Click"] = "edits the capture folder",
-        ["FrameFolderReset_Click"] = "resets the capture folder",
-        ["FrameFolderOpen_Click"] = "opens the folder in Explorer and changes nothing",
-        ["ImportCatalogFromFile_Click"] = "operation button to import catalog archive",
-        ["ApplyCatalogSnapshot_Click"] = "operation button to apply bundled catalog snapshot",
-        ["DeleteDownloaded_Click"] = "operation button with confirmation to delete downloaded catalog streams",
-        ["DeleteImportedCatalog_Click"] = "operation button with confirmation to delete imported catalog streams",
-        ["ImportFromFile_Click"] = "operation button to import playlist from file",
-        ["ImportFromUrl_Click"] = "operation button to import playlist from URL",
-        ["ExportAll_Click"] = "operation button to export all user channels",
-        ["ExportPinned_Click"] = "operation button to export pinned channels",
-        ["ManageHidden_Click"] = "operation button to manage hidden channels",
-        ["TvScheduleDownload_Click"] = "operation button with confirmation to download TV schedule",
-        ["TvScheduleRemove_Click"] = "operation button with confirmation to remove TV schedule",
-        ["SendLogs_Click"] = "operation button for diagnostic log report",
-        ["OpenLink_Click"] = "opens a web page and changes nothing",
-        ["VideoComponentsCancel_Click"] = "cancels ongoing components download",
-        ["AudioDeviceBox_SelectionChanged"] = "applies the audio output device choice on touch",
-        ["AudioChannelBox_SelectionChanged"] = "applies the audio channel mode on touch",
-        ["NavList_SelectionChanged"] = "switches the visible settings page; private navigation context, commits nothing (SP-0191)",
-        ["NavDrawerButton_Click"] = "opens or closes the narrow layout's navigation drawer; commits nothing (SP-0231, SETTINGS-NAVIGATION 2.6)",
-        ["RemoteListening_Click"] = "turns listening for remote commands on or off on touch; the row then shows the saved value (STRWIN-0303)",
-        ["OpenExternalControl_Click"] = "closes Settings and opens the external control window; commits nothing (STRWIN-0303)",
-        ["SettingsSearch_TextChanged"] = "filters the settings search inventory; private navigation, commits nothing (SP-0191, WINDOWS-UI 3.5)",
-        ["SettingsSearchBox_KeyDown"] = "lets Escape leave the search before the window and Enter activate a result (SP-0191)",
-        ["SearchResultsList_KeyDown"] = "keyboard activation of a search result (Enter/Space) and Escape back to the search box (SP-0191, WINDOWS-UI 3.4/3.5)",
-        ["SearchResultsList_Click"] ="navigates to the chosen setting: page, expanded group, scrolled and focused editor (SP-0191, WINDOWS-UI 3.4)",
-        ["SettingsExpandAll_Click"] = "changes group visibility only; commits nothing (SP-0191, WINDOWS-UI 2.3)",
-        ["SettingsCollapseAll_Click"] = "changes group visibility only; commits nothing (SP-0191, WINDOWS-UI 2.3)",
-        ["Window_KeyDown"] = "closes the settings window on Escape key"
-    };
-
-    private static readonly HashSet<string> EventAttributes = new(StringComparer.Ordinal)
-    {
-        "Click", "Checked", "Unchecked", "SelectionChanged", "TextChanged", "ValueChanged",
-        "MouseDoubleClick", "MouseLeftButtonUp", "PreviewMouseLeftButtonUp", "KeyDown", "PreviewKeyDown",
-        "LostFocus", "DropDownClosed", "Toggled"
-    };
-
-    private static readonly HashSet<string> ValueChangingEvents = new(StringComparer.Ordinal)
-    {
-        "SelectionChanged", "TextChanged", "ValueChanged", "Checked", "Unchecked", "Toggled"
-    };
-
-    private static readonly HashSet<string> IrreversibleHandlers = new(StringComparer.Ordinal)
-    {
-        "DeleteDownloaded_Click",
-        "DeleteImportedCatalog_Click",
-        "TvScheduleRemove_Click",
-        "ExchangeForget_Click"
-    };
-
     [Fact]
     public void TheSettingsWindowNamesOnlyDeclaredHandlersAndAttachesNoIrreversibleActionToValueControls()
     {
-        var markup = SettingsMarkup();
-        var problems = new List<string>();
-        var handlers = 0;
-
-        foreach (var element in markup.Descendants())
+        var session = AppSourceFile.LoadAll("KitSettingsSession.cs").Single();
+        foreach (var helper in new[] { "BoolRow(", "ChoiceRow(", "TextRow(" })
         {
-            foreach (var attribute in element.Attributes().Where(attribute => EventAttributes.Contains(attribute.Name.LocalName)))
+            var start = session.Text.IndexOf(helper, StringComparison.Ordinal);
+            Assert.True(start >= 0, $"KitSettingsSession.cs no longer declares {helper}.");
+            var end = session.Text.IndexOf(";", start, StringComparison.Ordinal);
+            Assert.Contains("Apply = ApplyMode.AtOnce", session.Text[start..end], StringComparison.Ordinal);
+        }
+
+        var pages = AppSourceFile.LoadAll("KitSettings*Page*.cs");
+        Assert.NotEmpty(pages);
+        var irreversibleTokens = new[]
+        {
+            "ToolsAction.DeleteDownloaded",
+            "ToolsAction.DeleteImportedCatalog",
+            "ToolsAction.ClearBroadcastDatabase",
+            "ToolsAction.RemoveTvSchedule",
+            "ToolsAction.RemoveVideoComponents",
+            "ForgetExchangeAsync",
+            "DriveSignOutAsync"
+        };
+
+        var foundIrreversible = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var file in pages)
+        {
+            foreach (Match valueStart in Regex.Matches(file.Masked, @"\b(?:AsyncBoolRow|BoolRow|AsyncChoiceRow|ChoiceRow|TextRow)\s*\("))
             {
-                handlers++;
-                if (!SettingsHandlers.ContainsKey(attribute.Value))
+                var valueCall = BalancedCall(file.Masked, valueStart.Index + valueStart.Length - 1);
+                foreach (var token in irreversibleTokens)
                 {
-                    problems.Add(
-                        $"SettingsWindow.xaml:{((IXmlLineInfo)attribute).LineNumber}: {attribute.Name.LocalName}=\"{attribute.Value}\" " +
-                        "is not on the list of declared settings handlers.");
+                    Assert.DoesNotContain(token, valueCall, StringComparison.Ordinal);
+                }
+            }
+
+            foreach (var token in irreversibleTokens)
+            {
+                if (!file.Text.Contains(token, StringComparison.Ordinal))
+                {
+                    continue;
                 }
 
-                if (ValueChangingEvents.Contains(attribute.Name.LocalName) && IrreversibleHandlers.Contains(attribute.Value))
+                foundIrreversible.Add(token);
+                var matchedDestructive = false;
+                foreach (Match cmdStart in Regex.Matches(file.Text, @"(?:ToolsActionRow|ToolsActionCommand|KitSettingsSession\.Command)\s*\("))
                 {
-                    problems.Add(
-                        $"SettingsWindow.xaml:{((IXmlLineInfo)attribute).LineNumber}: {attribute.Name.LocalName}=\"{attribute.Value}\" " +
-                        "attaches an irreversible operation to a value control. Irreversible actions must be explicit buttons with confirmations.");
+                    var call = BalancedCall(file.Text, cmdStart.Index + cmdStart.Length - 1);
+                    if (call.Contains(token, StringComparison.Ordinal))
+                    {
+                        Assert.Contains("CommandRank.Destructive", call, StringComparison.Ordinal);
+                        matchedDestructive = true;
+                        break;
+                    }
                 }
+
+                Assert.True(matchedDestructive, $"{file.Name}: {token} is not inside a ToolsActionRow/Command.");
             }
         }
 
-        Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
-        Assert.True(handlers >= SettingsHandlers.Count, $"Only {handlers} handlers were found in the Settings markup.");
+        Assert.Equal(irreversibleTokens.Length, foundIrreversible.Count);
+    }
+
+    private static string BalancedCall(string text, int openParen)
+    {
+        var depth = 0;
+        for (var i = openParen; i < text.Length; i++)
+        {
+            if (text[i] == '(') depth++;
+            else if (text[i] == ')' && --depth == 0) return text[openParen..(i + 1)];
+        }
+
+        throw new InvalidOperationException("Unbalanced call parentheses.");
     }
 
     [Fact]
     public void TheSettingsWindowMapsEscapeAndHasNoSaveOrCancel()
     {
-        var markup = SettingsMarkup();
-        // APP-BEHAVIOUR rule 1 / APP-SETTINGS rule 4: Escape is mapped to close the window.
-        Assert.Equal("Window_KeyDown", markup.Root?.Attribute("KeyDown")?.Value);
+        var shell = AppSourceFile.LoadAll("KitSettingsShell.cs").Single().Text;
+        // APP-BEHAVIOUR rule 1 / APP-SETTINGS rule 4: KitWindow (WindowKind.Shell) maps Escape to close and delegates close guard via MayClose.
+        Assert.Contains("Kind = WindowKind.Shell", shell, StringComparison.Ordinal);
+        Assert.Contains("MayClose = session.CanClose", shell, StringComparison.Ordinal);
 
         // SP-0188: Save and Cancel are eliminated; all reversible settings apply immediately on touch.
-        Assert.DoesNotContain(markup.Descendants(), element => element.Attribute("Click")?.Value == "Save_Click");
-        Assert.DoesNotContain(markup.Descendants(), element => element.Attribute("Click")?.Value == "Cancel_Click");
+        foreach (var file in AppSourceFile.LoadAll("KitSettings*.cs"))
+        {
+            Assert.DoesNotContain("Save_Click", file.Text, StringComparison.Ordinal);
+            Assert.DoesNotContain("Cancel_Click", file.Text, StringComparison.Ordinal);
+        }
     }
 
     /// <summary>
     /// SP-0191: <c>APP-SETTINGS</c> rule 2, read statically - About is the last destination of the
-    /// settings navigation, in the same place in every language. The check reads the declared
-    /// automation names, which are resource references, so it cannot drift with a retranslation.
-    /// The navigation is a list box since the WINDOWS-UI rework; the declaration is what matters,
-    /// never the control class.
+    /// settings navigation, in the same place in every language.
     /// </summary>
     [Fact]
     public void TheSettingsNavigationEndsWithAbout()
     {
-        var markup = SettingsMarkup();
-        var pages = markup.Descendants()
-            .Where(element => element.Name.LocalName == "ListBoxItem")
-            .Select(element => element.Attribute("AutomationProperties.Name")?.Value)
+        var shell = AppSourceFile.LoadAll("KitSettingsShell.cs").Single().Text;
+        var pages = Regex.Matches(shell, @"RailIndex:\s*\d+,\s*PersistedIndex:\s*\d+,\s*""(?<key>[^""]+)""")
+            .Select(match => match.Groups["key"].Value)
             .ToList();
 
-        Assert.True(pages.Count >= 2, "The settings navigation has no pages.");
-        Assert.Equal("{DynamicResource SettingsAbout}", pages.Last());
-        Assert.Equal(pages.Count, pages.Distinct().Count());
+        Assert.True(pages.Count >= 8, "The kit settings navigation has fewer than 8 pages.");
+        Assert.Equal("SettingsAbout", pages.Last());
+        Assert.Equal(pages.Count, pages.Distinct(StringComparer.Ordinal).Count());
     }
 
     /// <summary>
-    /// SP-0211: <c>APP-SETTINGS</c> rule 7 and <c>ICON-RENDER</c> section 3 rule 5, read statically - the
-    /// settings window sets the 28 px pointer floor on the controls whose painted part is smaller (the check
-    /// box, the combo box, a navigation row) and carries no inline <c>Hyperlink</c>, whose target is one line
-    /// of text. A link that opens a page is a button with the floor. The driven run
-    /// (<c>temp/SP-0211/measure.ps1</c>) is what measures the result; this keeps it from being undone.
+    /// SP-0211 / SP-0231 (<c>UI-SIZING</c> 1.5): the settings window uses kit metrics from <c>UiProfileService</c>
+    /// and carries no inline <c>Hyperlink</c>.
     /// </summary>
     [Fact]
     public void TheSettingsWindowSetsThePointerHitTargetFloorAndHasNoInlineLinks()
     {
-        var markup = SettingsMarkup();
-        const string floor = "28";
+        var host = AppSourceFile.LoadAll("StreamsPlayerKitHost.cs").Single().Text;
+        Assert.Contains("KitMetrics.ForProfile(Profile, UiProfileService.Current.Scale, UiProfileService.TextScale)", host, StringComparison.Ordinal);
 
-        bool SetsFloorIn(XDocument document, Func<XElement, bool> owner) => document.Descendants()
-            .Where(owner)
+        var application = XDocument.Parse(Assert.Single(AppSourceFile.LoadAll("App.xaml")).Text, LoadOptions.SetLineInfo);
+        var setsTarget = application.Descendants()
+            .Where(style => style.Name.LocalName == "Style" && style.Attribute(XName.Get("Key", "http://schemas.microsoft.com/winfx/2006/xaml"))?.Value == "SettingsLinkButton")
             .SelectMany(element => element.Descendants())
             .Any(setter => setter.Name.LocalName == "Setter"
                 && setter.Attribute("Property")?.Value == "MinHeight"
-                && setter.Attribute("Value")?.Value == floor);
-        bool SetsFloor(Func<XElement, bool> owner) => SetsFloorIn(markup, owner);
+                && setter.Attribute("Value")?.Value == "{DynamicResource UiTargetHeight}");
+        Assert.True(setsTarget, "The settings link button does not set MinHeight from UiTargetHeight.");
 
-        Assert.True(SetsFloor(style => style.Name.LocalName == "Style" && style.Attribute("TargetType")?.Value == "CheckBox"),
-            "The settings window's CheckBox style does not set MinHeight 28.");
-        Assert.True(SetsFloor(style => style.Name.LocalName == "Style" && style.Attribute("TargetType")?.Value == "ComboBox"),
-            "The settings window's ComboBox style does not set MinHeight 28.");
-        // SP-0231 (SETTINGS-NAVIGATION 2.2): the navigation row left the literal floor for the shared token -
-        // UiNavRowHeight, 32 at Standard and 48 on the touch profile, both at or above the floor the token
-        // resolver owns. The token declaration itself is held by UiFoundationGateTests.
-        Assert.True(markup.Descendants()
-                .Where(style => style.Name.LocalName == "Style" && style.Attribute("TargetType")?.Value == "ListBoxItem")
-                .SelectMany(style => style.Descendants())
-                .Any(setter => setter.Name.LocalName == "Setter"
-                    && setter.Attribute("Property")?.Value == "MinHeight"
-                    && setter.Attribute("Value")?.Value == "{DynamicResource UiNavRowHeight}"),
-            "The navigation row style does not set MinHeight from the UiNavRowHeight token.");
-        // SP-0222: the link style is shared (App.xaml), because the broadcast list and both password prompts carry
-        // the media-exchange link too and could not open while only the settings window defined it.
-        var application = XDocument.Parse(Assert.Single(AppSourceFile.LoadAll("App.xaml")).Text, LoadOptions.SetLineInfo);
-        Assert.True(SetsFloorIn(application, style => style.Name.LocalName == "Style" && style.Attribute(XName.Get("Key", "http://schemas.microsoft.com/winfx/2006/xaml"))?.Value == "SettingsLinkButton"),
-            "The settings link button does not set MinHeight 28.");
-        Assert.DoesNotContain(markup.Descendants(), element => element.Name.LocalName == "Style"
-            && element.Attribute(XName.Get("Key", "http://schemas.microsoft.com/winfx/2006/xaml"))?.Value == "SettingsLinkButton");
-        Assert.DoesNotContain(markup.Descendants(), element => element.Name.LocalName == "Hyperlink");
+        foreach (var file in AppSourceFile.LoadAll("KitSettings*.cs"))
+        {
+            Assert.DoesNotContain("new Hyperlink", file.Masked, StringComparison.Ordinal);
+        }
     }
 
     /// <summary>
     /// SP-0191: every collapsible settings group carries a stable internal ID (<c>WINDOWS-UI</c>
-    /// section 3.3) - the key the group's expansion and the page viewport are remembered by. A group
-    /// without one cannot be restored, and a duplicate would make two groups share one memory.
+    /// section 3.3) - the key the group's expansion and the page viewport are remembered by.
     /// </summary>
     [Fact]
     public void EverySettingsGroupHasAStableUniqueId()
     {
-        var markup = SettingsMarkup();
-        var ids = markup.Descendants()
-            .Where(element => element.Name.LocalName == "Expander")
-            .Select(element => element.Attributes()
-                .Single(attribute => attribute.Name.LocalName == "SettingsUiProperties.GroupId").Value)
-            .ToList();
+        var ids = new List<string>();
+        foreach (var file in AppSourceFile.LoadAll("KitSettings*Page*.cs"))
+        {
+            foreach (Match match in Regex.Matches(file.Text, @"KitSettingsSession\.(?:Static)?Group\(\s*""(?<id>[^""]+)"""))
+            {
+                ids.Add(match.Groups["id"].Value);
+            }
 
-        Assert.NotEmpty(ids);
+            foreach (Match match in Regex.Matches(file.Text, @"new\(\s*""(?<id>(?:library\.exchange\.details|exchange\.guests))"""))
+            {
+                ids.Add(match.Groups["id"].Value);
+            }
+
+            foreach (Match match in Regex.Matches(file.Text, @"BuildFolderGroup\([\s\S]*?""(?<id>files\.[^""]+)"""))
+            {
+                ids.Add(match.Groups["id"].Value);
+            }
+        }
+
+        Assert.True(ids.Count >= 20, $"Only {ids.Count} kit settings group IDs were found.");
         Assert.DoesNotContain(ids, string.IsNullOrEmpty);
-        Assert.Equal(ids.Count, ids.Distinct().Count());
+        Assert.Equal(ids.Count, ids.Distinct(StringComparer.Ordinal).Count());
     }
 
     /// <summary>
-    /// SP-0191: a value row (<c>WINDOWS-UI</c> section 4) is a two-column grid - caption and hint in
-    /// the leading column, the editor in the trailing one. A child left without a column attribute
-    /// lands in column 0 and draws over the caption, which no compiler or binding error reports; the
-    /// first audit found eight editors placed that way.
+    /// SP-0191: kit settings pages declare rows via <c>KitSettingsSession</c> model helpers
+    /// (<c>SettingRow</c> aligned in <c>Sza.UiKit</c>), leaving zero legacy <c>ValueRow</c> grids.
     /// </summary>
     [Fact]
     public void EveryValueRowPutsItsEditorInTheTrailingColumn()
     {
-        var markup = SettingsMarkup();
-        var rows = markup.Descendants()
-            .Where(element => element.Name.LocalName == "Grid"
-                && element.Attribute("Style")?.Value == "{StaticResource ValueRow}")
-            .ToList();
-        var problems = new List<string>();
+        var kitRows = AppSourceFile.LoadAll("KitSettings*Page*.cs")
+            .Sum(file => Regex.Matches(file.Masked, @"\b(?:AsyncBoolRow|BoolRow|AsyncChoiceRow|ChoiceRow|TextRow|InfoRow|ActionRow)\s*\(").Count);
+        Assert.True(kitRows >= 60, $"Only {kitRows} kit setting rows were found.");
 
-        foreach (var row in rows)
+        foreach (var xaml in AppSourceFile.LoadAll("*.xaml").Where(file => file.Name != "App.xaml"))
         {
-            var children = row.Elements().Where(element => !element.Name.LocalName.StartsWith("Grid.", StringComparison.Ordinal)).ToList();
-            if (children.Count != 2)
-            {
-                problems.Add($"SettingsWindow.xaml:{((IXmlLineInfo)row).LineNumber}: a value row holds {children.Count} children, not caption + editor.");
-                continue;
-            }
-
-            if (children[0].Attribute("Grid.Column") is { } leading && leading.Value != "0")
-            {
-                problems.Add($"SettingsWindow.xaml:{((IXmlLineInfo)children[0]).LineNumber}: the caption is not in the leading column.");
-            }
-
-            if (children[1].Attribute("Grid.Column")?.Value != "1")
-            {
-                problems.Add($"SettingsWindow.xaml:{((IXmlLineInfo)children[1]).LineNumber}: the editor is not in the trailing column (Grid.Column=\"1\").");
-            }
+            Assert.DoesNotContain("Style=\"{StaticResource ValueRow}\"", xaml.Text, StringComparison.Ordinal);
         }
-
-        Assert.NotEmpty(rows);
-        Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
     }
 
     [Fact]
@@ -369,7 +277,7 @@ public sealed class DesktopUxConformanceTests
             }
 
             var start = file.Masked.LastIndexOfAny([';', '{', '}'], match.Index) + 1;
-            if (LogCall.IsMatch(file.Masked[start..match.Index]))
+            if (LogCall.IsMatch(file.Masked[start..match.Index]) || IsNotShown(file, file.Masked[start..match.Index]))
             {
                 continue;
             }
@@ -382,16 +290,19 @@ public sealed class DesktopUxConformanceTests
         return found;
     }
 
+    /// <summary>
+    /// The two uses that reach no person: the maintainer's help capture writes its failure into the capture folder's
+    /// <c>error.txt</c>, and the engine's own log line is classified, never displayed.
+    /// </summary>
+    private static bool IsNotShown(AppSourceFile file, string statement) =>
+        file.Name == "HelpWindowCapture.cs" && statement.Contains("writer.WriteLine(", StringComparison.Ordinal)
+        || file.Name == "LibVlcVideoBackend.cs"
+            && statement.Contains("EngineFailureTrail.IsCertificateRefusal(", StringComparison.Ordinal);
+
     private static bool IsInCommentLine(string text, int offset)
     {
         var lineStart = text.LastIndexOf('\n', Math.Max(0, offset - 1)) + 1;
         var leading = text.AsSpan(lineStart, offset - lineStart).TrimStart();
         return leading.StartsWith("//", StringComparison.Ordinal) || leading.StartsWith("*", StringComparison.Ordinal);
-    }
-
-    private static XDocument SettingsMarkup()
-    {
-        var file = Assert.Single(AppSourceFile.LoadAll("SettingsWindow.xaml"));
-        return XDocument.Parse(file.Text, LoadOptions.SetLineInfo);
     }
 }

@@ -7,11 +7,14 @@
     is never edited by hand (canon invariant 16). The command table, each command's synopsis, risk, exit codes
     and its cmd and PowerShell examples all come from the manifest; tools/CliDoc.ps1 holds the render.
 
+    STRWIN-0342: msix/cli-commands.store.json, the manifest a Microsoft Store build embeds (REMOTE-CONTROL rule 28),
+    is the second render target of the same manifest and is written and judged with the reference.
+
     Modes:
-    (default)  write docs/CLI.md.
-    -Check     change nothing. Exit 0 when the manifest carries every member of rule 18 and docs/CLI.md is what
-               it renders; 1 on a missing member, a value outside a closed set (each named) or a stale
-               docs/CLI.md; 2 when the manifest cannot be read.
+    (default)  write docs/CLI.md and msix/cli-commands.store.json.
+    -Check     change nothing. Exit 0 when the manifest carries every member of rule 18 and both targets are what
+               it renders; 1 on a missing member, a value outside a closed set (each named), a stale target, or a
+               Store variant that still names what it leaves out; 2 when the manifest cannot be read.
 
     -Root is the repository root (default: the one this script is in); the fixtures of tools/Test-CliDoc.ps1
     point it at a scratch tree.

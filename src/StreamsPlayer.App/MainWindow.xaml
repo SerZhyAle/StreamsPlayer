@@ -6,18 +6,17 @@
         xmlns:PresentationOptions="http://schemas.microsoft.com/winfx/2006/xaml/presentation/options"
         mc:Ignorable="PresentationOptions"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        FlowDirection="{DynamicResource UiFlowDirection}" Title="{DynamicResource ProductName}" Height="780" Width="1180" MinHeight="560" MinWidth="820"
+        FlowDirection="{DynamicResource UiFlowDirection}" FontSize="{DynamicResource UiFontSize}" Title="{DynamicResource ProductName}" Height="780" Width="1180" MinHeight="560" MinWidth="820"
         Background="{DynamicResource WindowBackground}"
         AllowDrop="True" PreviewDragOver="MainWindow_PreviewDragOver" Drop="MainWindow_Drop" PreviewKeyDown="MainWindow_ExchangePasteKeyDown">
     <Window.Resources>
-        <!-- SP-0050 decision 7: a hidden row must never narrow the catalog silently. The accent border
-             is the same "away from All" vocabulary MinBitrateFilter already uses, so the mark reads as
-             an existing signal rather than a new one. MainWindow.FilterPanel.cs drives the Tag. -->
+        <!-- SP-0050 / SP-0231 (BUTTONS 2.4 section 3 rule 2): constant border thickness across states
+             so toggling FiltersRevealButton never shifts neighbours. -->
         <Style x:Key="FiltersRevealButton" TargetType="Button" BasedOn="{StaticResource FilterGlyphButton}">
             <Style.Triggers>
                 <Trigger Property="Tag" Value="Active">
+                    <Setter Property="Background" Value="{DynamicResource CardSelectedBrush}" />
                     <Setter Property="BorderBrush" Value="{DynamicResource AccentMarkBrush}" />
-                    <Setter Property="BorderThickness" Value="2" />
                 </Trigger>
             </Style.Triggers>
         </Style>
@@ -167,18 +166,18 @@
                             Content="{DynamicResource FiltersAndSorting}" Click="FiltersButton_Click"
                             VerticalAlignment="Center" ToolTip="{DynamicResource FiltersAndSortingTip}"
                             AutomationProperties.Name="{DynamicResource FiltersAndSorting}" />
-                    <Button x:Name="QuickVideoButton" local:HelpAnchor.Id="e-quick-video" Style="{StaticResource QuickVideoFilterButton}"
-                            Click="QuickVideoButton_Click" VerticalAlignment="Center"
-                            ToolTip="{DynamicResource QuickVideoTip}"
-                            AutomationProperties.Name="{DynamicResource QuickVideoTip}" />
-                    <Button x:Name="QuickAudioButton" local:HelpAnchor.Id="e-quick-audio" Style="{StaticResource QuickAudioFilterButton}"
-                            Click="QuickAudioButton_Click" VerticalAlignment="Center"
-                            ToolTip="{DynamicResource QuickAudioTip}"
-                            AutomationProperties.Name="{DynamicResource QuickAudioTip}" />
-                    <Button x:Name="QuickOwnButton" local:HelpAnchor.Id="e-quick-own" Style="{StaticResource QuickOwnFilterButton}"
-                            Click="QuickOwnButton_Click" VerticalAlignment="Center"
-                            ToolTip="{DynamicResource QuickOwnTip}"
-                            AutomationProperties.Name="{DynamicResource QuickOwnTip}" />
+                    <ToggleButton x:Name="QuickVideoButton" local:HelpAnchor.Id="e-quick-video" Style="{StaticResource QuickVideoFilterButton}"
+                                  Click="QuickVideoButton_Click" VerticalAlignment="Center"
+                                  ToolTip="{DynamicResource QuickVideoTip}"
+                                  AutomationProperties.Name="{DynamicResource QuickVideoTip}" />
+                    <ToggleButton x:Name="QuickAudioButton" local:HelpAnchor.Id="e-quick-audio" Style="{StaticResource QuickAudioFilterButton}"
+                                  Click="QuickAudioButton_Click" VerticalAlignment="Center"
+                                  ToolTip="{DynamicResource QuickAudioTip}"
+                                  AutomationProperties.Name="{DynamicResource QuickAudioTip}" />
+                    <ToggleButton x:Name="QuickOwnButton" local:HelpAnchor.Id="e-quick-own" Style="{StaticResource QuickOwnFilterButton}"
+                                  Click="QuickOwnButton_Click" VerticalAlignment="Center"
+                                  ToolTip="{DynamicResource QuickOwnTip}"
+                                  AutomationProperties.Name="{DynamicResource QuickOwnTip}" />
             </WrapPanel>
             <StackPanel x:Name="HeaderActions" Grid.Row="0" Grid.Column="1" Margin="16,0,0,0" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                 <!-- SP-0230, CONTEXT-HELP rule 2: the help button leads the trailing group, so every control that
@@ -285,6 +284,11 @@
                 <!-- Row 1: Technical & collection facets, sort order and actions -->
                 <DockPanel Grid.Row="1">
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                        <local:LinkButton Style="{StaticResource SettingsLinkButton}" Click="GuideFind_Click"
+                                VerticalAlignment="Center" Margin="0,0,10,0"
+                                ToolTip="{DynamicResource DocumentationTip}"
+                                AutomationProperties.Name="{DynamicResource Documentation}"
+                                Content="{DynamicResource Documentation}" />
                         <!-- SP-0138: the shown / total count is filter feedback, so it sits beside the control
                              that undoes the filters rather than in the status bar. Written by ApplyFilter. -->
                         <TextBlock x:Name="ChannelCountText" Foreground="{DynamicResource MutedBrush}"

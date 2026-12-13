@@ -10,11 +10,89 @@ public static class LocalizationService
 
     public static AppLanguage CurrentLanguage { get; private set; } = AppLanguage.English;
 
+    /// <summary>Raised on the UI thread after <see cref="Apply"/> updates the active language dictionary and UI culture.</summary>
+    public static event Action? LanguageChanged;
+
     /// <summary>
     /// The chosen language's dictionary, merged above the source one; null while the source language
     /// itself is chosen.
     /// </summary>
     private static ResourceDictionary? _overlay;
+    private static readonly object LanguageDictionariesGate = new();
+    private static readonly Dictionary<AppLanguage, ResourceDictionary> LanguageDictionaries = new();
+
+    /// <summary>
+    /// STRWIN-0370 (<c>REMOTE-CONTROL</c> 0.20 rule 7): resolves a BCP 47 tag (such as <c>ru</c> or <c>uk-UA</c>)
+    /// to a shipped language, falling back to English when unsupported.
+    /// </summary>
+    public static AppLanguage ResolveLanguageTag(string? tag)
+    {
+        if (string.IsNullOrWhiteSpace(tag))
+        {
+            return InterfaceLanguages.Fallback;
+        }
+
+        var trimmed = tag.Trim();
+        foreach (var entry in InterfaceLanguages.All)
+        {
+            if (string.Equals(entry.DictionaryCode, trimmed, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(entry.CultureCode, trimmed, StringComparison.OrdinalIgnoreCase))
+            {
+                return entry.Language;
+            }
+        }
+
+        var separator = trimmed.IndexOfAny(['-', '_']);
+        if (separator > 0)
+        {
+            var primary = trimmed[..separator];
+            foreach (var entry in InterfaceLanguages.All)
+            {
+                if (string.Equals(entry.DictionaryCode, primary, StringComparison.OrdinalIgnoreCase))
+                {
+                    return entry.Language;
+                }
+            }
+        }
+
+        return InterfaceLanguages.Fallback;
+    }
+
+    /// <summary>
+    /// STRWIN-0370: reads a resource string for <paramref name="language"/> without mutating the active UI
+    /// dictionaries, falling back to English when absent.
+    /// </summary>
+    public static string? GetForLanguage(AppLanguage language, string key)
+    {
+        if (string.IsNullOrEmpty(key))
+        {
+            return null;
+        }
+
+        if (LookupDictionary(language, key) is { } localized)
+        {
+            return localized;
+        }
+
+        return language == InterfaceLanguages.Fallback
+            ? null
+            : LookupDictionary(InterfaceLanguages.Fallback, key);
+    }
+
+    private static string? LookupDictionary(AppLanguage language, string key)
+    {
+        ResourceDictionary dictionary;
+        lock (LanguageDictionariesGate)
+        {
+            if (!LanguageDictionaries.TryGetValue(language, out dictionary!))
+            {
+                dictionary = Dictionary(InterfaceLanguages.For(language).DictionaryCode);
+                LanguageDictionaries[language] = dictionary;
+            }
+        }
+
+        return dictionary.Contains(key) ? dictionary[key] as string : null;
+    }
 
     /// <remarks>
     /// <c>APP-BEHAVIOUR</c> rule 7 (0.11 ladder): a missing translation renders the source-language string,
@@ -50,6 +128,7 @@ public static class LocalizationService
         var culture = CreateUiCulture(entry.CultureCode);
         CultureInfo.CurrentUICulture = culture;
         CultureInfo.DefaultThreadCurrentUICulture = culture;
+        LanguageChanged?.Invoke();
     }
 
     private static ResourceDictionary SourceDictionary(IList<ResourceDictionary> dictionaries)

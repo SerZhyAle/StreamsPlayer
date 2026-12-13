@@ -22,7 +22,7 @@ public sealed class ExchangeHpkeTests
     [Fact]
     public void CorpusFiles_HaveTheirRecordedHashes()
     {
-        Assert.Equal("5391a9ae33450c5de82b622278a5acb38773bdf2819ebe8ff8604114758fde35",
+        Assert.Equal("961de699ac475eea32b416aa8f773c7ac1f97df2dcbadd008a1716a9f3710fe3",
             Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(Path.Combine(E2eCorpus.Directory, "e2e-v1.json")))));
         Assert.Equal("72dc7bc137566eb7f312ae0784c24f5a19be34f427a1d97bb7e244478f52855d",
             Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(Path.Combine(E2eCorpus.Directory, "rfc9180-a3.json")))));

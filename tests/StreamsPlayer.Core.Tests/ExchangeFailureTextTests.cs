@@ -31,10 +31,11 @@ public sealed class ExchangeFailureTextTests
     [Fact]
     public void TheEndedRowOfAnEndedBroadcastAtATunnelIsInTheTableAndSaysWhatTheEndedBroadcastAlreadySays()
     {
-        // DEVICE-EXCHANGE item DY: `ended` is a wire reason of 7.10 with no step, the 29th row of the table.
+        // DEVICE-EXCHANGE item DY: `ended` is a wire reason of 7.10 with no step, the 29th row of the table
+        // (30th total after 1.34 added `certificate-not-named`).
         var rows = Table.Value.RootElement.GetProperty("rows").EnumerateArray().ToArray();
-        Assert.Equal(29, rows.Length);
-        Assert.Equal(29, ExchangeFailureRows.All.Count);
+        Assert.Equal(30, rows.Length);
+        Assert.Equal(30, ExchangeFailureRows.All.Count);
         var entry = rows.Single(row => row.GetProperty("code").GetString() == "ended");
         Assert.Equal("wire", entry.GetProperty("kind").GetString());
         Assert.Equal(JsonValueKind.Null, entry.GetProperty("step").ValueKind);
@@ -45,6 +46,23 @@ public sealed class ExchangeFailureTextTests
         Assert.Equal("BroadcastEnded", row!.MessageKey);
         Assert.Equal(IncomingBroadcastFailure.EndedKey, row.MessageKey);
         Assert.Same(row, ExchangeFailureRows.ByMessageKey("BroadcastEnded"));
+    }
+
+    [Fact]
+    public void CertificateNotNamedAndUpdatedStep13MatchDeviceExchange134()
+    {
+        var rows = Table.Value.RootElement.GetProperty("rows").EnumerateArray().ToArray();
+        var entry = rows.Single(row => row.GetProperty("code").GetString() == "certificate-not-named");
+        Assert.Equal("local", entry.GetProperty("kind").GetString());
+        Assert.Equal("invitation", entry.GetProperty("step").GetString());
+        Assert.Equal("This is not the server the connection was made for.", entry.GetProperty("en").GetString());
+
+        var row = ExchangeFailureRows.ByCode("certificate-not-named");
+        Assert.Same(ExchangeFailureRows.CertificateNotNamed, row);
+        Assert.Equal("ExchangeCertificateNotNamed", row!.MessageKey);
+        Assert.Equal(ExchangeDiagnosisStep.Invitation, row.Step);
+
+        Assert.DoesNotContain("each works once", Words("en")["ExchangeStepInvitation"], StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

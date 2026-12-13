@@ -60,7 +60,7 @@ $work = Join-Path ([System.IO.Path]::GetTempPath()) ('sp0212-smoke-work-' + [gui
 try {
     New-Item -ItemType Directory -Path $fixture -Force | Out-Null
     New-Item -ItemType Directory -Path $work -Force | Out-Null
-    Set-Content -LiteralPath (Join-Path $fixture 'Directory.Build.props') -Value "<Project><PropertyGroup><Version>$version</Version></PropertyGroup></Project>"
+    Set-Content -LiteralPath (Join-Path $fixture 'Directory.Build.props') -Value "<Project><PropertyGroup><Version>$version</Version></PropertyGroup><PropertyGroup Condition=`"false`"><DefineConstants>X</DefineConstants></PropertyGroup></Project>"
     Set-Content -LiteralPath (Join-Path $fixture 'src.txt') -Value 'fixture'
     Invoke-Git @('init', '-q'); Invoke-Git @('add', '--all'); Invoke-Git @('commit', '-q', '-m', 'candidate')
     $head = (& git -C $fixture rev-parse HEAD).Trim()

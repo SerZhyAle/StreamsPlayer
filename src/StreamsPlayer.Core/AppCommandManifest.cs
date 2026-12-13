@@ -10,6 +10,17 @@ public sealed record AppCommandArgument(string Name, string Kind, bool Required,
     /// or a message, and the verb also takes it from a file the caller names (<c>--&lt;name&gt;-file</c>).
     /// </summary>
     public bool Sensitive { get; init; }
+
+    /// <summary>
+    /// STRWIN-0342, <c>REMOTE-CONTROL</c> rule 6 as 0.12 clarifies it: the option names a file of this PC as data the verb
+    /// opens in the program itself, so another device may pass it although its kind is <c>path</c>.
+    /// </summary>
+    public bool RemoteData { get; init; }
+
+    /// <summary>
+    /// STRWIN-0370 (<c>REMOTE-CONTROL</c> 0.20 rule 7): plain-word caption for controller UI forms, never <c>--name</c>.
+    /// </summary>
+    public string? Title { get; init; }
 }
 
 /// <summary>
@@ -84,7 +95,11 @@ public sealed class AppCommandManifest
 
     public static readonly IReadOnlyList<string> ArgumentKinds = ["string", "path", "int", "bool", "enum", "guid"];
 
-    public static readonly IReadOnlyList<string> RiskClasses = ["safe", "reads-user-data", "writes-user-data", "leaves-machine"];
+    /// <summary>
+    /// APP-COMMANDS rule 13, plus the classes <c>REMOTE-CONTROL</c> adds to it - the list of this build, which the
+    /// Microsoft Store variant keeps shorter (rule 28).
+    /// </summary>
+    public static readonly IReadOnlyList<string> RiskClasses = RemoteRiskClass.All;
 
     public static readonly IReadOnlyList<string> ColdStartModes = ["start", "oneshot", "refuse"];
 
@@ -139,7 +154,22 @@ public sealed class AppCommandManifest
     /// Reads a manifest. Throws <see cref="FormatException"/> for one that breaks rule 18 or rule 10 - a command with
     /// no <c>coldStart</c> is an error of the manifest, not a default.
     /// </summary>
-    public static AppCommandManifest Parse(ReadOnlySpan<byte> json)
+    public static AppCommandManifest Parse(ReadOnlySpan<byte> json) => Read(json, skipUnknownRisk: false);
+
+    /// <summary>
+    /// STRWIN-0342: another device's answer to <c>commands</c>. An entry of a risk class this build does not know is left
+    /// out rather than breaking the whole list: a controller never offers a verb whose confirmation it cannot judge.
+    /// </summary>
+    public static AppCommandManifest ParseRemoteView(ReadOnlySpan<byte> json) => Read(json, skipUnknownRisk: true);
+
+    /// <summary>
+    /// This manifest without the entries <paramref name="omit"/> names - what a running copy offers other devices when it
+    /// cannot run one of its verbs (<c>REMOTE-CONTROL</c> rule 20: an omitted verb is never listed).
+    /// </summary>
+    public AppCommandManifest Without(Func<AppCommandEntry, bool> omit) =>
+        new(Product, Exe, CliVersion, Commands.Where(entry => !omit(entry)).ToArray());
+
+    private static AppCommandManifest Read(ReadOnlySpan<byte> json, bool skipUnknownRisk)
     {
         try
         {
@@ -155,6 +185,11 @@ public sealed class AppCommandManifest
             var commands = new List<AppCommandEntry>();
             foreach (var command in RequiredArray(root, "commands"))
             {
+                if (skipUnknownRisk && !RiskClasses.Contains(RequiredString(command, "risk"), StringComparer.Ordinal))
+                {
+                    continue;
+                }
+
                 commands.Add(ParseCommand(command));
             }
 
@@ -167,8 +202,9 @@ public sealed class AppCommandManifest
             return new AppCommandManifest(
                 RequiredString(root, "product"), RequiredString(root, "exe"), RequiredString(root, "cliVersion"), commands);
         }
-        catch (JsonException exception)
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException)
         {
+            // InvalidOperationException: a member read as an object that is none - another device's view included.
             throw new FormatException("The manifest is not valid JSON.", exception);
         }
     }
@@ -193,10 +229,20 @@ public sealed class AppCommandManifest
                 throw new FormatException($"'{name}' has an enum option without values.");
             }
 
+            var remoteData = OptionalBool(argument, "remoteData");
+            if (remoteData && kind != "path")
+            {
+                throw new FormatException($"'{name}' marks an option remoteData that is not of kind path.");
+            }
+
             args.Add(new AppCommandArgument(
                 RequiredString(argument, "name"), kind, RequiredBool(argument, "required"), values)
             {
-                Sensitive = OptionalBool(argument, "sensitive")
+                Sensitive = OptionalBool(argument, "sensitive"),
+                RemoteData = remoteData,
+                Title = argument.TryGetProperty("title", out var argTitle) && argTitle.ValueKind == JsonValueKind.String
+                    ? argTitle.GetString()
+                    : null
             });
         }
 

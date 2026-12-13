@@ -112,6 +112,26 @@ public sealed class ThemeColourDeclarationTests
     }
 
     [Fact]
+    public void StreamsPlayerKitHostBridgesCorePaletteRolesAndPopulatesExtras()
+    {
+        var host = Assert.Single(AppSourceFile.LoadAll("StreamsPlayerKitHost.cs")).Text;
+        var paletteKeys = PaletteKeys();
+
+        Assert.Contains("IKitPaletteBridge", host, StringComparison.Ordinal);
+        Assert.Contains("PopulateExtraResources", host, StringComparison.Ordinal);
+        Assert.Contains("ThemeService.CurrentColors", host, StringComparison.Ordinal);
+
+        var bridgeSection = Regex.Match(host, @"PaletteBridgeMap\s*=[\s\S]*?;\s*\r?\n", RegexOptions.Singleline);
+        Assert.True(bridgeSection.Success, "StreamsPlayerKitHost.cs no longer declares PaletteBridgeMap.");
+        var bridgedHostKeys = Regex.Matches(bridgeSection.Value, @"\[\s*""(?<key>\w+)""\s*\]\s*=")
+            .Select(match => match.Groups["key"].Value)
+            .ToHashSet(StringComparer.Ordinal);
+
+        Assert.True(bridgedHostKeys.Count >= 15, $"Only {bridgedHostKeys.Count} bridged palette keys were found.");
+        Assert.Empty(bridgedHostKeys.Except(paletteKeys, StringComparer.Ordinal));
+    }
+
+    [Fact]
     public void TheMarkupSweepFailsOnEachWayAColourCanEscapeTheTheme()
     {
         const string app = """

@@ -25,6 +25,14 @@ internal sealed partial class ExchangeSourceService
     internal ExchangeDeviceTrust Trust => _trustBook.For(Account.DeviceId);
 
     /// <summary>
+    /// DEVICE-EXCHANGE 1.34 item HQ: true when a fresh directory snapshot has been received and lists no other device
+    /// of this account.
+    /// </summary>
+    internal bool HasNoOtherAccountDevice =>
+        _directoryFresh && _directory.Snapshot.Devices is { } devices
+        && ExchangeRecipients.NoRecipientState(devices, Account.DeviceId) == ExchangeSealedState.NoOtherDevice;
+
+    /// <summary>
     /// Every other device the account lists, in a state content may be sealed to, with the key first seen for it.
     /// A device the server added shows here like any other - that is the point of item DG: the person sees it.
     /// </summary>

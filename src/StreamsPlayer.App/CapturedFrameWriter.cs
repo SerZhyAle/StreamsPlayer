@@ -40,7 +40,16 @@ internal static class CapturedFrameWriter
         // Encoded once, before any folder is tried: an encoder saves only once, and a frame that cannot be encoded
         // is no folder's fault.
         var bytes = Encode(frame, capturedAt);
-        var fileName = CaptureFileName.For(CaptureKind.VideoFrame, capturedAt, channelTitle);
+        return WriteToChain(chain, CaptureFileName.For(CaptureKind.VideoFrame, capturedAt, channelTitle), bytes);
+    });
+
+    /// <summary>
+    /// Writes <paramref name="bytes"/> as <paramref name="fileName"/> into the first folder of <paramref name="chain"/>
+    /// that accepts it, whole and under a name of its own (CAPTURE-OUTPUT rules 5, 11 and 12). A still picture of any
+    /// kind goes this way - a frame, or the screenshot of STRWIN-0342. Blocks on the disk: call it off the UI thread.
+    /// </summary>
+    internal static (string Path, string? Skipped) WriteToChain(IReadOnlyList<string> chain, string fileName, byte[] bytes)
+    {
         ExceptionDispatchInfo? last = null;
         foreach (var folder in chain)
         {
@@ -56,8 +65,8 @@ internal static class CapturedFrameWriter
         }
 
         last?.Throw();
-        throw new IOException("No folder to save the frame in.");
-    });
+        throw new IOException("No folder to save the picture in.");
+    }
 
     private static byte[] Encode(BitmapSource frame, DateTimeOffset capturedAt)
     {

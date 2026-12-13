@@ -35,7 +35,7 @@ public sealed record AppCommandParse(AppCommandParseKind Kind)
     /// <summary>The arguments after the verb's words, exactly as typed - what a request carries in <c>args</c>.</summary>
     public IReadOnlyList<string> ArgumentsAfterVerb { get; init; } = [];
 
-    /// <summary>Each option given, by its manifest name, with every value it was given (an option may repeat).</summary>
+    /// <summary>Each option given, by its manifest name, with every value it was given. A parse that succeeded holds exactly one value for each.</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<string>> Options { get; init; } = NoOptions;
 
     /// <summary>
@@ -201,11 +201,21 @@ public static class AppCommandLine
 
         IReadOnlyDictionary<string, IReadOnlyList<string>> parsed = options.ToDictionary(
             pair => pair.Key, pair => (IReadOnlyList<string>)pair.Value.AsReadOnly(), StringComparer.OrdinalIgnoreCase);
-        if ((AppPlaybackCommands.Check(entry, parsed) ?? AppRecordCommands.Check(entry, parsed) ?? AppChannelCommands.Check(entry, parsed)
-                ?? AppBroadcastCommands.Check(entry, parsed))
-            is { } violation)
+        var broken = AppPlaybackCommands.Check(entry, parsed) ?? AppRecordCommands.Check(entry, parsed)
+            ?? AppChannelCommands.Check(entry, parsed) ?? AppBroadcastCommands.Check(entry, parsed);
+#if !STORE_BUILD
+        broken ??= RemoteExec.Check(entry, parsed);
+#endif
+        if (broken is { } violation)
         {
             return Refuse(violation.Reason, violation.Message);
+        }
+
+        // No verb takes an option twice. Were the last value used, a consent question could show one value and the
+        // verb run another: a request from another device is a JSON object, and JSON lets a member repeat.
+        if (parsed.FirstOrDefault(pair => pair.Value.Count > 1).Key is { } repeated)
+        {
+            return Refuse(AppCommandReason.BadArgument, AppCommandMessages.RepeatedOption(repeated, entry.Name));
         }
 
         return new AppCommandParse(AppCommandParseKind.Verb) { Entry = entry, ArgumentsAfterVerb = rest, Options = parsed };

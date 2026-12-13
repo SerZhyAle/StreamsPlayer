@@ -14,7 +14,7 @@ public sealed class M3uPlaylistVectorTests
         Path.Combine(AppContext.BaseDirectory, "Vectors", "user-playlist", name);
 
     private static M3uImportPreview Import(string name) =>
-        M3uPlaylistParser.Analyze(File.ReadAllText(VectorPath(name)), new HashSet<string>(StringComparer.Ordinal));
+        M3uPlaylistParser.Analyze(File.ReadAllText(VectorPath(name)), new HashSet<string>(StringComparer.Ordinal), name);
 
     [Theory]
     [InlineData("hls-manifest-rejection.m3u8", "edd8c5057b07db68d97848fb6ef0f59829ad645ab9731159c210bba5353eeebc")]
@@ -60,13 +60,34 @@ public sealed class M3uPlaylistVectorTests
     }
 
     [Fact]
-    public void JsonCarrierVector_ImportsNothingThroughTheM3uReader()
+    public void JsonCarrierVector_IsRefusedByNameWithNoRows()
     {
-        // Section 6 item A: the JSON carrier is optional and this product has no JSON reader; the file is
-        // not a playlist to the M3U importer, so it yields no channel rather than a partial one.
+        // USER-PLAYLIST section 10 item 2: this product has no JSON reader, so a file named with the carrier's
+        // extension is refused once - by its name, before the body is read as Extended M3U8.
         var preview = Import("valid-playlist.sza-playlist.json");
 
+        Assert.Equal(M3uImportStatus.JsonCarrierUnread, preview.Status);
         Assert.Empty(preview.NewEntries);
+        Assert.Equal(0, preview.NewCount + preview.DuplicateCount + preview.InvalidCount + preview.SkippedCount);
+    }
+
+    [Fact]
+    public void JsonCarrierName_IsDecidedBeforeTheBodyIsRead()
+    {
+        var preview = M3uPlaylistParser.Analyze(
+            "#EXTM3U\nhttps://a.test/live\n", new HashSet<string>(StringComparer.Ordinal), "Mine.SZA-PLAYLIST.JSON");
+
+        Assert.Equal(M3uImportStatus.JsonCarrierUnread, preview.Status);
+        Assert.Empty(preview.NewEntries);
+    }
+
+    [Fact]
+    public void ThePlainJsonBodyWithoutTheCarrierName_IsNotRefusedByName()
+    {
+        var preview = M3uPlaylistParser.Analyze(
+            "#EXTM3U\nhttps://a.test/live\n", new HashSet<string>(StringComparer.Ordinal), "list.json");
+
+        Assert.Equal(M3uImportStatus.Ok, preview.Status);
     }
 
     [Theory]

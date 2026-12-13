@@ -40,15 +40,27 @@ function removePreference(key) {
   }
 }
 
+function syncThemeButton(theme) {
+  const themeButton = document.getElementById("themeButton");
+  if (themeButton) {
+    const isLight = theme === "light";
+    themeButton.setAttribute("aria-pressed", isLight ? "true" : "false");
+    themeButton.setAttribute("title", themeButton.getAttribute("aria-label") || "");
+  }
+}
+
 function toggleTheme() {
   const nextTheme = document.documentElement.dataset.theme === "light" ? "dark" : "light";
   document.documentElement.dataset.theme = nextTheme;
   storePreference("sza-theme", nextTheme);
   setThemeMeta(nextTheme);
+  syncThemeButton(nextTheme);
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-  setThemeMeta(document.documentElement.dataset.theme || "dark");
+  const initialTheme = document.documentElement.dataset.theme || "dark";
+  setThemeMeta(initialTheme);
+  syncThemeButton(initialTheme);
 
   const themeButton = document.getElementById("themeButton");
   if (themeButton) {

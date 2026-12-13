@@ -22,7 +22,7 @@
     <link rel="alternate" hreflang="ur" href="https://serzhyale.github.io/StreamsPlayer/ur/trust.html">
     <link rel="alternate" hreflang="x-default" href="https://serzhyale.github.io/StreamsPlayer/trust.html">
     <meta property="og:type" content="website">
-    <meta property="og:site_name" content="STREAMS Player">
+    <meta property="og:site_name" content="Трансляции">
     <meta property="og:title" content="Система Windows защитила ваш компьютер - что нажать - Трансляции">
     <meta property="og:description" content="Почему фильтр SmartScreen в Windows предупреждает при первом запуске приложения Трансляции, что именно нажать и чего приложение никогда не делает.">
     <meta property="og:url" content="https://serzhyale.github.io/StreamsPlayer/ru/trust.html">
@@ -34,7 +34,7 @@
     <meta name="twitter:title" content="Система Windows защитила ваш компьютер - что нажать - Трансляции">
     <meta name="twitter:description" content="Почему фильтр SmartScreen в Windows предупреждает при первом запуске приложения Трансляции, что именно нажать и чего приложение никогда не делает.">
     <meta name="twitter:image" content="https://serzhyale.github.io/StreamsPlayer/assets/og-card.png">
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Система Windows защитила ваш компьютер - что нажать - Трансляции","description":"Почему фильтр SmartScreen в Windows предупреждает при первом запуске приложения Трансляции, что именно нажать и чего приложение никогда не делает.","url":"https://serzhyale.github.io/StreamsPlayer/ru/trust.html","inLanguage":"ru","isPartOf":{"@type":"WebSite","name":"STREAMS Player","url":"https://serzhyale.github.io/StreamsPlayer/"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Система Windows защитила ваш компьютер - что нажать - Трансляции","description":"Почему фильтр SmartScreen в Windows предупреждает при первом запуске приложения Трансляции, что именно нажать и чего приложение никогда не делает.","url":"https://serzhyale.github.io/StreamsPlayer/ru/trust.html","inLanguage":"ru","isPartOf":{"@type":"WebSite","name":"Трансляции","url":"https://serzhyale.github.io/StreamsPlayer/"}}</script>
     <link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
     <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
     <script type="application/json" id="language-urls">{"en":"../trust.html","ru":"../ru/trust.html","uk":"../uk/trust.html","de":"../de/trust.html","it":"../it/trust.html","es":"../es/trust.html","fr":"../fr/trust.html","pt":"../pt/trust.html","zh":"../zh/trust.html","hi":"../hi/trust.html","bn":"../bn/trust.html","ar":"../ar/trust.html","ur":"../ur/trust.html"}</script>
@@ -50,6 +50,8 @@
   if(l==='uk')l='ua';
   if(l!=='ru'&&l!=='en'&&l!=='ua'){var n=(navigator.language||'en').toLowerCase();l=n.indexOf('ru')==0?'ru':n.indexOf('uk')==0?'ua':'en';}
   document.documentElement.setAttribute('data-lang',l);
+  var p=matchMedia('(pointer: coarse)').matches?'touch':'pointer';
+  document.documentElement.setAttribute('data-ui-profile',p);
 }catch(e){}})();
     </script>
     <script>
@@ -101,7 +103,7 @@
           shared = localStorage.getItem("sza-lang");
           further = localStorage.getItem("streamsplayer-locale") || "";
         } catch (error) {
-          // No storage: the browser's own preference decides below.
+          // No storage: stay on the English root (PAGE-STYLE 3.11).
         }
         if (shared === "uk") {
           shared = "ua";
@@ -115,19 +117,6 @@
           target = parts[0];
         } else if (shared) {
           target = shared === "ua" ? "uk" : shared;
-        } else {
-          // Walk the visitor's preference list in order and match on the base subtag, so de-AT
-          // reaches the German page. The table comes from the generated page, never from a list
-          // written here.
-          var preferred = navigator.languages && navigator.languages.length
-            ? navigator.languages
-            : [navigator.language || "en"];
-          for (var i = 0; i < preferred.length && !target; i += 1) {
-            var base = String(preferred[i]).toLowerCase().split("-")[0];
-            if (urls[base]) {
-              target = base;
-            }
-          }
         }
         if (target && target !== "en" && urls[target]) {
           window.location.replace(urls[target]);
@@ -136,9 +125,13 @@
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&amp;family=Plus+Jakarta+Sans:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../assets/sza-kit.css">
+    <link rel="stylesheet" href="../assets/uikit/tokens.css">
+    <link rel="stylesheet" href="../assets/uikit/glyphs.css">
+    <link rel="stylesheet" href="../assets/uikit/sza-uikit.css">
     <link rel="stylesheet" href="../style.css">
+    <script src="../assets/uikit/sza-uikit.js" defer></script>
     <script src="../assets/wave-particles.js" defer></script>
     <script src="../site.js" defer></script>
   </head>
@@ -150,7 +143,7 @@
 
     <header class="site-header">
       <a class="brand" href="../ru/">
-        <img src="../assets/streamsplayer-icon-256.png" alt="" width="30" height="30">
+        <img src="../help/product-96.png" alt="Значок Трансляции" width="30" height="30">
         <span>STREAMS Player<span class="brand-dot">.</span></span>
       </a>
       <nav class="header-links" aria-label="Основная навигация">
@@ -163,8 +156,8 @@
         <a href="../trust.html" data-lang="en" lang="en" hreflang="en" title="English">EN</a>
         <a href="../uk/trust.html" data-lang="ua" lang="uk" hreflang="uk" title="Українська">UA</a>
       </div>
-      <button class="theme-button" id="themeButton" type="button" aria-label="Сменить цветовую тему"><svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12 22c5.52 0 10-4.48 10-10S17.52 2 12 2 2 6.48 2 12s4.48 10 10 10zm1-17.93c3.94.49 7 3.85 7 7.93s-3.05 7.44-7 7.93V4.07z" fill="currentColor"/></svg><span>Тема</span></button>
-      <a class="button button-primary button-small" href="https://github.com/SerZhyAle/StreamsPlayer">GitHub</a>
+      <button class="theme-btn" id="themeButton" type="button" aria-label="Сменить цветовую тему" title="Сменить цветовую тему"><svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12 22c5.52 0 10-4.48 10-10S17.52 2 12 2 2 6.48 2 12s4.48 10 10 10zm1-17.93c3.94.49 7 3.85 7 7.93s-3.05 7.44-7 7.93V4.07z" fill="currentColor"/></svg></button>
+      <a class="btn" href="https://github.com/SerZhyAle/StreamsPlayer">Код на GitHub<svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M19,19H5V5h7V3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2v-7h-2v7zM14,3v2h3.59l-9.83,9.83 1.41,1.41L19,6.41V10h2V3h-7z" fill="currentColor"/></svg></a>
     </header>
     <nav class="container language-row" aria-label="Язык сайта">
       <ul class="language-list">
@@ -198,7 +191,7 @@
 
         <section class="privacy-section" id="trust-why" aria-labelledby="trust-why-title">
           <h2 id="trust-why-title">Почему оно появляется для этого приложения</h2>
-          <p>Установщик, портативный ZIP и пакет winget приложения Трансляции не подписаны цифровой подписью. Сертификат для подписи кода стоит сотни долларов в год, и для бесплатного приложения без дохода мы пока решили его не покупать. Это решение, а не недосмотр, и для неподписанного файла Windows должна показывать именно такое предупреждение.</p>
+          <p>Установщик, портативный ZIP и пакет winget приложения Трансляции не подписаны цифровой подписью. Сертификат для подписи кода стоит сотни долларов в год, и для бесплатного приложения без дохода мы решили его не покупать. Это решение, а не недосмотр, и для неподписанного файла Windows должна показывать именно такое предупреждение.</p>
           <p>SmartScreen учитывает и репутацию: чем больше людей без проблем запускают один и тот же файл, тем скорее Windows его узнаёт и перестаёт предупреждать. Каждый выпуск - новый файл, который начинает с нуля, поэтому предупреждение может вернуться после обновления и пропадает по мере того, как выпуском пользуются.</p>
           <p>Версия из Microsoft Store подписана Microsoft и такого окна не показывает. Кроме того, каждый релиз на GitHub публикует рядом с каждым файлом загрузки файл .sha256: выполните <code dir="ltr">Get-FileHash -Algorithm SHA256 &lt;file&gt;</code> в PowerShell для скачанного файла - результат должен совпасть со значением в этом файле.</p>
           <p>Подпись убрала бы не все предупреждения. Антивирусы оценивают ещё и то, что приложение делает, а STREAMS Player делает вещи, за которыми такие проверки следят: читает буфер обмена, когда вы вставляете или импортируете подключение, и захватывает экран, камеру, микрофон или звук компьютера, когда вы начинаете трансляцию. Каждое из этого - только по вашему действию и никогда в фоне, но осторожный антивирус всё равно может его отметить, с подписью или без.</p>
@@ -239,9 +232,9 @@
             <li>Оно никогда само не отправляет ваши данные или журналы куда бы то ни было. Кнопка «Отправить журналы автору» на вкладке «О программе» в «Настройках» только подготавливает архив и письмо в вашей почтовой программе; ничего не отправляется, пока вы сами не нажмёте «Отправить».</li>
             <li>Удаление приложения никогда не стирает ваши каналы, закреплённые станции и историю - они остаются в <code dir="ltr">%LOCALAPPDATA%\StreamsPlayer</code>, пока вы сами не удалите эту папку.</li>
           </ul>
-          <div class="button-group">
-            <a class="button button-ghost button-small" href="privacy.html">Политика конфиденциальности</a>
-            <a class="button button-ghost button-small" href="https://github.com/SerZhyAle/StreamsPlayer/issues">GitHub issues</a>
+          <div class="btn-row">
+            <a class="btn btn-ghost" href="privacy.html">Политика конфиденциальности</a>
+            <a class="btn btn-ghost" href="https://github.com/SerZhyAle/StreamsPlayer/issues">GitHub issues<svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M19,19H5V5h7V3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2v-7h-2v7zM14,3v2h3.59l-9.83,9.83 1.41,1.41L19,6.41V10h2V3h-7z" fill="currentColor"/></svg></a>
           </div>
         </section>
       </div>
@@ -259,28 +252,32 @@
           <a href="https://serzhyale.github.io/CyrFlip/"><b>CyrFlip</b><span>Исправление раскладки для Windows</span></a>
           <a href="https://serzhyale.github.io/doc-html-translate/"><b>doc-html-translate</b><span>Конвертер электронных книг для Windows</span></a>
           <a href="https://serzhyale.github.io/FileDO/"><b>FileDO</b><span>Консольная утилита для накопителей Windows</span></a>
+          <a href="https://serzhyale.github.io/StreamsPlayer_Android/"><b>StreamsPlayer</b><span>Плеер потоков для Android и Wear OS</span></a>
+          <a href="https://serzhyale.github.io/Filler_Android/"><b>Filler</b><span>Заполнитель накопителей для Android и Wear OS</span></a>
           <a href="https://serzhyale.github.io/OneClickRunner/"><b>OneClickRunner</b><span>Запуск из трея для Windows</span></a>
           <a href="https://serzhyale.github.io/universal-agent-kit/"><b>Universal Agent Kit</b><span>Методика разработки с ИИ</span></a>
           <a href="https://serzhyale.github.io/DeviceInfo_Android/"><b>DeviceInfo</b><span>Информация об устройстве для Android и Wear OS</span></a>
           <a href="https://serzhyale.github.io/Tourist_Android/"><b>Tourist</b><span>Набор для походов на Android и Wear OS</span></a>
-          <a href="https://sza.od.ua/"><b>SZA</b><span>Портфолио</span></a>
+          <a href="https://sza.od.ua/?lang=ru"><b>SZA</b><span>Портфолио</span></a>
         </div>
       </div>
       <div class="container footer-row">
-        <span>© 2026 <a href="https://sza.od.ua/">Сергей Жигуненко</a></span>
+        <span>© 2026 <a href="https://sza.od.ua/?lang=ru">Сергей Жигуненко</a></span>
         <span class="footer-links">
           <a href="../ru/#distribution">Скачать</a>
-          <a href="https://github.com/SerZhyAle/StreamsPlayer/blob/main/README.ru.md">Документация</a>
+          <a href="https://serzhyale.github.io/StreamsPlayer/ru/guide.html">Документация</a>
+          <a href="../help/ru/index.html">Справка по окнам</a>
           <a href="privacy.html">Конфиденциальность</a>
           <a href="trust.html">Помощь с установкой</a>
           <a href="whats-new.html">Что нового</a>
           <a href="support.html">Поддержка</a>
-          <a href="https://github.com/SerZhyAle">GitHub</a>
+          <a href="https://github.com/SerZhyAle/StreamsPlayer/issues">Сообщить о проблеме</a>
+          <a href="https://github.com/SerZhyAle">SerZhyAle на GitHub</a>
           <a dir="ltr" href="mailto:sza@ukr.net">sza@ukr.net</a>
         </span>
       </div>
 
     </footer>
-    <button class="to-top" id="toTop" type="button" aria-label="Наверх"><svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,11h3v10h2V11h3l-4,-4 -4,4zM4,3v2h16V3H4z" fill="currentColor"/></svg></button>
+    <button class="to-top" id="toTop" type="button" title="Наверх" aria-label="Наверх"><svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,11h3v10h2V11h3l-4,-4 -4,4zM4,3v2h16V3H4z" fill="currentColor"/></svg></button>
   </body>
 </html>

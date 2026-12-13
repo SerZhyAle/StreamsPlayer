@@ -147,6 +147,47 @@ public sealed class AppCommandProfileTests
     }
 
     [Fact]
+    public async Task AFrozenLaunchLineWhenClosingIsStillAnsweredPlainRefusedBesideTheProfile()
+    {
+        await using var harness = Harness.Start(Answer);
+        harness.Listener.StopAccepting();
+
+        Assert.Equal(ActivationSendResult.Refused,
+            ActivationPipeClient.TrySend(harness.PipeName, ["--url", "https://example.test/a"], Connect));
+        Assert.Empty(harness.Commands);
+    }
+
+    // STRWIN-0321, APP-COMMANDS 0.3 item X: a line that is neither a request nor the frozen launch line (including non-JSON)
+    // is answered with the profile refusal (bad-argument, empty requestId), not the earlier generation's plain refused.
+    [Theory]
+    [InlineData("not json\n")]
+    [InlineData("{\"schemaVersion\":1,\"command\":\"status\",\"args\":[]}\n")]
+    [InlineData("{\"schemaVersion\":1,\"command\":\"open\",\"args\":123}\n")]
+    public async Task AnUnreadableLineIsAnsweredBadArgumentWithAnEmptyRequestId(string rawLine)
+    {
+        await using var harness = Harness.Start(Answer);
+
+        var reply = await SendRawAsync(harness.PipeName, rawLine);
+
+        Assert.True(AppCommandResponse.TryParse(reply, out var response), reply);
+        Assert.Equal(string.Empty, response.RequestId);
+        Assert.Equal(AppCommandStatus.Refused, response.Status);
+        Assert.Equal(AppCommandReason.BadArgument, response.Reason);
+        Assert.Equal(AppCommandExit.Usage, response.ExitCode);
+        Assert.Empty(harness.Commands);
+
+        var secondProcess = AppCommandCaller.Interpret(
+            new AppCommandExchange(AppCommandDelivery.Unreadable, response),
+            SingleInstanceLockResult.HeldByAnotherCopy,
+            "req-1",
+            () => throw new InvalidOperationException("an unreadable refusal is not an older copy"));
+        Assert.Equal(AppCommandExit.NotProven, secondProcess.ExitCode);
+
+        var next = AppCommandClient.Send(harness.PipeName, AppCommandRequest.Create("status", []), Connect, Completion);
+        Assert.Equal(AppCommandDelivery.Answered, next.Delivery);
+    }
+
+    [Fact]
     public async Task ARequestOfANewerSchemaIsRefusedWithExit2()
     {
         await using var harness = Harness.Start(Answer);
@@ -299,6 +340,49 @@ public sealed class AppCommandProfileTests
         Assert.True(AppCommandLimits.StartBound > TimeSpan.Zero);
         Assert.True(AppCommandLimits.StartBound < AppCommandClient.DeliveryBound);
     }
+
+    /// <summary>A power countdown waits for minutes; its cancel has to come through meanwhile, and so does a launch.</summary>
+    [Fact]
+    public async Task A_command_that_waits_aside_leaves_the_pipe_to_the_next_one()
+    {
+        var released = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var pipeName = "sp-test-aside-" + Guid.NewGuid().ToString("N");
+        var launches = new BlockingCollection<IReadOnlyList<string>>();
+        await using var listener = new ActivationPipeListener(pipeName, launches.Add, (_, _) => { }, async (request, cancellation) =>
+        {
+            if (request.Command == "device sleep")
+            {
+                await released.Task.WaitAsync(cancellation);
+                return AppCommandResponse.Refused(request.RequestId, "power-cancelled", AppCommandExit.Stopped, "cancelled");
+            }
+
+            released.TrySetResult();
+            return AppCommandResponse.Done(request.RequestId, "stopped");
+        }, waitsAside: request => request.Command == "device sleep");
+        listener.Start();
+        NamedPipeReadiness.WaitUntilListed(pipeName);
+
+        var sleeping = SendRawAsync(pipeName, RequestLine("one", "device sleep"));
+        Assert.Equal(ActivationSendResult.Delivered, ActivationPipeClient.TrySend(pipeName, ["--play"], Completion));
+        Assert.False(sleeping.IsCompleted);
+        Assert.Contains("\"stopped\"", await SendRawAsync(pipeName, RequestLine("two", "device power-cancel")));
+        Assert.Contains("power-cancelled", await sleeping);
+        Assert.Single(launches);
+    }
+
+    /// <summary>The consent question shows the first value of an option; a second one must not run instead of it.</summary>
+    [Theory]
+    [InlineData("device", "exec", "--command", "whoami", "--command", "format")]
+    [InlineData("device", "volume-get", "--json", "--json")]
+    public void An_option_given_twice_is_refused(params string[] line)
+    {
+        var parse = AppCommandLine.Parse(line, AppCommandManifest.Embedded);
+        Assert.Equal(AppCommandParseKind.Refused, parse.Kind);
+        Assert.Equal(AppCommandExit.Usage, parse.ToRefusal("id").ExitCode);
+    }
+
+    private static string RequestLine(string id, string command) =>
+        $"{{\"schemaVersion\":1,\"requestId\":\"{id}\",\"command\":\"{command}\",\"args\":[]}}\n";
 
     /// <summary>The first instance's side as the application does it: the same parser, then the verb.</summary>
     private static Task<AppCommandResponse> Answer(AppCommandRequest request, CancellationToken cancellation)

@@ -115,4 +115,6 @@ public partial class MainWindow
             HandlerBoundary.Report(nameof(AlwaysOnTopMenuItem_Click), exception);
         }
     }
+
+    private void GuideFind_Click(object sender, RoutedEventArgs e) => GuideHelp.Open(this, GuideSection.Find);
 }

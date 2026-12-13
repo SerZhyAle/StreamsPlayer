@@ -51,7 +51,13 @@ internal static class LocalizedCallSiteGate
         // ShowCountProgress passes processed and total.
         new("ShowCountProgress", 2, 2),
         // SP-0107: ShowPublishWindowRetry passes the delay, the next attempt and the attempt count.
-        new("ShowPublishWindowRetry", 2, 3)
+        new("ShowPublishWindowRetry", 2, 3),
+        // STRWIN-0357: kit settings wrapper helpers forward 0-placeholder UI keys to LocalizationService.Get.
+        new("ToolsActionRow", 3, 0),
+        new("ToolsActionRow", 4, 0),
+        new("ToolsActionRow", 5, 0),
+        new("AddResourceLink", 2, 0),
+        new("AddResourceLink", 3, 0)
     ];
 
     /// <summary>
@@ -96,7 +102,7 @@ internal static class LocalizedCallSiteGate
                         continue;
                     }
 
-                    var literals = source.LiteralsIn(call.Arguments[entryPoint.KeyArgument]);
+                    var literals = KeysIn(source, call.Arguments[entryPoint.KeyArgument]);
                     if (literals.Count == 0)
                     {
                         continue; // A variable key. Nothing readable is there.
@@ -192,6 +198,31 @@ internal static class LocalizedCallSiteGate
         yield return
             $"{where}: \"{key}\" is bound through {path}, which supplies no arguments, but the string " +
             $"needs {required}. The user would read the braces: \"{Trim(value)}\".";
+    }
+
+    /// <summary>
+    /// The literals of a key argument that are keys. Two shapes hold literals that are not: text a nested
+    /// <c>LocalizationService</c> call has already rendered (the kit session's <c>SetStatus(text, tone)</c>), whose own
+    /// call is gated by itself, and the patterns of a switch expression, which are what is matched and not what is named.
+    /// </summary>
+    private static IReadOnlyList<string> KeysIn(AppSourceFile source, ArgumentSpan argument)
+    {
+        var end = argument.Start + argument.Length;
+        if (source.Masked[argument.Start..end].TrimStart().StartsWith("LocalizationService.", StringComparison.Ordinal))
+        {
+            return [];
+        }
+
+        return [.. Enumerable.Range(argument.Start, argument.Length)
+            .Where(offset => source.Masked[offset] == '"' && source.Literals.ContainsKey(offset) && !IsPattern(source, offset, end))
+            .Select(offset => source.Literals[offset])];
+    }
+
+    private static bool IsPattern(AppSourceFile source, int offset, int end)
+    {
+        var after = source.Text.IndexOf('"', offset + 1) + 1;
+        return after > 0 && after < end
+            && Regex.IsMatch(source.Masked[after..end], @"\A\s*(?:=>|or\b|when\b)");
     }
 
     private static string Where(AppSourceFile source, Invocation call) =>

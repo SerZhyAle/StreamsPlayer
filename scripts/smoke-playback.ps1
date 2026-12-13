@@ -46,6 +46,9 @@
   committed verdict release.yml requires before it builds a release. Only a clean tree at a commit gets
   a verdict; a red run writes nothing.
 
+  Exit 0 = PASS, 1 = FAIL, 2 = COULD NOT VERIFY (missing -AppPath or unexpected setup/runtime error).
+  The last stdout line is `smoke-playback: PASS|FAIL|COULD NOT VERIFY (..)`.
+
 .PARAMETER AppPath
   StreamsPlayer.exe to test. Defaults to publishing the current tree into artifacts/smoke, because
   the thing worth testing is publish output: that is the shape that ships, and SP-0093 lived in the
@@ -297,7 +300,11 @@ try {
         if ($LASTEXITCODE -ne 0) { throw "Publish failed (exit $LASTEXITCODE)." }
         $AppPath = Join-Path $out 'StreamsPlayer.exe'
     }
-    if (-not (Test-Path $AppPath)) { throw "Not found: $AppPath" }
+    if (-not (Test-Path $AppPath)) {
+        Write-Host "smoke-playback: Not found: $AppPath"
+        Write-Host "smoke-playback: COULD NOT VERIFY (Not found: $AppPath)"
+        exit 2
+    }
     $AppPath = (Resolve-Path $AppPath).Path
     $appDir = Split-Path $AppPath -Parent
 
@@ -415,6 +422,8 @@ try {
         $recorded = if ($SkipRecording) { '' } else { ' and recorded' }
         $what = if ($SkipVideo) { 'audio was heard' } else { 'audio was heard and video was shown' }
         Write-Host "Playback smoke check PASSED - $what$recorded, and the console companion answered, against isolated profiles." -ForegroundColor Green
+        $passedParts = @('audio') + @(if (-not $SkipVideo) { 'video' }) + @('companion') + @(if (-not $SkipRecording) { 'recording' })
+        Write-Host "smoke-playback: PASS ($($passedParts -join ', '))" -ForegroundColor Green
         exit 0
     }
 
@@ -457,6 +466,14 @@ Cheapest checks first. Each probe's own log is in $profiles\<round>-<n>\Current.
 Do not release on a red result here. This gate exists because a release already shipped that built
 clean, tested clean, and played nothing.
 "@ -ForegroundColor Yellow
+    $failedNames = @($failed | ForEach-Object { $_.Round.Name }) + @(if (-not $companion.Pass) { 'companion' }) + @(if ($ownerTouched) { 'owner-logs' })
+    Write-Host "smoke-playback: FAIL ($($failedNames -join ', '))" -ForegroundColor Red
     exit 1
+}
+catch {
+    $reason = $_.Exception.Message -replace '\s+', ' '
+    Write-Host "smoke-playback: $reason" -ForegroundColor Red
+    Write-Host "smoke-playback: COULD NOT VERIFY ($reason)" -ForegroundColor Yellow
+    exit 2
 }
 finally { Pop-Location }

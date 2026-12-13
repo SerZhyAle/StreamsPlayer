@@ -1,6 +1,6 @@
 namespace StreamsPlayer.Core;
 
-/// <summary>STRWIN-0303: the four risk classes of <c>APP-COMMANDS</c> rule 13, as <c>REMOTE-CONTROL</c> rule 9 grants them.</summary>
+/// <summary>STRWIN-0303: the risk classes <c>REMOTE-CONTROL</c> rule 9 grants. STRWIN-0341 adds rule 21's fifth class.</summary>
 public static class RemoteRiskClass
 {
     public const string Safe = "safe";
@@ -8,7 +8,32 @@ public static class RemoteRiskClass
     public const string WritesUserData = "writes-user-data";
     public const string LeavesMachine = "leaves-machine";
 
-    public static IReadOnlyList<string> All { get; } = [Safe, ReadsUserData, WritesUserData, LeavesMachine];
+    /// <summary>STRWIN-0341 / rule 21: the power and screen verbs of the rule-19 table, after <c>leaves-machine</c>.</summary>
+    public const string DevicePower = "device-power";
+
+#if !STORE_BUILD
+    /// <summary>
+    /// STRWIN-0342 / rule 27: the sixth class, the one verb that runs another device's text, after <c>device-power</c>.
+    /// The Microsoft Store build has neither the class nor the verb (rule 28).
+    /// </summary>
+    public const string RunsCode = "runs-code";
+
+    public static IReadOnlyList<string> All { get; } = [Safe, ReadsUserData, WritesUserData, LeavesMachine, DevicePower, RunsCode];
+#else
+    public static IReadOnlyList<string> All { get; } = [Safe, ReadsUserData, WritesUserData, LeavesMachine, DevicePower];
+#endif
+
+    /// <summary>
+    /// Rule 12, "never run twice, also across a restart": a verb that can end this process or acts on the machine itself
+    /// runs only when the ring on disk already holds its request. Any other verb still runs when the ring cannot be saved.
+    /// </summary>
+    public static bool NeedsRingOnDisk(string riskClass, string verb) =>
+        string.Equals(verb, "quit", StringComparison.Ordinal)
+        || string.Equals(riskClass, DevicePower, StringComparison.Ordinal)
+#if !STORE_BUILD
+        || string.Equals(riskClass, RunsCode, StringComparison.Ordinal)
+#endif
+        ;
 }
 
 /// <summary>STRWIN-0303: the consent of <c>REMOTE-CONTROL</c> rule 10 for one granted class.</summary>
@@ -63,6 +88,18 @@ public sealed record RemoteControlSettings(bool Listening, IReadOnlyList<RemoteC
 {
     public static RemoteControlSettings Off { get; } = new(false, []);
 
+    /// <summary>STRWIN-0359 / REMOTE-CONTROL 0.15 rule 8: whether the first-sign-in opt-in prompt has been shown.</summary>
+    public bool FirstSignInAsked { get; init; }
+
+    /// <summary>STRWIN-0359 / rule 8: whether the one-time opt-in offer from a refusal has been shown.</summary>
+    public bool RefusalOfferAsked { get; init; }
+
+    /// <summary>STRWIN-0359 / rule 8: whether pre-existing devices were recorded before offering new-device opt-ins.</summary>
+    public bool KnownDevicesSeeded { get; init; }
+
+    /// <summary>Device ids already seen on the account for the one-time new-device opt-in offer.</summary>
+    public IReadOnlyList<string> KnownDeviceIds { get; init; } = [];
+
     public RemoteControllerGrant? GrantFor(string deviceId) =>
         Grants.FirstOrDefault(grant => string.Equals(grant.DeviceId, deviceId, StringComparison.Ordinal));
 
@@ -106,8 +143,108 @@ public sealed record RemoteControlSettings(bool Listening, IReadOnlyList<RemoteC
             grants.Add(new RemoteControllerGrant(grant.DeviceId, grant.DeviceName ?? string.Empty, classes));
         }
 
-        return new RemoteControlSettings(Listening, grants);
+        var knownDevices = (KnownDeviceIds ?? [])
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+
+        return new RemoteControlSettings(Listening, grants)
+        {
+            FirstSignInAsked = FirstSignInAsked,
+            RefusalOfferAsked = RefusalOfferAsked,
+            KnownDevicesSeeded = KnownDevicesSeeded,
+            KnownDeviceIds = knownDevices
+        };
     }
+
+    public RemoteControlSettings AcceptFirstSignIn(IReadOnlyList<(string DeviceId, string DeviceName)> eligibleDevices)
+    {
+        ArgumentNullException.ThrowIfNull(eligibleDevices);
+        var updated = this with
+        {
+            Listening = true,
+            FirstSignInAsked = true,
+            KnownDevicesSeeded = true,
+            KnownDeviceIds = MergeKnown(KnownDeviceIds, eligibleDevices.Select(device => device.DeviceId))
+        };
+        foreach (var (deviceId, deviceName) in eligibleDevices)
+        {
+            if (string.IsNullOrWhiteSpace(deviceId) || updated.GrantFor(deviceId) is not null)
+            {
+                continue;
+            }
+
+            updated = updated.WithGrant(RemoteControllerGrant.Ticked(deviceId, deviceName));
+        }
+
+        return updated;
+    }
+
+    public RemoteControlSettings DeclineFirstSignIn() => this with { FirstSignInAsked = true };
+
+    public RemoteControlSettings AcceptRefusalOffer(IReadOnlyList<(string DeviceId, string DeviceName)> eligibleDevices) =>
+        AcceptFirstSignIn(eligibleDevices) with { RefusalOfferAsked = true };
+
+    public RemoteControlSettings DeclineRefusalOffer() => this with { RefusalOfferAsked = true };
+
+    public RemoteControlSettings SeedKnownDevices(IEnumerable<string> deviceIds)
+    {
+        ArgumentNullException.ThrowIfNull(deviceIds);
+        return this with
+        {
+            KnownDevicesSeeded = true,
+            KnownDeviceIds = MergeKnown(KnownDeviceIds, deviceIds)
+        };
+    }
+
+    public RemoteControlSettings AcceptNewDevice(string deviceId, string deviceName)
+    {
+        if (string.IsNullOrWhiteSpace(deviceId))
+        {
+            return this;
+        }
+
+        var updated = this with
+        {
+            KnownDevicesSeeded = true,
+            KnownDeviceIds = MergeKnown(KnownDeviceIds, [deviceId])
+        };
+        return updated.GrantFor(deviceId) is null
+            ? updated.WithGrant(RemoteControllerGrant.Ticked(deviceId, deviceName))
+            : updated;
+    }
+
+    public RemoteControlSettings DeclineNewDevice(string deviceId) =>
+        string.IsNullOrWhiteSpace(deviceId)
+            ? this
+            : this with
+            {
+                KnownDevicesSeeded = true,
+                KnownDeviceIds = MergeKnown(KnownDeviceIds, [deviceId])
+            };
+
+    public IReadOnlyList<(string DeviceId, string DeviceName)> UnofferedNewDevices(
+        IReadOnlyList<(string DeviceId, string DeviceName)> eligibleDevices)
+    {
+        ArgumentNullException.ThrowIfNull(eligibleDevices);
+        if (!Listening || !KnownDevicesSeeded)
+        {
+            return [];
+        }
+
+        var known = KnownDeviceIds.ToHashSet(StringComparer.Ordinal);
+        return eligibleDevices
+            .Where(device => !string.IsNullOrWhiteSpace(device.DeviceId)
+                && !known.Contains(device.DeviceId)
+                && GrantFor(device.DeviceId) is null)
+            .ToArray();
+    }
+
+    private static IReadOnlyList<string> MergeKnown(IReadOnlyList<string> existing, IEnumerable<string> added) =>
+        existing.Concat(added)
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
 }
 
 /// <summary>What the target does with one opened request once the time and the ring have let it through.</summary>
@@ -156,5 +293,31 @@ public static class RemoteControlPolicy
         // A confirm-device verb asks whatever the person chose for its class (rule 10).
         var ask = entry.Remote.ConfirmsOnDevice || string.Equals(consent, RemoteConsent.Ask, StringComparison.Ordinal);
         return new(ask ? RemoteDecisionKind.Ask : RemoteDecisionKind.Run, entry, null);
+    }
+
+    /// <summary>
+    /// STRWIN-0370 (<c>REMOTE-CONTROL</c> 0.20 rule 7): the live <c>remote.access</c> level (<c>no-access</c>,
+    /// <c>ask</c>, <c>always</c>) for <paramref name="controllerId"/> on <paramref name="entry"/>.
+    /// </summary>
+    public static string AccessFor(RemoteControlSettings settings, string? controllerId, AppCommandEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(entry);
+        if (!settings.Listening || string.IsNullOrWhiteSpace(controllerId) || entry.Remote is null)
+        {
+            return AppCommandRemote.AccessNoAccess;
+        }
+
+        if (settings.GrantFor(controllerId)?.ConsentFor(entry.Risk) is not { } consent)
+        {
+            return AppCommandRemote.AccessNoAccess;
+        }
+
+        if (entry.Remote.ConfirmsOnDevice || string.Equals(consent, RemoteConsent.Ask, StringComparison.Ordinal))
+        {
+            return AppCommandRemote.AccessAsk;
+        }
+
+        return AppCommandRemote.AccessAlways;
     }
 }

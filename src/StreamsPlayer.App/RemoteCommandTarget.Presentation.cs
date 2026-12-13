@@ -14,6 +14,7 @@ internal enum RemoteConnectionState
 internal sealed partial class RemoteCommandTarget
 {
     private readonly object _directoryGate = new();
+    private readonly HashSet<string> _offeredNewDevices = new(StringComparer.Ordinal);
     private IDisposable? _directoryLease;
     private bool _stopping;
     private volatile IReadOnlyList<ExchangeDeviceRecord> _controllers = [];
@@ -106,9 +107,60 @@ internal sealed partial class RemoteCommandTarget
                     return kept.Length == settings.Grants.Count ? settings : settings with { Grants = kept };
                 }, "controller-no-longer-eligible");
             }
+
+            if (Settings.Listening)
+            {
+                if (!Settings.KnownDevicesSeeded)
+                {
+                    var seedIds = eligible.Select(device => device.DeviceId).ToArray();
+                    _ = UpdateSettingsAsync(
+                        settings => settings.KnownDevicesSeeded ? settings : settings.SeedKnownDevices(seedIds),
+                        "seed-known-devices");
+                }
+                else if (ShowNewDeviceOffer is { } offerNewDevice)
+                {
+                    var unoffered = Settings.UnofferedNewDevices(
+                        eligible.Select(device => (device.DeviceId, device.DeviceName)).ToArray());
+                    if (unoffered.Count > 0)
+                    {
+                        var byId = eligible.ToDictionary(device => device.DeviceId, StringComparer.Ordinal);
+                        var toOffer = new List<ExchangeDeviceRecord>(unoffered.Count);
+                        lock (_directoryGate)
+                        {
+                            foreach (var (deviceId, _) in unoffered)
+                            {
+                                if (_offeredNewDevices.Add(deviceId) && byId.TryGetValue(deviceId, out var record))
+                                {
+                                    toOffer.Add(record);
+                                }
+                            }
+                        }
+
+                        foreach (var record in toOffer)
+                        {
+                            offerNewDevice(record);
+                        }
+                    }
+                }
+            }
         }
 
         PresentationChanged?.Invoke();
+    }
+
+    internal IReadOnlyList<(string DeviceId, string DeviceName)> ReadEligibleControllersNow()
+    {
+        var devices = _exchange.Directory?.Devices;
+        if (devices is null)
+        {
+            return [];
+        }
+
+        var accountDeviceId = _exchange.Account.DeviceId;
+        return devices
+            .Where(device => device.DeviceId != accountDeviceId && _exchange.StateOfDevice(device) == ExchangeSealedState.None)
+            .Select(device => (device.DeviceId, device.DeviceName))
+            .ToArray();
     }
 
     internal bool IsController(string deviceId) => _exchange.IsActive && _exchange.IsDirectoryFresh &&

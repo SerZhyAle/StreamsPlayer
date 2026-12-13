@@ -115,3 +115,73 @@ public static class ExchangeCastEligibility
         return endpoints.Count == 0;
     }
 }
+
+/// <summary>
+/// STRWIN-0372 / <c>DEVICE-EXCHANGE</c> 1.34 item HR (<c>LIVE-BROADCAST</c> 1.11 item AC): best-effort server hint on
+/// the broadcaster's control stream when a relay listener is admitted.
+/// </summary>
+public static class ExchangeBroadcastKeyframeHint
+{
+    public const string EnvelopeType = "broadcast-keyframe-hint";
+    private const int MaximumIdLength = 128;
+
+    public static string? TryParse(JsonElement root)
+    {
+        if (ExchangeProtocol.String(root, "type") != EnvelopeType)
+        {
+            return null;
+        }
+
+        var broadcastId = ExchangeProtocol.String(root, "broadcastId");
+        return string.IsNullOrWhiteSpace(broadcastId) || broadcastId.Length > MaximumIdLength ? null : broadcastId;
+    }
+}
+
+/// <summary>
+/// <c>LIVE-BROADCAST</c> 1.11 item AC rule 4: LAN, tunnel, and relay listener attaches share one keyframe-request
+/// cooldown in the producer (working value 250 ms), so many listeners cannot turn the stream into keyframes alone.
+/// </summary>
+public sealed class BroadcastKeyframeLimiter
+{
+    public static readonly TimeSpan DefaultInterval = TimeSpan.FromMilliseconds(250);
+
+    private readonly long _minTicks;
+    private readonly Func<long> _timestamp;
+    private readonly object _gate = new();
+    private long _lastAccepted;
+    private bool _hasAccepted;
+
+    public BroadcastKeyframeLimiter(TimeSpan? interval = null, Func<long>? timestamp = null, long? frequency = null)
+    {
+        var span = interval ?? DefaultInterval;
+        if (span < TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(nameof(interval), "Cooldown interval cannot be negative.");
+        }
+
+        var tickFrequency = frequency ?? System.Diagnostics.Stopwatch.Frequency;
+        if (tickFrequency <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(frequency), "Timestamp frequency must be positive.");
+        }
+
+        _minTicks = (long)Math.Ceiling(span.TotalSeconds * tickFrequency);
+        _timestamp = timestamp ?? System.Diagnostics.Stopwatch.GetTimestamp;
+    }
+
+    public bool TryAcquire()
+    {
+        var now = _timestamp();
+        lock (_gate)
+        {
+            if (!_hasAccepted || now - _lastAccepted >= _minTicks)
+            {
+                _lastAccepted = now;
+                _hasAccepted = true;
+                return true;
+            }
+
+            return false;
+        }
+    }
+}

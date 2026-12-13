@@ -21,8 +21,8 @@
       </nav>
       <a class="header-link header-docs" href="{{page.docs}}">{{t.nav-docs}}</a>
 {{include:switcher}}
-      <button class="theme-button" id="themeButton" type="button" aria-label="{{t.theme-label}}">{{glyph:app.theme}}<span>{{t.theme-name}}</span></button>
-      <a class="button button-primary button-small" href="https://github.com/SerZhyAle/StreamsPlayer">{{t.header-github}}</a>
+      <button class="theme-btn" id="themeButton" type="button" aria-label="{{t.theme-label}}" title="{{t.theme-label}}">{{glyph:app.theme}}</button>
+      <a class="btn" href="https://github.com/SerZhyAle/StreamsPlayer">{{t.header-github}}{{glyph:nav.open-external}}</a>
     </header>
 {{include:languagerow}}
 
@@ -41,13 +41,6 @@
           <h1 id="hero-title">{{t.hero-title}}</h1>
           <span class="kicker">{{t.hero-kicker}}</span>
           <p class="lead">{{t.hero-description}}</p>
-          <div class="facts" aria-label="{{t.facts-label}}">
-            <span class="fact">{{t.fact-windows}}</span>
-            <span class="fact">{{t.fact-free}}</span>
-            <span class="fact">{{t.fact-account}}</span>
-            <span class="fact">{{t.fact-telemetry}}</span>
-            <span class="fact">{{t.fact-langs}}</span>
-          </div>
           <!-- The installer is the primary action, and it is first because it was not here at all:
                the only route to a download sat in the Distribution grid at 90% of the page height, so a
                visitor who did not scroll to the bottom never found one. SP-0259 (PAGE-STYLE 3.10): its href
@@ -55,22 +48,29 @@
                rendered at build time, so it works with scripts off and no request to api.github.com; the
                line below names that version, its date and its checksum, with the durable releases page
                beside it. -->
-          <div class="button-group">
-            <a class="button button-primary" id="dl-setup-hero" href="{{release.setup}}">{{t.hero-download}}</a>
-            <a class="button button-gold" href="#use">{{t.hero-cta-use}}</a>
-            <a class="button button-ghost" href="https://github.com/SerZhyAle/StreamsPlayer">{{t.hero-source}}</a>
-            <a class="button button-ghost" href="#distribution">{{t.hero-status}}</a>
+          <div class="btn-row">
+            <a class="btn btn-primary" id="dl-setup-hero" href="{{release.setup}}">{{t.hero-download}}</a>
+            <a class="btn" href="#use">{{t.hero-cta-use}}</a>
+            <a class="btn btn-ghost" href="https://github.com/SerZhyAle/StreamsPlayer">{{t.hero-source}}{{glyph:nav.open-external}}</a>
+            <a class="btn btn-ghost" href="#distribution">{{t.hero-status}}</a>
           </div>
           <p class="release-facts">{{t.release-facts}} · <a href="{{release.setupSha256}}" dir="ltr">SHA-256</a> · <a href="{{release.all}}">{{t.whatsnew-earlier-link}}</a></p>
+          <div class="facts" aria-label="{{t.facts-label}}">
+            <span class="fact">{{t.fact-windows}}</span>
+            <span class="fact">{{t.fact-free}}</span>
+            <span class="fact">{{t.fact-account}}</span>
+            <span class="fact">{{t.fact-telemetry}}</span>
+            <span class="fact">{{t.fact-langs}}</span>
+          </div>
         </div>
 
         <aside class="status-card" aria-labelledby="status-title">
           <span class="status-label">{{t.status-label}}</span>
           <h2 id="status-title">{{t.status-title}}</h2>
           <p>{{t.status-description}}</p>
-          <div class="status-links">
-            <a class="button button-primary button-small" href="https://apps.microsoft.com/detail/9NBTD5SXB8TB">{{t.status-source}}</a>
-            <a class="button button-ghost button-small" href="#distribution">{{t.status-plan}}</a>
+          <div class="btn-row status-links">
+            <a class="btn" href="https://apps.microsoft.com/detail/9NBTD5SXB8TB">{{t.status-source}}{{glyph:nav.open-external}}</a>
+            <a class="btn btn-ghost" href="#distribution">{{t.status-plan}}</a>
           </div>
         </aside>
       </section>
@@ -86,6 +86,12 @@
         <h2 class="section-heading" id="what-title"><span class="hash">#</span><span>{{t.what-title}}</span></h2>
         <p class="section-description">{{t.what-p1}}</p>
         <p class="section-description">{{t.what-p2}}</p>
+        <!-- STRWIN-0039 F65 (owner quiz decision 2026-12-02): who runs the streams and the takedown
+             contact are visible on entry, not only on the support page (baseline #30). -->
+        <p class="section-description">{{t.streams-note}}</p>
+        <!-- STRWIN-0346 (SITE-FAMILY-MAP 1.21 rule 4): contextual cross-link to the Android sibling
+             that shares the STREAM-BANK catalog and USER-PLAYLIST format. -->
+        <p class="section-description">{{t.what-android-sibling}}</p>
       </section>
 
       <section class="section" id="features" aria-labelledby="features-title">
@@ -199,12 +205,15 @@
             <div>
               <h3>{{t.use-6-title}}</h3>
               <p>{{t.use-6-text}}</p>
-              <p><a class="button button-gold button-small" href="{{page.exchange}}">{{t.use-6-link}}</a></p>
+              <p><a class="btn" href="{{page.exchange}}">{{t.use-6-link}}{{glyph:nav.open-external}}</a></p>
             </div>
           </li>
         </ol>
-        <div class="button-group">
-          <a class="button button-gold button-small" href="{{page.docs}}">{{t.nav-docs}}</a>
+        <div class="btn-row">
+          <a class="btn" href="{{page.help}}">{{t.nav-help}}</a>
+          <!-- STRWIN-0343: the Documentation button now opens the on-site guide of this locale, so it is an
+               internal link and carries no external-link glyph. -->
+          <a class="btn" href="{{page.docs}}">{{t.nav-docs}}</a>
         </div>
       </section>
 
@@ -234,9 +243,9 @@
         <!-- SP-0105, INSTALL-TRUST rule 7: the page a SmartScreen-warned user needs is linked from where
              the download is, not only from the footer. SP-0039: so is what changed, which a reader deciding
              to install asks next. -->
-        <div class="button-group">
-          <a class="button button-gold button-small" href="{{page.trust}}">{{t.trust-link}}</a>
-          <a class="button button-ghost button-small" href="{{page.whatsnew}}">{{t.nav-whatsnew}}</a>
+        <div class="btn-row">
+          <a class="btn" href="{{page.trust}}">{{t.trust-link}}</a>
+          <a class="btn btn-ghost" href="{{page.whatsnew}}">{{t.nav-whatsnew}}</a>
         </div>
       </section>
     </main>

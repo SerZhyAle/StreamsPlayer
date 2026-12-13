@@ -3,7 +3,8 @@ function Get-TestResultSummary {
     param(
         [Parameter(Mandatory)] [string] $Directory,
         [Parameter(Mandatory)] [int] $ExpectedFiles,
-        [Parameter(Mandatory)] [int] $RunnerExitCode
+        [Parameter(Mandatory)] [int] $RunnerExitCode,
+        [string[]] $ExpectedGroups = @()
     )
 
     [long] $run = 0
@@ -43,9 +44,14 @@ function Get-TestResultSummary {
             $unverified = $true
         }
     }
+    $expectedGroupList = @($ExpectedGroups)
+    $ranGroups = @(if ($expectedGroupList.Count -gt 0) {
+        $expectedGroupList | Where-Object { Test-Path -LiteralPath (Join-Path $Directory "$_.trx") -PathType Leaf }
+    })
+    $partial = $expectedGroupList.Count -gt 0 -and $ranGroups.Count -lt $expectedGroupList.Count
     $exitCode = if ($failed) { 1 } elseif ($unverified -or $skipped -gt 0) { 2 } else { 0 }
     $verdict = switch ($exitCode) { 0 { 'PASS' } 1 { 'FAIL' } 2 { 'COULD NOT VERIFY' } }
-    return [pscustomobject]@{ ExitCode = $exitCode; Verdict = $verdict; Run = $run; Skipped = $skipped }
+    return [pscustomobject]@{ ExitCode = $exitCode; Verdict = $verdict; Run = $run; Skipped = $skipped; RanGroups = $ranGroups; Partial = $partial }
 }
 
 # SP-0246 S3-1: every default scripts/test.ps1 run leaves a tests-<guid> folder of TRX files under temp/scratch. A folder is

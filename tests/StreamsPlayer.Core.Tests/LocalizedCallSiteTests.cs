@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace StreamsPlayer.Core.Tests;
 
 /// <summary>
@@ -58,5 +60,41 @@ public sealed class LocalizedCallSiteTests
         Assert.Contains("ChannelCount", report.Keys);
         Assert.Contains("ChannelPreviewsWorking", report.Keys);
         Assert.Contains("ResumeNothingToPlay", report.Keys);
+    }
+
+    [Fact]
+    public void EveryKitSettingsPageDescriptorKeyExistsWithoutPlaceholders()
+    {
+        var shell = Assert.Single(AppSourceFile.LoadAll("KitSettingsShell.cs"));
+        var pagesStart = shell.Text.IndexOf("internal static readonly IReadOnlyList<KitSettingsPageDescriptor> Pages", StringComparison.Ordinal);
+        var pagesEnd = shell.Text.IndexOf("];", pagesStart, StringComparison.Ordinal);
+        Assert.True(pagesStart >= 0 && pagesEnd > pagesStart, "KitSettingsShell.cs Pages table not found.");
+
+        var pagesBlock = shell.Text[pagesStart..pagesEnd];
+        var keys = Regex.Matches(pagesBlock, @"""(?<key>[A-Z][A-Za-z0-9]+)""")
+            .Select(match => match.Groups["key"].Value)
+            .Where(key => !key.StartsWith("NavInk", StringComparison.Ordinal))
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+
+        Assert.True(keys.Length >= 80, $"Only {keys.Length} descriptor keys were extracted from KitSettingsShell.cs.");
+        var english = English;
+        var problems = new List<string>();
+        foreach (var key in keys)
+        {
+            if (!english.TryGetValue(key, out var value))
+            {
+                problems.Add($"KitSettingsShell.cs: \"{key}\" is missing from Localization.en.xaml.");
+                continue;
+            }
+
+            var required = LocalizedFormat.RequiredArgumentCount(value);
+            if (required != 0)
+            {
+                problems.Add($"KitSettingsShell.cs: \"{key}\" requires {required} format argument(s) and cannot be resolved with LocalizationService.Get.");
+            }
+        }
+
+        Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
     }
 }

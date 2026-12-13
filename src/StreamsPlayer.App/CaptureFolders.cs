@@ -23,12 +23,13 @@ internal static class CaptureFolders
     private static readonly Guid MusicId = new("4BD8D571-6D19-48D3-BE97-422220080E43");
     private static readonly Guid DownloadsId = new("374DE290-123F-4565-9164-39C4925E467B");
 
-    /// <summary>The role default for <paramref name="kind"/> (rule 9): frames in Pictures, recordings in Videos or Music.</summary>
+    /// <summary>The role default for <paramref name="kind"/> (rule 9): frames and screenshots in Pictures, recordings in Videos or Music.</summary>
     internal static string Default(CaptureKind kind) => kind switch
     {
         CaptureKind.VideoFrame => Path.Combine(KnownFolder(PicturesId, "Pictures"), "Frames"),
         CaptureKind.StreamVideo => Path.Combine(KnownFolder(VideosId, "Videos"), "Recordings"),
         CaptureKind.StreamAudio => Path.Combine(KnownFolder(MusicId, "Music"), "Recordings"),
+        CaptureKind.Screenshot => Path.Combine(KnownFolder(PicturesId, "Pictures"), "Screenshots"),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 

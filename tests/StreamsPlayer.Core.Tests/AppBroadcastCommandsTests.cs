@@ -169,12 +169,12 @@ public sealed class AppBroadcastCommandsTests
     // ---- the manifest and the code agree ------------------------------------------------------------------------------
 
     [Fact]
-    public void TheManifestShipsTheBroadcastGroupLast()
+    public void TheManifestShipsTheBroadcastGroupAfterTheChannelVerb()
     {
         var manifest = AppCommandManifest.Embedded;
 
-        Assert.Equal([AppBroadcastCommands.StartVerb, AppBroadcastCommands.StopVerb], manifest.Commands.TakeLast(2).Select(command => command.Name));
-        Assert.Equal("1.2", manifest.CliVersion);
+        Assert.Equal([AppBroadcastCommands.StartVerb, AppBroadcastCommands.StopVerb], manifest.Commands.Skip(14).Take(2).Select(command => command.Name));
+        Assert.Equal("1.7", manifest.CliVersion);
         var start = manifest.Find(AppBroadcastCommands.StartVerb)!;
         var stop = manifest.Find(AppBroadcastCommands.StopVerb)!;
         Assert.Equal("leaves-machine", start.Risk);
@@ -187,8 +187,13 @@ public sealed class AppBroadcastCommandsTests
         var source = start.Args.Single(argument => argument.Name == "source");
         Assert.True(source.Required);
         Assert.Equal(Enum.GetValues<BroadcastSource>().Select(BroadcastSources.WireName), source.Values);
-        // B9 is the second step: until STRWIN-0303 has passed R1 to R10, neither verb is remote.
-        Assert.All(new[] { start, stop }, entry => Assert.Null(entry.Remote));
+        // B9: both broadcast verbs are remote with confirm: grant since 1.3.
+        Assert.All(new[] { start, stop }, entry =>
+        {
+            Assert.NotNull(entry.Remote);
+            Assert.Equal(AppCommandRemote.ConfirmGrant, entry.Remote!.Confirm);
+            Assert.Equal("1.3", entry.Remote.Since);
+        });
     }
 
     [Fact]
@@ -223,7 +228,9 @@ public sealed class AppBroadcastCommandsTests
     {
         var sentences = typeof(AppBroadcastMessages).GetFields()
             .Where(field => field.IsLiteral).Select(field => (string)field.GetRawConstantValue()!)
-            .Append(AppBroadcastMessages.Started("mic", already: false)).Append(AppBroadcastMessages.Stopped(3));
+            .Append(AppBroadcastMessages.Started("mic", already: false))
+            .Append(AppBroadcastMessages.Stopped(3))
+            .Append(AppBroadcastMessages.Listed(2));
 
         Assert.All(sentences, sentence =>
         {
@@ -231,5 +238,34 @@ public sealed class AppBroadcastCommandsTests
             Assert.DoesNotContain("\n", sentence, StringComparison.Ordinal);
             Assert.EndsWith(".", sentence, StringComparison.Ordinal);
         });
+    }
+
+    [Fact]
+    public void StopByIdMatchesExactLiveBroadcastAndRefusesMixedSelectors()
+    {
+        BroadcastSource[] two = [BroadcastSource.Microphone, BroadcastSource.Screen];
+        var ids = new Dictionary<BroadcastSource, string>
+        {
+            [BroadcastSource.Microphone] = "bcast-mic",
+            [BroadcastSource.Screen] = "bcast-screen"
+        };
+
+        var matched = AppBroadcastCommands.PlanStop(Id, null, "bcast-screen", false, two, ids);
+        Assert.Equal([BroadcastSource.Screen], matched.Targets);
+        Assert.Null(matched.Refusal);
+
+        var missed = AppBroadcastCommands.PlanStop(Id, null, "unknown-id", false, two, ids);
+        Assert.Empty(missed.Targets);
+        Assert.Null(missed.Refusal);
+
+        var stopEntry = AppCommandManifest.Embedded.Find(AppBroadcastCommands.StopVerb)!;
+        var mixedSourceAndId = AppCommandLine.Parse(["broadcast", "stop", "--source", "mic", "--id", "bcast-mic"], AppCommandManifest.Embedded);
+        Assert.Equal(AppCommandParseKind.Refused, mixedSourceAndId.Kind);
+        var mixedIdAndAll = AppCommandLine.Parse(["broadcast", "stop", "--id", "bcast-mic", "--all"], AppCommandManifest.Embedded);
+        Assert.Equal(AppCommandParseKind.Refused, mixedIdAndAll.Kind);
+        var validId = AppCommandLine.Parse(["broadcast", "stop", "--id", "bcast-mic"], AppCommandManifest.Embedded);
+        Assert.Equal(AppCommandParseKind.Verb, validId.Kind);
+        Assert.Equal("bcast-mic", AppBroadcastCommands.IdOf(validId.Options));
+        Assert.NotNull(stopEntry.FindArgument("id"));
     }
 }

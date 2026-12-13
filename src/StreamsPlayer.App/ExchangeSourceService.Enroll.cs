@@ -24,6 +24,17 @@ internal sealed partial class ExchangeSourceService
     internal ExchangeGuestEntries Guests { get; }
 
     /// <summary>
+    /// DEVICE-EXCHANGE items GH and GW: a new account entry (neither the own entry nor a guest already held) is
+    /// refused before any network probe, password send or write once the guest entry bound is reached.
+    /// </summary>
+    internal bool IsEntryBoundReached(string host, int port, string login) =>
+        Guests.IsFull
+        && !(HasAccount && ExchangeAccountIdentity.SameAccount(Account.Host, Account.Port, Account.Login, host, port, login))
+        && Guests.Find(host, port, login) is null;
+
+    internal void ReportEntryBoundReached() => ReportOutcome("ExchangeGuestLimit");
+
+    /// <summary>
     /// The one sign-in (DEVICE-EXCHANGE items AA, AD, AO). The own entry is a <c>member</c> entry - the only one
     /// that broadcasts (item AC) - and an account of kind <c>guest</c> goes to <see cref="Guests"/> instead, so a
     /// guest never takes the own slot and never makes this PC leave it. The kind is only known once the server
@@ -78,6 +89,15 @@ internal sealed partial class ExchangeSourceService
             }
 
             var sameOwn = HasAccount && ExchangeAccountIdentity.SameAccount(Account.Host, Account.Port, Account.Login, host, port, login);
+            var guestEntry = Guests.Find(host, port, login);
+            if (!sameOwn && guestEntry is null && Guests.IsFull)
+            {
+                // DEVICE-EXCHANGE items GH and GW: refuse adding a new entry at the bound before any network
+                // connection, password send, server-side enroll, or local write.
+                ReportOutcome("ExchangeGuestLimit");
+                return;
+            }
+
             candidate = HasAccount && !sameOwn;
             // The confirmation names the entry the person agreed to leave; it still has to be the current one.
             // Identity, not the whole record: a leaf recorded or a token rotated since the prompt changes bytes,
@@ -93,7 +113,6 @@ internal sealed partial class ExchangeSourceService
             // One device id per entry, kept for the entry's life (item AA): the own entry's on a re-enrollment, a
             // guest entry's when this identity is already one, otherwise a fresh one. An empty own slot already
             // holds a fresh id that nothing has used.
-            var guestEntry = Guests.Find(host, port, login);
             var deviceId = sameOwn ? Account.DeviceId
                 : guestEntry?.DeviceId ?? (HasAccount ? ExchangeProtocol.NewDeviceId() : Account.DeviceId);
             // SP-0226 / item DF: the key of the entry whose device id this enrollment continues. An id the server
@@ -196,8 +215,14 @@ internal sealed partial class ExchangeSourceService
                 return;
             }
 
+            var initialKeepaliveSent = false;
             if (candidate)
             {
+                // DEVICE-EXCHANGE 1.34 item HP: send the first envelope at once after `enrolled` before leaving the old entry.
+                await ExchangeProtocol.WriteAsync(connection.Stream, new { schemaVersion = 2, type = "keepalive" }, true, deadline.Token)
+                    .ConfigureAwait(false);
+                _lastEnvelopeType = "keepalive";
+                initialKeepaliveSent = true;
                 // The new entry is signed in and is a member's: only now does the old one go, in item AB's order.
                 await LeaveOwnEntryAsync().ConfigureAwait(false);
             }
@@ -222,15 +247,17 @@ internal sealed partial class ExchangeSourceService
             ClearPendingCertificate();
             SignInEndedNotice = null;
             resumePrevious = false;
-            StartLoop(connection, interval);
+            StartLoop(connection, interval, initialKeepaliveSent: initialKeepaliveSent);
             connection = null;
         }
         catch (ExchangeCertificateException exception)
         {
             if (requireImportedPin)
             {
-                RefuseEnrollment(candidate, "ExchangeStringCertificateMismatch");
-                throw;
+                var row = HoldsEntryForServer(host, port)
+                    ? ExchangeFailureRows.CertificateChanged : ExchangeFailureRows.CertificateNotNamed;
+                RefuseEnrollment(candidate, row.MessageKey);
+                throw new ExchangeCertificateException(exception.Previous, exception.Presented, row);
             }
 
             EnrollmentOutcomeKey = ExchangeFailures.CertificateKey(exception);

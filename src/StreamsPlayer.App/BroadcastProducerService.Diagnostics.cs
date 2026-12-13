@@ -7,7 +7,8 @@ internal enum BroadcastStopCause { Person, SignOut, ApplicationExit, CaptureLoss
 internal enum BroadcastProducerState { Starting, Live, Failed, Stopped }
 
 internal sealed record BroadcastStartVerdict(BroadcastSource Source, BroadcastProducerState State,
-    string? ReasonKey = null, string? Server = null, IReadOnlyList<string>? Recipients = null, string? LanAddress = null)
+    string? ReasonKey = null, string? Server = null, IReadOnlyList<string>? Recipients = null, string? LanAddress = null,
+    bool NoOtherAccountDevice = false)
 {
     internal string Text
     {
@@ -23,7 +24,8 @@ internal sealed record BroadcastStartVerdict(BroadcastSource Source, BroadcastPr
                 if (Server is not null)
                 {
                     parts.Add(LocalizationService.Format("BroadcastAnnounced", Server, Recipients?.Count ?? 0));
-                    if (Recipients?.Count == 0) parts.Add(LocalizationService.Get("BroadcastNoRecipients"));
+                    if (Recipients?.Count == 0) parts.Add(LocalizationService.Get(
+                        NoOtherAccountDevice ? ExchangeSealedState.NoOtherDevice.MessageKey() : "BroadcastNoRecipients"));
                 }
                 else parts.Add(LocalizationService.Get("BroadcastNotAnnounced"));
                 if (LanAddress is not null) parts.Add(LocalizationService.Format("BroadcastLanAddress", LanAddress));
@@ -39,7 +41,9 @@ internal sealed record BroadcastStartVerdict(BroadcastSource Source, BroadcastPr
 /// <summary>What the broadcast window tells about a live source (SP-0252 requirement 3).</summary>
 /// <param name="Receivers">The listeners this PC itself can count: the local network's and the tunnels'. The relay's are the server's to count.</param>
 internal sealed record BroadcastLiveFacts(DateTimeOffset StartedAt, string? Server, IReadOnlyList<string> Recipients,
-    string? LanAddress, int LanListeners, int Tunnels, bool Drive)
+    string? LanAddress, int LanListeners, int Tunnels, bool Drive,
+    bool Announcing = false, string? PendingServer = null, bool Relaying = false, bool HasMemberAccount = false,
+    bool NoOtherAccountDevice = false)
 {
     internal int Receivers => LanListeners + Tunnels;
 }
@@ -74,7 +78,57 @@ internal sealed partial class BroadcastProducerService
             return new BroadcastLiveFacts(state.StartedAt, state.ExchangeStarted ? state.AnnouncedServer : null,
                 state.RecipientNames,
                 state.LanAddress is null ? null : state.LanAddress + ":" + state.LocalPort.ToString(CultureInfo.InvariantCulture),
-                state.LastLanListeners, state.TunnelCount, _drive is { SignedIn: true });
+                state.LastLanListeners, state.TunnelCount, _drive is { SignedIn: true },
+                state.Announcing, state.PendingServer, state.ExchangeStarted && state.UploadAccepted,
+                _exchange.HasAccount && !_exchange.Account.Guest, _exchange.HasNoOtherAccountDevice);
+        }
+    }
+
+    internal IReadOnlyList<AppBroadcastItem> ActiveSnapshot()
+    {
+        lock (_gate)
+        {
+            var items = new List<AppBroadcastItem>(_running.Count + _starting.Count);
+            foreach (var state in _running.Values)
+            {
+                items.Add(new AppBroadcastItem(
+                    state.BroadcastId,
+                    state.Source,
+                    state.Title,
+                    Starting: false,
+                    state.StartedAt,
+                    state.LanAddress is not null,
+                    state.ExchangeStarted,
+                    state.LastLanListeners + state.TunnelCount));
+            }
+
+            foreach (var source in _starting)
+            {
+                if (_running.ContainsKey(source))
+                {
+                    continue;
+                }
+
+                items.Add(new AppBroadcastItem(
+                    string.Empty,
+                    source,
+                    TitleOf(source),
+                    Starting: true,
+                    StartedAt: null,
+                    Lan: false,
+                    Exchange: false,
+                    Receivers: 0));
+            }
+
+            return items.OrderBy(item => item.Source).ToArray();
+        }
+    }
+
+    internal IReadOnlyDictionary<BroadcastSource, string> RunningIds()
+    {
+        lock (_gate)
+        {
+            return _running.ToDictionary(pair => pair.Key, pair => pair.Value.BroadcastId);
         }
     }
 
@@ -140,7 +194,8 @@ internal sealed partial class BroadcastProducerService
                 || old.State != BroadcastProducerState.Live)) return;
             _verdicts[state.Source] = new(state.Source, BroadcastProducerState.Live, state.FailureKey,
                 state.ExchangeStarted ? state.AnnouncedServer : null,
-                state.RecipientNames, state.LanAddress is null ? null : state.LanAddress + ":" + state.LocalPort.ToString(CultureInfo.InvariantCulture));
+                state.RecipientNames, state.LanAddress is null ? null : state.LanAddress + ":" + state.LocalPort.ToString(CultureInfo.InvariantCulture),
+                _exchange.HasNoOtherAccountDevice);
         }
         Changed?.Invoke();
     }

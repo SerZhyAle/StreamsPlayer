@@ -156,11 +156,22 @@ public partial class BroadcastWindow : Window
         {
             if (facts.Server is not null)
             {
-                where.Add(LocalizationService.Format("BroadcastAnnounced", facts.Server, facts.Recipients.Count));
+                where.Add(LocalizationService.Format(
+                    facts.Relaying ? "BroadcastAnnouncedThroughServer" : "BroadcastAnnounced",
+                    facts.Server, facts.Recipients.Count));
                 if (facts.Recipients.Count == 0)
                 {
-                    where.Add(LocalizationService.Get("BroadcastNoRecipients"));
+                    where.Add(LocalizationService.Get(
+                        facts.NoOtherAccountDevice ? ExchangeSealedState.NoOtherDevice.MessageKey() : "BroadcastNoRecipients"));
                 }
+            }
+            else if (facts.Announcing && facts.PendingServer is not null)
+            {
+                where.Add(LocalizationService.Format("BroadcastAnnouncing", facts.PendingServer));
+            }
+            else if (!facts.HasMemberAccount)
+            {
+                where.Add(LocalizationService.Get("BroadcastLocalNetworkOnly"));
             }
             else
             {
@@ -289,9 +300,9 @@ public partial class BroadcastWindow : Window
             LocalizationService.Get("BroadcastShowRecipients"), MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
-    private void Settings_Click(object sender, RoutedEventArgs e) => _host.OpenSettings(SettingsWindow.BroadcastPageIndex);
+    private void Settings_Click(object sender, RoutedEventArgs e) => _host.OpenSettings(KitSettingsShell.BroadcastPageIndex);
 
-    private void ExchangeSettings_Click(object sender, RoutedEventArgs e) => _host.OpenSettings(SettingsWindow.ExchangePageIndex);
+    private void ExchangeSettings_Click(object sender, RoutedEventArgs e) => _host.OpenSettings(KitSettingsShell.ExchangePageIndex);
 
     private void ExchangeHelp_Click(object sender, RoutedEventArgs e) => ExchangeHelp.Open(this, ExchangePortalPage.Broadcasts);
 

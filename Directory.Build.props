@@ -8,11 +8,17 @@
     <RepositoryType>git</RepositoryType>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://serzhyale.github.io/StreamsPlayer/</PackageProjectUrl>
-    <Version>26.1127.1125</Version>
-    <AssemblyVersion>26.1127.1125</AssemblyVersion>
-    <FileVersion>26.1127.1125</FileVersion>
-    <InformationalVersion>26.1127.1125</InformationalVersion>
+    <Version>26.1213.0121</Version>
+    <AssemblyVersion>26.1213.0121</AssemblyVersion>
+    <FileVersion>26.1213.0121</FileVersion>
+    <InformationalVersion>26.1213.0121</InformationalVersion>
     <Deterministic>true</Deterministic>
     <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+  <!-- STRWIN-0342, REMOTE-CONTROL rule 28: the Microsoft Store build. msix/build-msix.ps1 alone passes StoreBuild=true.
+       The terminal verb and its risk class are then not compiled, and the embedded command manifest is the variant that
+       does not name them (StreamsPlayer.Core.csproj). No setting, file or argument of a built program turns them on. -->
+  <PropertyGroup Condition="'$(StoreBuild)' == 'true'">
+    <DefineConstants>$(DefineConstants);STORE_BUILD</DefineConstants>
   </PropertyGroup>
 </Project>

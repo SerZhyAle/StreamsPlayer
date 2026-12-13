@@ -653,6 +653,12 @@ public sealed record CatalogState
     public string? AudioRecordingFolder { get; init; }
 
     /// <summary>
+    /// STRWIN-0342: the folder a screenshot another program or device asks for is saved into (CAPTURE-OUTPUT rule 10), or
+    /// <c>null</c> for the <c>screenshots</c> role's default.
+    /// </summary>
+    public string? ScreenshotFolder { get; init; }
+
+    /// <summary>
     /// 1 once <see cref="CaptureFolderChoices.Split"/> has run on this state, 0 for a state written before
     /// SP-0179. Without it a user who later cleared a recording folder would have the frames folder copied
     /// back into it on the next launch.

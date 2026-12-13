@@ -18,7 +18,10 @@ public sealed record ExchangeDeviceRecord(
     /// <summary>SP-0226 / item DF: whether `capabilities` lists `e2e-v1`.</summary>
     bool HasE2eCapability = false,
     /// <summary>SP-0226 / item DH: `lastSeen`, which orders the devices a box cuts to forty.</summary>
-    DateTimeOffset? LastSeen = null)
+    DateTimeOffset? LastSeen = null,
+    /// <summary>STRWIN-0341 / REMOTE-CONTROL rule 1: whether `capabilities` lists `command-v1` - a device that takes
+    /// commands from the account's other devices. The one gate a controller lists by.</summary>
+    bool TakesCommands = false)
 {
     public string? Product { get; init; }
 }
@@ -228,7 +231,7 @@ public sealed partial class ExchangeDirectoryState
             Groups = [.. snapshot.Groups.Where(group => group.DeviceId != ownDeviceId)],
             LiveSourceIds = sourceIds,
             LiveBroadcastIds = broadcastIds,
-            Devices = [.. snapshot.Devices.Where(device => device.DeviceId != ownDeviceId)]
+            Devices = [.. (snapshot.Devices ?? []).Where(device => device.DeviceId != ownDeviceId)]
         };
     }
 
@@ -338,7 +341,8 @@ public sealed partial class ExchangeDirectoryState
             // The contract's tolerated shape: a presence outside the closed set reads as offline.
             var (hasCapability, e2eKey) = ReadE2e(device);
             devices[id] = new ExchangeDeviceRecord(id, name,
-                ReadString(device, "presence") == "online", ReadPlays(device), e2eKey, hasCapability, ReadLastSeen(device))
+                ReadString(device, "presence") == "online", ReadPlays(device), e2eKey, hasCapability, ReadLastSeen(device),
+                TakesCommands: ReadCapabilities(device).Contains("command-v1", StringComparer.Ordinal))
             {
                 Product = ReadString(device, "product")
             };
@@ -567,6 +571,19 @@ public sealed partial class ExchangeDirectoryState
             ? updatedAt
             : null;
 
-    private static bool IsOversize(JsonElement record) =>
-        StrictUtf8.GetByteCount(record.GetRawText()) > MaximumRecordBytes;
+    /// <summary>
+    /// Whether a record is too large to keep. A record whose text is not valid UTF-8 parses and then throws on every
+    /// read of its raw text, so it counts as one: foreign input costs the record, never the connection.
+    /// </summary>
+    private static bool IsOversize(JsonElement record)
+    {
+        try
+        {
+            return StrictUtf8.GetByteCount(record.GetRawText()) > MaximumRecordBytes;
+        }
+        catch (InvalidOperationException)
+        {
+            return true;
+        }
+    }
 }

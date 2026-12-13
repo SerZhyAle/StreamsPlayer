@@ -82,6 +82,11 @@ internal sealed partial class BroadcastProducerService
             // Item DV: on every start and update, an empty list included - it is how the relay learns that nobody is asked for a pair.
             ["verifiers"] = BroadcastVerifier.ToEnvelopeMember(state.Verifiers)
         };
+        if (type == "broadcast-start" && state.Video is not null)
+        {
+            // LIVE-BROADCAST 1.11 item AC / DEVICE-EXCHANGE 1.34 item HR: video producer asks for relay listener attach hints.
+            envelope["keyframeHint"] = true;
+        }
         var posted = type == "broadcast-update"
             ? await _exchange.PostBroadcastUpdateAsync(envelope, cancellationToken).ConfigureAwait(false)
             : await _exchange.PostControlEnvelopeAsync(envelope, cancellationToken).ConfigureAwait(false);

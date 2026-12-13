@@ -12,9 +12,10 @@
       msix-package: PASS <assertion> - <evidence>
       msix-package: FAIL <assertion> - <what was found>
       msix-package: scope - <what the package is, in words>
-      msix-package: PASS (run=<n> skipped=0 scope=<upload-ready|self-signed|test-identity>) | FAIL (<k> of <n> assertions)
-  Fail closed: a missing archive, an unreadable manifest or an absent value is a FAIL, never a pass. Exit 0 only
-  when every assertion passed; any failure exits 1.
+      msix-package: PASS (run=<n> skipped=0 scope=<upload-ready|self-signed|test-identity>) | FAIL (<k> of <n> assertions) | COULD NOT VERIFY (<reason>)
+  Fail closed: a missing archive, an unreadable manifest or an absent value is a FAIL, never a pass. Exit 0 when
+  every assertion passed, 1 when any failed, 2 when an input could not be checked (-TestIdentity missing a field,
+  invalid -ExpectedVersion, or an unexpected error before any failure).
 
   Assertions:
     archive       the file exists and opens as a zip
@@ -25,6 +26,8 @@
                   no leading zeros, every part at most 65535)
     signature     no AppxSignature.p7x in the unsigned upload; present in the self-signed test package
     notices       THIRD-PARTY-NOTICES.txt is a member of the archive (canon invariant 12)
+    reduced-build no member holds `device exec` or `runs-code`, as UTF-8 or UTF-16 bytes in any letter case: the
+                  Store package is built without the terminal verb (REMOTE-CONTROL rule 28, case R19, STRWIN-0342)
 
 .PARAMETER PackagePath
   The packed .msix to judge.
@@ -63,16 +66,6 @@ $reservedDisplayName = 'SZA'
 $signatureEntry = 'AppxSignature.p7x'
 $noticesEntry = 'THIRD-PARTY-NOTICES.txt'
 
-if ($TestIdentity) {
-    foreach ($required in 'IdentityName', 'Publisher', 'PublisherDisplayName') {
-        if (-not $PSBoundParameters.ContainsKey($required)) { throw "-TestIdentity needs -$required." }
-    }
-    $wantName, $wantPublisher, $wantDisplayName = $IdentityName, $Publisher, $PublisherDisplayName
-}
-else {
-    $wantName, $wantPublisher, $wantDisplayName = $reservedName, $reservedPublisher, $reservedDisplayName
-}
-
 $verdicts = [System.Collections.Generic.List[bool]]::new()
 function Write-Verdict([bool] $Passed, [string] $Assertion, [string] $Detail) {
     $verdicts.Add($Passed)
@@ -82,6 +75,30 @@ function Assert-Equal([string] $Assertion, [string] $Found, [string] $Wanted, [s
     if ($Found -ceq $Wanted) { Write-Verdict $true $Assertion "$What '$Found'" }
     elseif ([string]::IsNullOrEmpty($Found)) { Write-Verdict $false $Assertion "$What is absent from the packed manifest (wanted '$Wanted')" }
     else { Write-Verdict $false $Assertion "$What is '$Found', not '$Wanted'" }
+}
+
+$forbiddenWords = @('device exec', 'runs-code')
+
+# STRWIN-0342: the first member that names what the Store build leaves out, or $null. Every member is read as bytes: the
+# embedded manifest and the help pages are UTF-8, a .NET string literal is UTF-16.
+function Find-ForbiddenWord($Archive) {
+    $latin = [System.Text.Encoding]::Latin1
+    $needles = foreach ($word in $forbiddenWords) {
+        [pscustomobject]@{ Word = $word; Form = 'UTF-8'; Text = $word }
+        [pscustomobject]@{ Word = $word; Form = 'UTF-16'; Text = $latin.GetString([System.Text.Encoding]::Unicode.GetBytes($word)) }
+    }
+    foreach ($entry in $Archive.Entries) {
+        $buffer = [System.IO.MemoryStream]::new()
+        $stream = $entry.Open()
+        try { $stream.CopyTo($buffer) } finally { $stream.Dispose() }
+        $text = $latin.GetString($buffer.GetBuffer(), 0, [int] $buffer.Length)
+        foreach ($needle in $needles) {
+            if ($text.IndexOf($needle.Text, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
+                return "'$($needle.Word)' ($($needle.Form)) in $($entry.FullName)"
+            }
+        }
+    }
+    return $null
 }
 
 function Get-VersionShapeProblem([string] $Version) {
@@ -95,26 +112,42 @@ function Get-VersionShapeProblem([string] $Version) {
     return $null
 }
 
-# The expected value itself must be well formed, or a typo on the caller's side would bless a bad package.
-$expectedProblem = Get-VersionShapeProblem $ExpectedVersion
-if ($expectedProblem) { throw "-ExpectedVersion is not an MSIX identity version: $expectedProblem." }
-
-Add-Type -AssemblyName System.IO.Compression
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-
-$fileName = [System.IO.Path]::GetFileName($PackagePath)
-$isSelfSignedName = $fileName -clike '*-selfsigned.msix'
-if ($SelfSigned) {
-    if ($isSelfSignedName) { Write-Verdict $true 'name' "'$fileName' is a self-signed test name" }
-    else { Write-Verdict $false 'name' "'$fileName' is the self-signed test package but is not named *-selfsigned.msix" }
-}
-elseif ($isSelfSignedName) {
-    Write-Verdict $false 'name' "'$fileName' carries the self-signed test name and is offered as the upload candidate"
-}
-else { Write-Verdict $true 'name' "'$fileName' is the upload name" }
-
 $archive = $null
 try {
+    if ($TestIdentity) {
+        foreach ($required in 'IdentityName', 'Publisher', 'PublisherDisplayName') {
+            if (-not $PSBoundParameters.ContainsKey($required)) {
+                Write-Host "msix-package: COULD NOT VERIFY (-TestIdentity needs -$required)"
+                exit 2
+            }
+        }
+        $wantName, $wantPublisher, $wantDisplayName = $IdentityName, $Publisher, $PublisherDisplayName
+    }
+    else {
+        $wantName, $wantPublisher, $wantDisplayName = $reservedName, $reservedPublisher, $reservedDisplayName
+    }
+
+    # The expected value itself must be well formed, or a typo on the caller's side would bless a bad package.
+    $expectedProblem = Get-VersionShapeProblem $ExpectedVersion
+    if ($expectedProblem) {
+        Write-Host "msix-package: COULD NOT VERIFY (-ExpectedVersion is not an MSIX identity version: $expectedProblem)"
+        exit 2
+    }
+
+    Add-Type -AssemblyName System.IO.Compression
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+
+    $fileName = [System.IO.Path]::GetFileName($PackagePath)
+    $isSelfSignedName = $fileName -clike '*-selfsigned.msix'
+    if ($SelfSigned) {
+        if ($isSelfSignedName) { Write-Verdict $true 'name' "'$fileName' is a self-signed test name" }
+        else { Write-Verdict $false 'name' "'$fileName' is the self-signed test package but is not named *-selfsigned.msix" }
+    }
+    elseif ($isSelfSignedName) {
+        Write-Verdict $false 'name' "'$fileName' carries the self-signed test name and is offered as the upload candidate"
+    }
+    else { Write-Verdict $true 'name' "'$fileName' is the upload name" }
+
     try {
         if (-not (Test-Path -LiteralPath $PackagePath -PathType Leaf)) { throw "no such file: $PackagePath" }
         $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $PackagePath).Path)
@@ -180,7 +213,19 @@ try {
 
         if ($entryNames -ccontains $noticesEntry) { Write-Verdict $true 'notices' "$noticesEntry is a member of the packed archive" }
         else { Write-Verdict $false 'notices' "$noticesEntry is not in the packed archive (WINDOWS-STORE rule 4)" }
+
+        $found = Find-ForbiddenWord $archive
+        if ($found) { Write-Verdict $false 'reduced-build' "$found - the Store package is built with -p:StoreBuild=true (REMOTE-CONTROL rule 28)" }
+        else { Write-Verdict $true 'reduced-build' "none of $($entryNames.Count) members names the terminal verb or its class" }
     }
+}
+catch {
+    $reason = $_.Exception.Message -replace '\s+', ' '
+    if (-not ($verdicts -contains $false)) {
+        Write-Host "msix-package: COULD NOT VERIFY ($reason)"
+        exit 2
+    }
+    Write-Host "msix-package: the run stopped early: $reason"
 }
 finally { if ($archive) { $archive.Dispose() } }
 

@@ -112,6 +112,6 @@
   "related": [
     { "help": "main", "note": "The main window, whose Broadcast button opens this one." },
     { "help": "settings", "note": "Where broadcasting is allowed and its network, quality and link password are set." },
-    { "site": "use", "note": "The whole task, from the first start to your own playlists." }
+    { "site": "guide-exchange", "note": "Broadcasting and exchanging media between your devices." }
   ]
 }

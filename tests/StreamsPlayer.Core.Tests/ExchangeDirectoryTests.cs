@@ -430,6 +430,39 @@ public sealed class ExchangeDirectoryTests
         Assert.False(BroadcastCapabilityAddress.CarriesCapability("not a url"));
     }
 
+    [Fact]
+    public void OfflineDevice_ReadsLastSeenAndNeverUpdatedAt()
+    {
+        var state = new ExchangeDirectoryState();
+        state.ApplyFull(Parse("""
+            {"schemaVersion":2,"type":"directory","revision":1,
+             "devices":[{"deviceId":"phone","deviceName":"Pixel","presence":"offline",
+                         "lastSeen":"2026-12-12T10:00:00Z","updatedAt":"2026-12-12T10:05:00Z"}],
+             "broadcasts":[]}
+            """));
+
+        var device = Assert.Single(state.Snapshot.Devices!);
+        Assert.False(device.IsOnline);
+        Assert.Equal(DateTimeOffset.Parse("2026-12-12T10:00:00Z"), device.LastSeen);
+    }
+
+    [Fact]
+    public void ARecordThatIsNotValidUtf8CostsTheRecordAndKeepsTheRest()
+    {
+        const string json = """
+            {"schemaVersion":2,"type":"directory","revision":1,
+             "devices":[{"deviceId":"phone","deviceName":"Pixel#"},{"deviceId":"pc","deviceName":"Desk"}],"broadcasts":[]}
+            """;
+        var bytes = System.Text.Encoding.ASCII.GetBytes(json);
+        bytes[json.IndexOf('#')] = 0xFF;
+        using var document = JsonDocument.Parse(bytes);
+
+        var state = new ExchangeDirectoryState();
+        state.ApplyFull(document.RootElement);
+
+        Assert.Equal("pc", Assert.Single(state.Snapshot.Devices!).DeviceId);
+    }
+
     private static ExchangeDirectoryState Listed(string broadcastJson)
     {
         var state = new ExchangeDirectoryState();

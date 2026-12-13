@@ -29,9 +29,10 @@ public static class ExchangeAccountKinds
 public static class ExchangeEntryLimits
 {
     /// <summary>
-    /// The guest entries held beside the one own entry (SP-0221 requirement 9). The contract sets no number; each
-    /// entry is a stored token and, when its list is opened, one control stream, so the bound keeps both small.
-    /// Settings states it.
+    /// The guest entries held beside the one own entry (SP-0221 requirement 9; DEVICE-EXCHANGE 1.19 item GH and
+    /// 1.26 item GW). Item GH requires any bound to be at least 16 entries in all; bounding guest entries at 16
+    /// guarantees at least 16 entries even with no own account while keeping stored tokens and open guest streams
+    /// bounded. Settings states it.
     /// </summary>
-    public const int MaximumGuestEntries = 5;
+    public const int MaximumGuestEntries = 16;
 }

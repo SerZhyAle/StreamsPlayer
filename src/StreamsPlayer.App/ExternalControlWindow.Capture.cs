@@ -11,6 +11,7 @@ public partial class ExternalControlWindow
         const string deviceId = "demo-tablet";
         const string deviceName = "Demo Tablet";
         var window = new ExternalControlWindow();
+        window.SetActiveView(1);
         window.RemoteListeningOption.IsChecked = true;
         window.StateText.SetResourceReference(TextBlock.TextProperty, "RemoteStateReady");
         window.ExchangeAction.Visibility = Visibility.Collapsed;

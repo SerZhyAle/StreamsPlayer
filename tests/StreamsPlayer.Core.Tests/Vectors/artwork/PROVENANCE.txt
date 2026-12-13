@@ -1,0 +1,24 @@
+STREAM-BANK rules 8, 9, and 12 artwork conformance vectors
+Contract: STREAM-BANK 2.14 item AE (stream-catalog/vectors/artwork/); scope clarified in STREAM-BANK 2.15 (PROPOSAL-2026-12-01-streams-win-artwork-vector-scope.md)
+Source generator: pwsh -NoProfile -File scripts/streams/export-artwork-vectors.ps1
+Vendored in STRWIN-0327 (2026-12-03), byte-for-byte from the contract catalog. Never edit by hand.
+
+Vendored applicable vectors in tests/StreamsPlayer.Core.Tests/Vectors/artwork/:
+- catalog-sheet-over-cap.zip (31711 bytes) sha256=0e3ada29214f74db5e43d6fcb123b4fa5a47775f210563c6580c8c132e71fae0
+- channel-preview-coords-valid.json (76 bytes) sha256=eb11e3d6ebbaac5605f4705e908e428838546d49e0981e99c7318f88a7b9a062
+- channel-preview-tiles-valid.zip (818 bytes) sha256=b306d0431c96447a3bc4b8c51bc19c2662b593640cd6dde4163a6f314ed2af90
+- coords-stale-index.json (175 bytes) sha256=b2ed07ce2e51af0b701cb2dbad21b0f7b65d6d320cbbc9b9c9e8a5dbb154d82e
+- manifest-higher-schema.json (1086 bytes) sha256=a3e9c2971133b9bfa95d18eb39174e5f6022b818be39f5a5fd810442dcfe5828
+- manifest-over-cap.json (1095 bytes) sha256=aa19e957df39397a5d34b1e5ca86a0ee9530c669906947538f5c9bce6b698aa7
+- manifest-unknown-set.json (1085 bytes) sha256=8fe26b131cf7a4daa21da6acff25a1cc51f5569672e737ab06ce203e6e50c6cc
+- manifest-unparseable.json (31 bytes) sha256=323f362962a79e9e389ea0c1d47d8cafb150e8ed9bc3f66979e32ca85618b054
+- manifest-valid.json (1086 bytes) sha256=44316d49d0962f19c1c13df24d5bd4d34f9cd1711bc103e55622833f56f4b90b
+- tile-pack-non-decimal-entry.zip (1044 bytes) sha256=9fa9fef7fe879d4921d9f17fbe809119e5435accbb9ae1a204dc70d45571c7c3
+- tile-pack-truncated.zip (780 bytes) sha256=3e6410a46d983f77f050c6153d3d5a92e51f17c8433660debed2b1188746b282
+
+Not applicable in StreamsPlayer for Windows (not vendored):
+- stream-logo-tiles-valid.zip: no stream-logo reader implemented in StreamsPlayer for Windows
+- stream-logo-coords-valid.json: no stream-logo reader implemented in StreamsPlayer for Windows
+- stream-logo-sheet-valid.webp: no stream-logo reader implemented in StreamsPlayer for Windows
+- sheet-over-cap-logo.webp.zip: no stream-logo sheet reader implemented in StreamsPlayer for Windows
+- channel-preview-sheet-valid.webp: StreamsPlayer consumes the tile pack (item G2), not the fallback sprite sheet

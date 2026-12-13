@@ -12,7 +12,8 @@
   window-toolkit assembly and no application assembly, and its runtime configuration names no desktop framework.
 
   The check is on the folder, so one script serves build.ps1 -Deploy, msix/build-msix.ps1 and release.yml, like the
-  pinned-natives check beside it. It prints one PASS line and returns, or throws naming the file and what was found.
+  pinned-natives check beside it. Exit 0 = PASS, 1 = FAIL (finding in the payload), 2 = COULD NOT VERIFY (missing
+  payload folder or unexpected read failure). The last stdout line is `console-companion: PASS|FAIL|COULD NOT VERIFY (..)`.
 
 .EXAMPLE
   pwsh -NoProfile -File ./scripts/Assert-ConsoleCompanion.ps1 -Folder artifacts/publish/win-x64/Release
@@ -25,33 +26,55 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-if (-not (Test-Path -LiteralPath $Folder -PathType Container)) { throw "expected: the payload folder $Folder | actual: missing" }
-
-foreach ($name in 'StreamsPlayerCli.exe', 'StreamsPlayerCli.dll', 'StreamsPlayerCli.deps.json', 'StreamsPlayerCli.runtimeconfig.json') {
-    if (-not (Test-Path -LiteralPath (Join-Path $Folder $name) -PathType Leaf)) {
-        throw "expected: $name in $Folder | actual: missing (the application project publishes the console companion into its own publish folder)"
+try {
+    if (-not (Test-Path -LiteralPath $Folder -PathType Container)) {
+        Write-Host "console-companion: COULD NOT VERIFY (payload folder $Folder is missing)"
+        exit 2
     }
+
+    $problems = [System.Collections.Generic.List[string]]::new()
+    foreach ($name in 'StreamsPlayerCli.exe', 'StreamsPlayerCli.dll', 'StreamsPlayerCli.deps.json', 'StreamsPlayerCli.runtimeconfig.json') {
+        if (-not (Test-Path -LiteralPath (Join-Path $Folder $name) -PathType Leaf)) {
+            $problems.Add("expected: $name in $Folder | actual: missing (the application project publishes the console companion into its own publish folder)")
+        }
+    }
+
+    if ((Test-Path -LiteralPath (Join-Path $Folder 'StreamsPlayerCli.deps.json') -PathType Leaf) -and
+        (Test-Path -LiteralPath (Join-Path $Folder 'StreamsPlayerCli.runtimeconfig.json') -PathType Leaf)) {
+        # A console program that names one of these is no longer the small companion SP-0275 describes.
+        $forbidden = 'PresentationFramework', 'PresentationCore', 'Microsoft.WindowsDesktop.App', 'System.Windows.Forms'
+        $dependencies = Get-Content -LiteralPath (Join-Path $Folder 'StreamsPlayerCli.deps.json') -Raw
+        $runtime = Get-Content -LiteralPath (Join-Path $Folder 'StreamsPlayerCli.runtimeconfig.json') -Raw
+        foreach ($term in $forbidden) {
+            if ($dependencies.Contains($term, [System.StringComparison]::OrdinalIgnoreCase)) { $problems.Add("expected: no $term in StreamsPlayerCli.deps.json | actual: found") }
+            if ($runtime.Contains($term, [System.StringComparison]::OrdinalIgnoreCase)) { $problems.Add("expected: no $term in StreamsPlayerCli.runtimeconfig.json | actual: found") }
+        }
+
+        if ($dependencies -match '"StreamsPlayer\.dll"') { $problems.Add('expected: StreamsPlayerCli.deps.json names no application assembly (StreamsPlayer.dll) | actual: found') }
+        if (-not $dependencies.Contains('StreamsPlayer.Core', [System.StringComparison]::Ordinal)) { $problems.Add('expected: StreamsPlayerCli.deps.json references StreamsPlayer.Core | actual: absent') }
+    }
+
+    # Both executables are built from one command line and one stamp into one folder; a folder where they differ was not made by
+    # one publish, and the companion's `version` would then disagree with the player's.
+    $player = Join-Path $Folder 'StreamsPlayer.exe'
+    $companion = Join-Path $Folder 'StreamsPlayerCli.exe'
+    if ((Test-Path -LiteralPath $player -PathType Leaf) -and (Test-Path -LiteralPath $companion -PathType Leaf)) {
+        $playerVersion = (Get-Item -LiteralPath $player).VersionInfo.ProductVersion
+        $companionVersion = (Get-Item -LiteralPath $companion).VersionInfo.ProductVersion
+        if ($playerVersion -ne $companionVersion) { $problems.Add("expected: StreamsPlayerCli.exe carries the version of StreamsPlayer.exe ($playerVersion) | actual: $companionVersion") }
+    }
+
+    if ($problems.Count -gt 0) {
+        foreach ($problem in $problems) { Write-Host "console-companion: FAIL - $problem" }
+        Write-Host "console-companion: FAIL ($($problems.Count) finding(s))"
+        exit 1
+    }
+
+    Write-Host "console-companion: PASS (StreamsPlayerCli.exe in $Folder, core only)"
+    exit 0
 }
-
-# A console program that names one of these is no longer the small companion SP-0275 describes.
-$forbidden = 'PresentationFramework', 'PresentationCore', 'Microsoft.WindowsDesktop.App', 'System.Windows.Forms'
-$dependencies = Get-Content -LiteralPath (Join-Path $Folder 'StreamsPlayerCli.deps.json') -Raw
-$runtime = Get-Content -LiteralPath (Join-Path $Folder 'StreamsPlayerCli.runtimeconfig.json') -Raw
-foreach ($term in $forbidden) {
-    if ($dependencies.Contains($term, [System.StringComparison]::OrdinalIgnoreCase)) { throw "expected: no $term in StreamsPlayerCli.deps.json | actual: found" }
-    if ($runtime.Contains($term, [System.StringComparison]::OrdinalIgnoreCase)) { throw "expected: no $term in StreamsPlayerCli.runtimeconfig.json | actual: found" }
+catch {
+    $reason = $_.Exception.Message -replace '\s+', ' '
+    Write-Host "console-companion: COULD NOT VERIFY ($reason)"
+    exit 2
 }
-
-if ($dependencies -match '"StreamsPlayer\.dll"') { throw 'expected: StreamsPlayerCli.deps.json names no application assembly (StreamsPlayer.dll) | actual: found' }
-if (-not $dependencies.Contains('StreamsPlayer.Core', [System.StringComparison]::Ordinal)) { throw 'expected: StreamsPlayerCli.deps.json references StreamsPlayer.Core | actual: absent' }
-
-# Both executables are built from one command line and one stamp into one folder; a folder where they differ was not made by
-# one publish, and the companion's `version` would then disagree with the player's.
-$player = Join-Path $Folder 'StreamsPlayer.exe'
-if (Test-Path -LiteralPath $player -PathType Leaf) {
-    $playerVersion = (Get-Item -LiteralPath $player).VersionInfo.ProductVersion
-    $companionVersion = (Get-Item -LiteralPath (Join-Path $Folder 'StreamsPlayerCli.exe')).VersionInfo.ProductVersion
-    if ($playerVersion -ne $companionVersion) { throw "expected: StreamsPlayerCli.exe carries the version of StreamsPlayer.exe ($playerVersion) | actual: $companionVersion" }
-}
-
-Write-Host "console-companion: PASS StreamsPlayerCli.exe is in $Folder with a dependency file that names the core and no window toolkit"

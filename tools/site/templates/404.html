@@ -18,13 +18,19 @@
   if(l==='uk')l='ua';
   if(l!=='ru'&&l!=='en'&&l!=='ua'){var n=(navigator.language||'en').toLowerCase();l=n.indexOf('ru')==0?'ru':n.indexOf('uk')==0?'ua':'en';}
   document.documentElement.setAttribute('data-lang',l);
+  var p=matchMedia('(pointer: coarse)').matches?'touch':'pointer';
+  document.documentElement.setAttribute('data-ui-profile',p);
 }catch(e){}})();
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&amp;family=Plus+Jakarta+Sans:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{page.base}}assets/sza-kit.css">
+    <link rel="stylesheet" href="{{page.base}}assets/uikit/tokens.css">
+    <link rel="stylesheet" href="{{page.base}}assets/uikit/glyphs.css">
+    <link rel="stylesheet" href="{{page.base}}assets/uikit/sza-uikit.css">
     <link rel="stylesheet" href="{{page.base}}style.css">
+    <script src="{{page.base}}assets/uikit/sza-uikit.js" defer></script>
     <script src="{{page.base}}assets/wave-particles.js" defer></script>
     <script src="{{page.base}}site.js" defer></script>
   </head>
@@ -36,11 +42,11 @@
 
     <header class="site-header">
       <a class="brand" href="{{page.home}}">
-        <img src="{{page.base}}assets/streamsplayer-icon-256.png" alt="" width="30" height="30">
+        <img src="{{page.base}}help/product-96.png" alt="{{t.icon-alt}}" width="30" height="30">
         <span>STREAMS Player<span class="brand-dot">.</span></span>
       </a>
-      <button class="theme-button" id="themeButton" type="button" aria-label="{{t.theme-label}}">{{glyph:app.theme}}<span>{{t.theme-name}}</span></button>
-      <a class="button button-primary button-small" href="https://github.com/SerZhyAle/StreamsPlayer">{{t.header-github}}</a>
+      <button class="theme-btn" id="themeButton" type="button" aria-label="{{t.theme-label}}" title="{{t.theme-label}}">{{glyph:app.theme}}</button>
+      <a class="btn" href="https://github.com/SerZhyAle/StreamsPlayer">{{t.header-github}}{{glyph:nav.open-external}}</a>
     </header>
 
     <main class="container privacy-main" id="content">

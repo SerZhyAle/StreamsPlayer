@@ -51,7 +51,11 @@ $steps = 16, 20, 24, 28, 30, 32, 36, 40, 42, 48, 56, 64, 96
 
 if (-not $artwork -or -not (Test-Path -LiteralPath (Join-Path $artwork 'MANIFEST.json'))) {
     $message = 'The contract catalog is not reachable (pass -CatalogRoot or set SZA_CONTRACTS_ROOT).'
-    if ($Check) { Write-Host $message -ForegroundColor Yellow; exit 2 }
+    if ($Check) {
+        Write-Host $message -ForegroundColor Yellow
+        Write-Host "exchange-mark: COULD NOT VERIFY ($message)" -ForegroundColor Yellow
+        exit 2
+    }
     throw $message
 }
 
@@ -100,8 +104,16 @@ if ($current -ne $provenance) {
 
 if ($drift.Count) {
     $drift | ForEach-Object { Write-Host "  $_" -ForegroundColor Red }
-    Write-Host "Exchange mark: $($drift.Count) drift(s)." -ForegroundColor Red
+    if ($Check) {
+        Write-Host "exchange-mark: FAIL ($($drift.Count) drift(s))" -ForegroundColor Red
+    } else {
+        Write-Host "Exchange mark: $($drift.Count) drift(s)." -ForegroundColor Red
+    }
     exit 1
 }
-Write-Host "Exchange mark: EXCHANGE-MARK $version, $($copies.Count) copies$(if ($Check) { ' - in sync with the catalog' } else { ' vendored' })." -ForegroundColor Green
+if ($Check) {
+    Write-Host "exchange-mark: PASS (EXCHANGE-MARK $version, $($copies.Count) copies)" -ForegroundColor Green
+} else {
+    Write-Host "Exchange mark: EXCHANGE-MARK $version, $($copies.Count) copies vendored." -ForegroundColor Green
+}
 exit 0

@@ -87,6 +87,52 @@ public static class CatalogTopics
     public static IReadOnlyCollection<string> All { get; } = [.. Keys.Keys];
 
     /// <summary>
+    /// Music-genre rubric identifiers from the closed vocabulary, in published order (STRWIN-0349).
+    /// Presented first in the stream-preferences picker so music listeners can pick genres immediately.
+    /// </summary>
+    public static IReadOnlyList<string> MusicTopics { get; } =
+    [
+        "Pop",
+        "Rock",
+        "Metal",
+        "Electronic",
+        "Chillout",
+        "Hip-hop",
+        "R&B & Soul",
+        "Jazz & Blues",
+        "Classical",
+        "Country & Folk",
+        "Reggae",
+        "Latin",
+        "World",
+        "Oldies"
+    ];
+
+    /// <summary>
+    /// Non-music rubric identifiers suitable for preference selection (excludes <see cref="General"/> and
+    /// <c>Test</c>, which carry no topic preference signal).
+    /// </summary>
+    public static IReadOnlyList<string> OtherPreferenceTopics { get; } =
+    [
+        "News",
+        "Talk",
+        "Sports",
+        "Business",
+        "Education",
+        "Documentary",
+        "Comedy",
+        "Lifestyle",
+        "Shopping",
+        "Religious",
+        "Kids",
+        "Adult",
+        "Movies & Series",
+        "Local radio",
+        "Traffic cams",
+        "Webcam"
+    ];
+
+    /// <summary>
     /// The localization key naming <paramref name="topic"/>, or <c>null</c> when the value is blank or
     /// outside the closed set. Matching ignores case, so a hand-typed "pop" still gets its label; the
     /// stored value is never rewritten to the canonical spelling.

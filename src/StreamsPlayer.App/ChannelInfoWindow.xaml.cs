@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Windows;
 using StreamsPlayer.Core;
+using Sza.UiKit.Model;
 
 namespace StreamsPlayer.App;
 
@@ -19,7 +20,7 @@ public partial class ChannelInfoWindow : Window
     private readonly Func<StreamTransmission?>? _liveTransmission;
     // SP-0165: where the probe's hung-stop abandonments and refusals are told.
     private readonly Action<string, string[]>? _diagnostics;
-    private readonly CancellationTokenSource _measurement = new();
+    private CancellationTokenSource? _measurement;
     private IReadOnlyList<ChannelFact> _storedFacts = [];
     private IReadOnlyList<ChannelFact> _streamFacts = [];
 
@@ -44,10 +45,110 @@ public partial class ChannelInfoWindow : Window
         Closed += ChannelInfoWindow_Closed;
     }
 
+    public new bool? ShowDialog()
+    {
+        _storedFacts = ChannelFactSheet.Describe(
+            _channel, _collectionNames, countryLanguage: LocalizationService.CurrentLanguage);
+        _streamFacts = [ChannelFactSheet.Status("AboutMeasuring")];
+
+        var spec = new ReportDialog("channel-info", Title, StreamTitleFormatter.Display(_channel.Title))
+        {
+            HelpSurface = "channel-info",
+            Width = DialogWidth.Wide,
+            Sections =
+            [
+                BuildReportSection("AboutGroupChannel", _storedFacts.Where(f => f.Group == ChannelFactGroup.Channel)),
+                BuildReportSection("AboutGroupCatalog", _storedFacts.Where(f => f.Group == ChannelFactGroup.Catalog))
+            ],
+            LoadingText = LocalizationService.Get("AboutMeasuring"),
+            Source = LoadStreamSectionAsync,
+            Commands =
+            [
+                new KitCommand("guide", LocalizationService.Get("Documentation"), _ =>
+                {
+                    GuideHelp.Open(Owner, GuideSection.Shortcuts);
+                    return Task.CompletedTask;
+                })
+                {
+                    Glyph = "nav.open-external"
+                },
+                new KitCommand("copy-all", LocalizationService.Get("AboutCopyAll"), ctx =>
+                {
+                    CopyAllForSession(ctx.Session);
+                    return Task.CompletedTask;
+                })
+                {
+                    Glyph = "action.copy",
+                    Shortcut = "Ctrl+C"
+                }
+            ],
+            Answers =
+            [
+                new DialogAnswer("close", LocalizationService.Get("Close"), AnswerRole.Cancel) { IsDefault = true }
+            ]
+        };
+
+        KitDialogHelper.ShowDialog(Owner, spec);
+        return false;
+    }
+
+    private async Task LoadStreamSectionAsync(ISectionSink sink, CancellationToken token)
+    {
+        var live = _liveTransmission?.Invoke();
+        if (live is not null)
+        {
+            _streamFacts = ChannelFactSheet.DescribeTransmission(live, measured: true);
+            sink.Add(BuildReportSection("AboutGroupStream", _streamFacts));
+            return;
+        }
+
+        if (FastMediaSorterBroadcastImport.IsFastMediaSorterBroadcast(_channel))
+        {
+            _streamFacts = ChannelFactSheet.DescribeTransmission(null, measured: false);
+            sink.Add(BuildReportSection("AboutGroupStream", _streamFacts));
+            return;
+        }
+
+        var measured = await StreamTransmissionProbe.MeasureAsync(_channel.Url, token, _diagnostics);
+        if (token.IsCancellationRequested)
+        {
+            return;
+        }
+
+        _streamFacts = ChannelFactSheet.DescribeTransmission(measured, measured is not null);
+        sink.Add(BuildReportSection("AboutGroupStream", _streamFacts));
+    }
+
+    private void CopyAllForSession(IPageSession? session)
+    {
+        if (!ConfirmAddressHandOut())
+        {
+            return;
+        }
+
+        try
+        {
+            Clipboard.SetText(ChannelFactSheet.Render([.. _storedFacts, .. _streamFacts], LocalizationService.Get));
+            session?.Notify(LocalizationService.Get("AboutCopied"), Tone.Ok);
+        }
+        catch (COMException)
+        {
+            session?.Notify(LocalizationService.Get("AboutCopyFailed"), Tone.Danger);
+        }
+    }
+
+    private static ReportSection BuildReportSection(string captionKey, IEnumerable<ChannelFact> facts) =>
+        new(
+            LocalizationService.Get(captionKey),
+            facts.Select(fact => new ReportLine(
+                LocalizationService.Get(fact.LabelKey),
+                ChannelFactSheet.ResolveValue(fact, LocalizationService.Get))).ToArray());
+
     private async void ChannelInfoWindow_Loaded(object sender, RoutedEventArgs e)
     {
         try
         {
+            _measurement ??= new CancellationTokenSource();
             _storedFacts = ChannelFactSheet.Describe(
                 _channel, _collectionNames, countryLanguage: LocalizationService.CurrentLanguage);
             ChannelFacts.ItemsSource = Rows(ChannelFactGroup.Channel);
@@ -85,6 +186,11 @@ public partial class ChannelInfoWindow : Window
 
     private void ChannelInfoWindow_Closed(object? sender, EventArgs e)
     {
+        if (_measurement is null)
+        {
+            return;
+        }
+
         _measurement.Cancel();
         _measurement.Dispose();
     }
@@ -142,4 +248,6 @@ public partial class ChannelInfoWindow : Window
         ChannelFactSheet.ResolveValue(fact, LocalizationService.Get));
 
     private sealed record FactRow(string Label, string Value);
+
+    private void Guide_Click(object sender, RoutedEventArgs e) => GuideHelp.Open(this, GuideSection.Shortcuts);
 }

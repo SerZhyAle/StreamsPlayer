@@ -21,6 +21,8 @@ internal sealed class WindowsVideoBroadcast : IAsyncDisposable
     private bool _launched;
     private static readonly TimeSpan FinishTimeout = TimeSpan.FromSeconds(5);
     private readonly Stopwatch _clock = new();
+    private readonly BroadcastKeyframeLimiter _keyframeLimiter = new(BroadcastKeyframeLimiter.DefaultInterval);
+    private int _keyframePending;
     internal long CurrentTime100ns => _clock.Elapsed.Ticks;
 
     internal event Action<BroadcastMediaChunk>? ChunkReady;
@@ -45,6 +47,15 @@ internal sealed class WindowsVideoBroadcast : IAsyncDisposable
     }
 
     internal BroadcastMediaChunk Audio(byte[] adts, long time100ns) => _mux.Audio(adts, time100ns);
+
+    /// <summary>Requests one IDR frame on the next video frame, subject to the shared 250 ms cooldown (LIVE-BROADCAST 1.11 item AC).</summary>
+    internal void RequestKeyframe()
+    {
+        if (_keyframeLimiter.TryAcquire())
+        {
+            Interlocked.Exchange(ref _keyframePending, 1);
+        }
+    }
 
     internal static Task<bool> EncoderAvailableAsync() => Task.Run(() =>
     {
@@ -83,7 +94,8 @@ internal sealed class WindowsVideoBroadcast : IAsyncDisposable
                 // Scheduled from when the frame was started, so the read and the encoding share one interval (SP-0243).
                 pacer.Started(started);
                 var time = clock.Elapsed.Ticks;
-                foreach (var encoded in encoder.Encode(frame, time))
+                var forceKeyframe = Interlocked.Exchange(ref _keyframePending, 0) != 0;
+                foreach (var encoded in encoder.Encode(frame, time, forceKeyframe))
                 {
                     ChunkReady?.Invoke(_mux.Video(encoded.Bytes, encoded.Time, encoded.Keyframe));
                     _started.TrySetResult();

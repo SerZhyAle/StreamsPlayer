@@ -63,7 +63,7 @@ public sealed class BroadcastWindowSourceTests
     public void Requirement_2_ALongStartCanBeCancelledAtEveryWaitItHas()
     {
         var producer = Source("BroadcastProducerService.cs");
-        Assert.Contains("StartAsync(BroadcastSource source, CancellationToken cancel = default)", producer.Masked, StringComparison.Ordinal);
+        Assert.Contains("StartAsync(BroadcastSource source, CancellationToken cancel = default", producer.Masked, StringComparison.Ordinal);
         Assert.Contains("void CancelStart(BroadcastSource source)", producer.Masked, StringComparison.Ordinal);
         Assert.Contains("_sourceOperations.WaitAsync(token)", producer.Masked, StringComparison.Ordinal);
 
@@ -99,7 +99,9 @@ public sealed class BroadcastWindowSourceTests
     [Fact]
     public void Requirement_5_SettingsKeepsTheSettingsAndStartsNothing()
     {
-        foreach (var file in AppSourceFile.LoadAll("SettingsWindow*.cs"))
+        var kitSettings = AppSourceFile.LoadAll("KitSettings*.cs");
+        Assert.NotEmpty(kitSettings);
+        foreach (var file in kitSettings)
         {
             Assert.DoesNotContain("Broadcast.StartAsync", file.Masked, StringComparison.Ordinal);
             Assert.DoesNotContain("Broadcast.StopAsync", file.Masked, StringComparison.Ordinal);
@@ -107,11 +109,11 @@ public sealed class BroadcastWindowSourceTests
         }
 
         // The page links to the window, which is opened once Settings (a modal window) has closed.
-        Assert.Contains("RequestBroadcastWindowAfterSettings", Source("SettingsWindow.Broadcast.cs").Masked, StringComparison.Ordinal);
+        Assert.Contains("RequestBroadcastWindowAfterSettings", Source("KitSettingsSession.Broadcast.cs").Masked, StringComparison.Ordinal);
         Assert.Contains("OpenBroadcastWindow()", Body(Source("MainWindow.Settings.cs"), @"internal void OpenSettings\("), StringComparison.Ordinal);
 
         // And the window links back to the Broadcasting page.
-        Assert.Contains("SettingsWindow.BroadcastPageIndex", Body(Source("BroadcastWindow.xaml.cs"), @"private void Settings_Click\("), StringComparison.Ordinal);
+        Assert.Contains("KitSettingsShell.BroadcastPageIndex", Body(Source("BroadcastWindow.xaml.cs"), @"private void Settings_Click\("), StringComparison.Ordinal);
     }
 
     [Fact]

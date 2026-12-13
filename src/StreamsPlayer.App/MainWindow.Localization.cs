@@ -223,6 +223,7 @@ public partial class MainWindow
         UpdateFilterPanelChrome();
         RefreshBroadcastIndicator();
         RefreshLocalizedStateText();
+        ReserveMainButtonWidths();
     }
 
     private void UpdateLocalizedOptions()
@@ -249,6 +250,7 @@ public partial class MainWindow
             var sortItems = new[]
             {
                 new UiOption("Name", LocalizationService.Get("SortName")),
+                new UiOption(StreamPreferenceSorter.SortModeValue, LocalizationService.Get("SortPreferences")),
                 new UiOption("Topic", LocalizationService.Get("SortTopic")),
                 new UiOption("Language", LocalizationService.Get("SortLanguage")),
                 new UiOption("Country", LocalizationService.Get("SortCountry")),
@@ -257,7 +259,7 @@ public partial class MainWindow
             MediaFilter.ItemsSource = mediaItems;
             MediaFilter.SelectedItem = mediaItems.First(item => item.Value == selectedMedia);
             SortMode.ItemsSource = sortItems;
-            SortMode.SelectedItem = sortItems.First(item => item.Value == selectedSort);
+            SortMode.SelectedItem = sortItems.FirstOrDefault(item => item.Value == selectedSort) ?? sortItems[0];
             MinBitrateFilter.ItemsSource = minBitrateItems;
             MinBitrateFilter.SelectedItem = minBitrateItems.FirstOrDefault(item => item.Value == selectedMinBitrate)
                 ?? minBitrateItems[0];

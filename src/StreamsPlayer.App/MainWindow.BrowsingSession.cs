@@ -18,7 +18,8 @@ public partial class MainWindow
             SelectOptionValue(MediaFilter, _session.MediaFilter, AllValue);
             SelectOptionValue(CategoryFilter, _session.CategoryFilter, AllValue);
             SelectOptionValue(TopicFilter, _session.TopicFilter, AllValue);
-            SelectOptionValue(LanguageFilter, _session.LanguageFilter, AllValue);
+            SelectOptionValue(LanguageFilter, CatalogFacetFolding.RemapLanguageFilterSelection(
+                _session.LanguageFilter, LanguageFilter.Items.OfType<UiOption>().Select(item => item.Value)), AllValue);
             // A session saved before the facet was keyed by ISO code holds the spelling the bank had
             // ("Germany", "UK"); it resolves to the same option the code does.
             SelectOptionValue(CountryFilter, CatalogCountries.Normalize(_session.CountryFilter), AllValue);

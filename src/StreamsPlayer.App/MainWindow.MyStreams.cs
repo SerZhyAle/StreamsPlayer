@@ -415,7 +415,7 @@ public partial class MainWindow
     {
         try
         {
-            OpenSettings(SettingsWindow.ExchangePageIndex);
+            OpenSettings(KitSettingsShell.ExchangePageIndex);
         }
         catch (Exception exception)
         {

@@ -72,6 +72,27 @@ public partial class PlayerWindow
     }
 
     /// <summary>
+    /// STRWIN-0320 (<c>WINDOWS-UI</c> section 5): re-aligns the video host and its floating overlay after a
+    /// per-monitor DPI transition. <c>FlyleafHost</c> tracks <c>DpiChanged</c> itself, whereas
+    /// <c>LibVLCSharp.WPF.VideoView</c> realigns its foreground overlay only on layout, size and location updates;
+    /// forcing a layout pass on <see cref="VideoHost"/> ensures the native surface and overlay re-sync even when
+    /// display scaling changes in place.
+    /// </summary>
+    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+    {
+        base.OnDpiChanged(oldDpi, newDpi);
+        if (!IsLoaded)
+        {
+            return;
+        }
+
+        VideoHost.InvalidateMeasure();
+        VideoHost.InvalidateArrange();
+        VideoHost.UpdateLayout();
+        _backend.View.InvalidateVisual();
+    }
+
+    /// <summary>
     /// Records where the window was left, on the way out.
     /// </summary>
     /// <remarks>

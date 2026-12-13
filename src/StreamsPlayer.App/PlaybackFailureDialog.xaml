@@ -1,7 +1,8 @@
 <Window x:Class="StreamsPlayer.App.PlaybackFailureDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        FlowDirection="{DynamicResource UiFlowDirection}" Title="{DynamicResource StreamUnavailableTitle}" SizeToContent="Height" MinHeight="180" Width="520" ResizeMode="NoResize"
+        xmlns:local="clr-namespace:StreamsPlayer.App"
+        FlowDirection="{DynamicResource UiFlowDirection}" FontSize="{DynamicResource UiFontSize}" Title="{DynamicResource StreamUnavailableTitle}" SizeToContent="Height" MinHeight="180" Width="520" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner" Background="{DynamicResource WindowBackground}">
     <Grid Margin="18">
         <Grid.RowDefinitions>
@@ -24,16 +25,24 @@
                    Text="{DynamicResource FailureRegionRestricted}" />
         <TextBlock x:Name="CopiedText" Grid.Row="3" Visibility="Collapsed" Margin="0,10,0,0"
                    Foreground="{DynamicResource AccentMarkBrush}" Text="{DynamicResource FailureReportCopied}" />
-        <!-- SP-0218: one row of whole buttons that wraps rather than clips (WINDOWS-UI 0.4 section 11 item 3).
-             Retry is the affirmative answer and holds the default; Remove is "Hide" (reversible, mono) or
-             "Delete" (the danger face) - the code-behind picks the style with the caption; Keep is the
-             dismissing answer and, because a Delete may stand beside it, never takes the tint, so the only
-             red face in the window is the one that cannot be undone (item 7). -->
-        <WrapPanel Grid.Row="4" HorizontalAlignment="Right" Margin="0,14,0,0">
-            <Button x:Name="RetryButton" Style="{StaticResource ReconnectAnswerGlyphButton}" Content="{DynamicResource FailureRetry}" Click="Retry_Click" IsDefault="True" Margin="4,3" />
-            <Button x:Name="CopyButton" Style="{StaticResource CopyGlyphButton}" Content="{DynamicResource FailureCopyReport}" Click="CopyReport_Click" Margin="4,3" Padding="14,6" />
-            <Button x:Name="RemoveButton" Style="{StaticResource HiddenGlyphButton}" Content="{DynamicResource FailureDelete}" Click="Remove_Click" Margin="4,3" Padding="14,6" />
-            <Button x:Name="KeepButton" Style="{StaticResource CancelUntintedAnswerGlyphButton}" Content="{DynamicResource FailureKeep}" Click="Keep_Click" IsCancel="True" Margin="4,3" />
-        </WrapPanel>
+        <!-- SP-0218 / SP-0231 (BUTTONS 2.4 section 4 rules 1 & 4): ordinary command, neutral dismissal,
+             affirmative Retry, then destructive Remove separated by semantic group gap. -->
+        <Grid Grid.Row="4" Margin="0,14,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <local:LinkButton Style="{StaticResource SettingsLinkButton}" Click="Guide_Click"
+                    VerticalAlignment="Center" Margin="0,0,12,0"
+                    ToolTip="{DynamicResource DocumentationTip}"
+                    AutomationProperties.Name="{DynamicResource Documentation}"
+                    Content="{DynamicResource Documentation}" />
+            <WrapPanel Grid.Column="1" HorizontalAlignment="Right">
+                <Button x:Name="CopyButton" Style="{StaticResource CopyGlyphButton}" Content="{DynamicResource FailureCopyReport}" Click="CopyReport_Click" />
+                <Button x:Name="KeepButton" Style="{StaticResource CancelUntintedAnswerGlyphButton}" Content="{DynamicResource FailureKeep}" Click="Keep_Click" IsCancel="True" />
+                <Button x:Name="RetryButton" Style="{StaticResource ReconnectAnswerGlyphButton}" Content="{DynamicResource FailureRetry}" Click="Retry_Click" IsDefault="True" />
+                <Button x:Name="RemoveButton" Style="{StaticResource HiddenGlyphButton}" Content="{DynamicResource FailureDelete}" Click="Remove_Click" Margin="{DynamicResource UiSemanticGroupMargin}" />
+            </WrapPanel>
+        </Grid>
     </Grid>
 </Window>

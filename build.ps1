@@ -78,6 +78,7 @@ function Assert-PinnedNatives {
     )
 
     & (Join-Path $PSScriptRoot 'scripts\Assert-PinnedNatives.ps1') -Folder $Folder -ProjectPath $ProjectPath
+    if ($LASTEXITCODE -ne 0) { throw "Assert-PinnedNatives failed for $Folder (exit $LASTEXITCODE)." }
 }
 
 # SP-0275: the console companion of the command line ships in the same folder; one check, one home, applied by the
@@ -86,6 +87,7 @@ function Assert-ConsoleCompanion {
     param([Parameter(Mandatory)] [string] $Folder)
 
     & (Join-Path $PSScriptRoot 'scripts\Assert-ConsoleCompanion.ps1') -Folder $Folder
+    if ($LASTEXITCODE -ne 0) { throw "Assert-ConsoleCompanion failed for $Folder (exit $LASTEXITCODE)." }
 }
 
 if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {

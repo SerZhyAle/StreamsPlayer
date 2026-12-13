@@ -1,7 +1,7 @@
 <Window x:Class="StreamsPlayer.App.BroadcastQrWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        FlowDirection="{DynamicResource UiFlowDirection}" Title="{DynamicResource BroadcastQrTitle}" SizeToContent="WidthAndHeight"
+        FlowDirection="{DynamicResource UiFlowDirection}" FontSize="{DynamicResource UiFontSize}" Title="{DynamicResource BroadcastQrTitle}" SizeToContent="WidthAndHeight"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
         Background="{DynamicResource WindowBackground}">
     <StackPanel Margin="18" MaxWidth="420">

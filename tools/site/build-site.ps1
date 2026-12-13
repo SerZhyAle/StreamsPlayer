@@ -3,9 +3,9 @@
 
     Input : tools/site/templates/*.html + site.js, and one copy deck per language in
             tools/site/copy/<dictionary-code>.txt.
-    Output: docs/index.html, docs/privacy.html, docs/trust.html, docs/whats-new.html and docs/support.html (English -
-            the canonical root), docs/404.html (the not-found page, SP-0194),
-            plus the same five files under docs/<code>/ for every other language, and docs/site.js.
+    Output: docs/index.html, docs/privacy.html, docs/trust.html, docs/whats-new.html, docs/support.html and
+            docs/guide.html (English - the canonical root), docs/404.html (the not-found page, SP-0194),
+            plus the same six files under docs/<code>/ for every other language, and docs/site.js.
             The set is the $pages list below; the sitemap and the held-address check read it too.
 
     Why static pages rather than the previous client-side swap: hreflang needs one URL per language.
@@ -85,6 +85,10 @@ $pages = @(
     # support page. Addresses permanent from first publish (rule 8).
     [pscustomobject]@{ Name = 'whatsnew'; Template = 'whats-new.html'; File = 'whats-new.html' }
     [pscustomobject]@{ Name = 'support';  Template = 'support.html';   File = 'support.html' }
+    # STRWIN-0343 (SITE-STRUCTURE section 2, guide tier; site audit 2026-11-07 F9, F10): the on-site manual -
+    # anchored task sections with the subject index and the glossary as its sections. One page per locale;
+    # the GitHub README stays the secondary link ({{page.readme}}).
+    [pscustomobject]@{ Name = 'guide';    Template = 'guide.html';     File = 'guide.html' }
 )
 
 # Languages whose copy the owner wrote himself. Everything else is machine-produced and says so on
@@ -100,14 +104,21 @@ $coreLocales = @(
     [pscustomobject]@{ Code = 'uk'; Key = 'ua'; Label = 'UA' }
 )
 
-# PAGE-STYLE section 0 step 1 (SITE-EXPERIENCE rule 1) and WAVE-PARTICLES section 7: the served kit and the
-# served backdrop script are byte-identical to the pinned catalog files. A hand edit, or a line-ending
-# rewrite, fails here before it reaches the site.
+# PAGE-STYLE section 0 step 1 (SITE-EXPERIENCE rule 1), PAGE-STYLE 3.15 (Sza.UiKit.Web 0.1.0, STRWIN-0350)
+# and WAVE-PARTICLES section 7: the served kit, the vendored web component library and the served backdrop
+# script are byte-identical to the pinned files. A hand edit, or a line-ending rewrite, fails here before
+# it reaches the site.
 $vendoredPins = @{}
 foreach ($line in Get-Content -LiteralPath (Join-Path $root 'tools/site/kit-provenance.txt')) {
-    if ($line -match '^(?<file>[\w.\-]+)\s+(?<hash>[0-9A-Fa-f]{64})\s*$') { $vendoredPins[$Matches['file']] = $Matches['hash'].ToUpperInvariant() }
+    if ($line -match '^(?<file>[\w.\-/]+)\s+(?<hash>[0-9A-Fa-f]{64})\s*$') { $vendoredPins[$Matches['file']] = $Matches['hash'].ToUpperInvariant() }
 }
-foreach ($vendored in 'sza-kit.css', 'wave-particles.js') {
+$vendoredFiles = @(
+    'sza-kit.css', 'wave-particles.js',
+    'uikit/COVERAGE.md', 'uikit/LICENSE.txt', 'uikit/README.md', 'uikit/VERSION.json',
+    'uikit/gallery.html', 'uikit/glyphs.css', 'uikit/sza-uikit.css', 'uikit/sza-uikit.js',
+    'uikit/sza-uikit.mjs', 'uikit/tokens.css'
+)
+foreach ($vendored in $vendoredFiles) {
     if (-not $vendoredPins.ContainsKey($vendored)) { throw "tools/site/kit-provenance.txt has no $vendored pin." }
     $vendoredPath = Join-Path $root "docs/assets/$vendored"
     if (-not (Test-Path -LiteralPath $vendoredPath)) { throw "docs/assets/$vendored is missing (vendor it: tools/site/kit-provenance.txt)." }
@@ -184,8 +195,18 @@ function ConvertTo-HtmlText {
 function Get-DocsUrl {
     param([Parameter(Mandatory)] [string] $Code)
 
-    # PAGE-CONTENT "The landing always carries" item 4: a product with no documentation portal links the one
-    # page that documents it - the README mirror of the visitor's language, as ProductInfo.InstructionsUrl does
+    # STRWIN-0343 (SITE-STRUCTURE guide tier, site audit 2026-11-07 F9/F10): the Documentation link is the
+    # on-site guide of the visitor's locale - an absolute address, because the not-found page renders this
+    # function too and every address there must survive any folder depth. The GitHub README remains the
+    # guide's secondary link ({{page.readme}}, Get-ReadmeUrl). ProductInfo.InstructionsUrl, the app's twin
+    # of the old address, still opens the README; the program-side guide links are STRWIN-0344.
+    return "https://serzhyale.github.io/StreamsPlayer/$(if ($Code -eq 'en') { '' } else { "$Code/" })guide.html"
+}
+
+function Get-ReadmeUrl {
+    param([Parameter(Mandatory)] [string] $Code)
+
+    # The README mirror of the visitor's language, as ProductInfo.InstructionsUrl opens it
     # (README.ru.md, README.uk.md, README.md for every other language).
     $name = switch ($Code) { 'ru' { 'README.ru.md' } 'uk' { 'README.uk.md' } default { 'README.md' } }
     return "https://github.com/SerZhyAle/StreamsPlayer/blob/main/$name"
@@ -206,6 +227,24 @@ function Get-ExchangePortalUrl {
     $suffix = switch ($Code) { 'ru' { '-ru' } 'uk' { '-uk' } default { '' } }
     if ($Target -eq 'account-deletion') { return "${base}account-deletion$suffix.html" }
     return $(if ($suffix) { "${base}index$suffix.html" } else { $base })
+}
+
+function Get-HelpIndexUrl {
+    param(
+        [Parameter(Mandatory)] [string] $Code,
+        [Parameter(Mandatory)] [bool] $IsRoot
+    )
+
+    $helpLocale = if ($humanAuthored -contains $Code) { $Code } else { 'en' }
+    if ($IsRoot) { return "help/$helpLocale/index.html" }
+    return "../help/$helpLocale/index.html"
+}
+
+function Get-HubUrl {
+    param([Parameter(Mandatory)] [string] $Code)
+
+    if ($humanAuthored -contains $Code) { return "https://sza.od.ua/?lang=$Code" }
+    return 'https://sza.od.ua/'
 }
 
 function Get-RelativeUrl {
@@ -243,6 +282,9 @@ $releaseNotes = @(Get-SiteReleaseNote -Root $root)
 $release = Get-SiteReleaseManifest -Root $root -ReleaseNotes $releaseNotes
 $inlineMarkup['[[version]]'] = '<span dir="ltr">{0}</span>' -f $release.Version
 $inlineMarkup['[[releasedate]]'] = '<time datetime="{0}" dir="ltr">{0}</time>' -f $release.Date
+# STRWIN-0346 (SITE-FAMILY-MAP 1.21 rule 4): contextual cross-link to the Android sibling, rendered per locale
+# from each deck's android-sibling-name key; registering the placeholder here makes Get-DeckParityProblem enforce it.
+$inlineMarkup['[[android-sibling]]'] = ''
 
 $decks = [ordered]@{}
 $problems = [System.Collections.Generic.List[string]]::new()
@@ -326,6 +368,8 @@ foreach ($language in $languages) {
     $isRoot = $code -eq 'en'
     $urlCode = if ($isRoot) { '' } else { $code }
     $deck = $decks[$code]
+    $siblingName = $deck.Values['android-sibling-name'].Replace('&', '&amp;').Replace('<', '&lt;').Replace('>', '&gt;').Replace('"', '&quot;')
+    $inlineMarkup['[[android-sibling]]'] = '<a href="https://serzhyale.github.io/StreamsPlayer_Android/">{0}</a>' -f $siblingName
 
     foreach ($page in $pages) {
         $template = [System.IO.File]::ReadAllText((Join-Path $templateDirectory $page.Template)).Replace("`r`n", "`n").Replace('{{contact.email}}', $contactEmail)
@@ -410,6 +454,9 @@ foreach ($language in $languages) {
             '{{page.releaseNotes}}'   = if ($page.Name -eq 'whatsnew') { $releaseNotesHtml[$code] } else { '' }
             '{{page.languageNote}}'   = $languageNote
             '{{page.docs}}'           = Get-DocsUrl -Code $code
+            '{{page.readme}}'         = Get-ReadmeUrl -Code $code
+            '{{page.help}}'           = Get-HelpIndexUrl -Code $code -IsRoot $isRoot
+            '{{page.hub}}'            = Get-HubUrl -Code $code
             '{{page.exchange}}'       = Get-ExchangePortalUrl -Code $code
             '{{page.exchangeAccountDeletion}}' = Get-ExchangePortalUrl -Code $code -Target account-deletion
             '{{page.canonical}}'      = $canonical
@@ -419,6 +466,9 @@ foreach ($language in $languages) {
             '{{page.languageLinks}}'  = $links -join "`n"
             '{{page.machineNote}}'    = $machineNote
             '{{page.title}}'          = ConvertTo-HtmlText $deck.Values["title-$($page.Name)"]
+            # STRWIN-0039 F17 (owner quiz decision 2026-12-02): the site's own name per locale - the RU and UK
+            # pages carry their localized name in og:site_name, the other locales the English one.
+            '{{page.siteName}}'       = ConvertTo-HtmlText $deck.Values['site-name']
             '{{page.description}}'    = ConvertTo-HtmlText $deck.Values["description-$($page.Name)"]
             '{{page.verification}}'   = $verification
             '{{release.setup}}'       = $release.SetupUrl
@@ -427,7 +477,7 @@ foreach ($language in $languages) {
             '{{release.zipSha256}}'   = $release.ZipSha256Url
             '{{release.all}}'         = $release.ReleasesUrl
             '{{page.ogImage}}'        = "${BaseUrl}assets/og-card.png"
-            '{{page.jsonLd}}'         = Get-JsonLd -Page $page -Pages $pages -Deck $deck -Language $language -Canonical $canonical -BaseUrl $BaseUrl -ScreenshotDirectory (Join-Path $outputDirectory 'assets/screens')
+            '{{page.jsonLd}}'         = Get-JsonLd -Page $page -Pages $pages -Deck $deck -Language $language -Canonical $canonical -BaseUrl $BaseUrl -ScreenshotDirectory (Join-Path $outputDirectory 'assets/screens') -SoftwareVersion $release.Version
         }
 
         foreach ($entry in $structural.GetEnumerator()) {
@@ -446,6 +496,9 @@ foreach ($language in $languages) {
         Save-Generated -Path $target -Content $template
     }
 }
+
+$englishSiblingName = $english.Values['android-sibling-name'].Replace('&', '&amp;').Replace('<', '&lt;').Replace('>', '&gt;').Replace('"', '&quot;')
+$inlineMarkup['[[android-sibling]]'] = '<a href="https://serzhyale.github.io/StreamsPlayer_Android/">{0}</a>' -f $englishSiblingName
 
 # SP-0194 (SITE-STRUCTURE rules 2 and 15): the not-found page, noindex and absent from the sitemap (SiteNotFound.ps1).
 Save-Generated -Path (Join-Path $outputDirectory '404.html') `

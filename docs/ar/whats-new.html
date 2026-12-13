@@ -50,6 +50,8 @@
   if(l==='uk')l='ua';
   if(l!=='ru'&&l!=='en'&&l!=='ua'){var n=(navigator.language||'en').toLowerCase();l=n.indexOf('ru')==0?'ru':n.indexOf('uk')==0?'ua':'en';}
   document.documentElement.setAttribute('data-lang',l);
+  var p=matchMedia('(pointer: coarse)').matches?'touch':'pointer';
+  document.documentElement.setAttribute('data-ui-profile',p);
 }catch(e){}})();
     </script>
     <script>
@@ -101,7 +103,7 @@
           shared = localStorage.getItem("sza-lang");
           further = localStorage.getItem("streamsplayer-locale") || "";
         } catch (error) {
-          // No storage: the browser's own preference decides below.
+          // No storage: stay on the English root (PAGE-STYLE 3.11).
         }
         if (shared === "uk") {
           shared = "ua";
@@ -115,19 +117,6 @@
           target = parts[0];
         } else if (shared) {
           target = shared === "ua" ? "uk" : shared;
-        } else {
-          // Walk the visitor's preference list in order and match on the base subtag, so de-AT
-          // reaches the German page. The table comes from the generated page, never from a list
-          // written here.
-          var preferred = navigator.languages && navigator.languages.length
-            ? navigator.languages
-            : [navigator.language || "en"];
-          for (var i = 0; i < preferred.length && !target; i += 1) {
-            var base = String(preferred[i]).toLowerCase().split("-")[0];
-            if (urls[base]) {
-              target = base;
-            }
-          }
         }
         if (target && target !== "en" && urls[target]) {
           window.location.replace(urls[target]);
@@ -136,9 +125,13 @@
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&amp;family=Plus+Jakarta+Sans:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../assets/sza-kit.css">
+    <link rel="stylesheet" href="../assets/uikit/tokens.css">
+    <link rel="stylesheet" href="../assets/uikit/glyphs.css">
+    <link rel="stylesheet" href="../assets/uikit/sza-uikit.css">
     <link rel="stylesheet" href="../style.css">
+    <script src="../assets/uikit/sza-uikit.js" defer></script>
     <script src="../assets/wave-particles.js" defer></script>
     <script src="../site.js" defer></script>
   </head>
@@ -150,7 +143,7 @@
 
     <header class="site-header">
       <a class="brand" href="../ar/">
-        <img src="../assets/streamsplayer-icon-256.png" alt="" width="30" height="30">
+        <img src="../help/product-96.png" alt="أيقونة STREAMS Player" width="30" height="30">
         <span>STREAMS Player<span class="brand-dot">.</span></span>
       </a>
       <nav class="header-links" aria-label="التنقل الرئيسي">
@@ -163,8 +156,8 @@
         <a href="../whats-new.html" data-lang="en" lang="en" hreflang="en" title="English">EN</a>
         <a href="../uk/whats-new.html" data-lang="ua" lang="uk" hreflang="uk" title="Українська">UA</a>
       </div>
-      <button class="theme-button" id="themeButton" type="button" aria-label="تغيير سمة الألوان"><svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12 22c5.52 0 10-4.48 10-10S17.52 2 12 2 2 6.48 2 12s4.48 10 10 10zm1-17.93c3.94.49 7 3.85 7 7.93s-3.05 7.44-7 7.93V4.07z" fill="currentColor"/></svg><span>السمة</span></button>
-      <a class="button button-primary button-small" href="https://github.com/SerZhyAle/StreamsPlayer">GitHub</a>
+      <button class="theme-btn" id="themeButton" type="button" aria-label="تغيير سمة الألوان" title="تغيير سمة الألوان"><svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12 22c5.52 0 10-4.48 10-10S17.52 2 12 2 2 6.48 2 12s4.48 10 10 10zm1-17.93c3.94.49 7 3.85 7 7.93s-3.05 7.44-7 7.93V4.07z" fill="currentColor"/></svg></button>
+      <a class="btn" href="https://github.com/SerZhyAle/StreamsPlayer">المصدر على GitHub<svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M19,19H5V5h7V3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2v-7h-2v7zM14,3v2h3.59l-9.83,9.83 1.41,1.41L19,6.41V10h2V3h-7z" fill="currentColor"/></svg></a>
     </header>
     <nav class="container language-row" aria-label="لغة الموقع">
       <ul class="language-list">
@@ -192,6 +185,21 @@
       <p class="privacy-intro">ملاحظات الإصدارات مكتوبة بالإنجليزية والروسية والأوكرانية فقط، ولذلك فالملاحظات أدناه بالإنجليزية.</p>
 
       <div class="privacy-card">
+        <section class="privacy-section" id="v26-1213-0121" aria-labelledby="v26-1213-0121-title">
+          <h2 id="v26-1213-0121-title" dir="ltr">26.1213.0121</h2>
+          <p class="release-date" dir="ltr"><time datetime="2026-12-13">2026-12-13</time></p>
+          <ul class="trust-list" lang="en" dir="ltr">
+            <li>Settings are rebuilt: a list of pages on the left, a search that finds any option, and groups you can fold. The smaller windows share the same look.</li>
+            <li>On the first start you choose where the channel list comes from and which topics you like; your topics come first in the catalog.</li>
+            <li>External control does more: your other devices can also set this PC's volume, control media, show a notification, take a screenshot, lock the screen, or put the PC to sleep. Each kind of command is allowed separately, and a countdown that anyone at the PC can cancel runs before power commands.</li>
+            <li>Signing in to your exchange account needs only a login and a password, and &quot;won't connect&quot; is explained step by step.</li>
+            <li>Reports to support show what will be sent before anything leaves the PC.</li>
+            <li>Ctrl+F jumps to the search, and windows stay sharp on displays with different scaling.</li>
+            <li>New command line verbs for the device and the window; a repeated option is now refused.</li>
+            <li>Fixed: the My broadcasts window opens again, recording works in the window of an incoming audio broadcast, and a renamed collection keeps its new name.</li>
+          </ul>
+        </section>
+
         <section class="privacy-section" id="v26-1127-1125" aria-labelledby="v26-1127-1125-title">
           <h2 id="v26-1127-1125-title" dir="ltr">26.1127.1125</h2>
           <p class="release-date" dir="ltr"><time datetime="2026-11-27">2026-11-27</time></p>
@@ -401,8 +409,8 @@
 
         <div class="privacy-section" id="whatsnew-earlier">
           <p>لا توجد في هذه الصفحة ملاحظات للإصدارات الأقدم. أما الإصدارات المنشورة على GitHub فهي مدرجة في صفحة الإصدارات هناك مع ملفاتها.</p>
-          <div class="button-group">
-            <a class="button button-ghost button-small" href="https://github.com/SerZhyAle/StreamsPlayer/releases">كل الإصدارات على GitHub</a>
+          <div class="btn-row">
+            <a class="btn btn-ghost" href="https://github.com/SerZhyAle/StreamsPlayer/releases">كل الإصدارات على GitHub<svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M19,19H5V5h7V3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2v-7h-2v7zM14,3v2h3.59l-9.83,9.83 1.41,1.41L19,6.41V10h2V3h-7z" fill="currentColor"/></svg></a>
           </div>
         </div>
       </div>
@@ -420,6 +428,8 @@
           <a href="https://serzhyale.github.io/CyrFlip/"><b>CyrFlip</b><span>مصحح تخطيط لوحة المفاتيح لنظام Windows</span></a>
           <a href="https://serzhyale.github.io/doc-html-translate/"><b>doc-html-translate</b><span>محوّل كتب إلكترونية لنظام Windows</span></a>
           <a href="https://serzhyale.github.io/FileDO/"><b>FileDO</b><span>أداة سطر أوامر للتخزين على Windows</span></a>
+          <a href="https://serzhyale.github.io/StreamsPlayer_Android/"><b>StreamsPlayer</b><span>مشغل بث لنظامي Android وWear OS</span></a>
+          <a href="https://serzhyale.github.io/Filler_Android/"><b>Filler</b><span>أداة ملء التخزين لنظامي Android وWear OS</span></a>
           <a href="https://serzhyale.github.io/OneClickRunner/"><b>OneClickRunner</b><span>مشغّل في علبة النظام لنظام Windows</span></a>
           <a href="https://serzhyale.github.io/universal-agent-kit/"><b>Universal Agent Kit</b><span>منهجية التطوير بالذكاء الاصطناعي</span></a>
           <a href="https://serzhyale.github.io/DeviceInfo_Android/"><b>DeviceInfo</b><span>معلومات الجهاز لنظامي Android وWear OS</span></a>
@@ -431,12 +441,14 @@
         <span>© 2026 <a href="https://sza.od.ua/">Serhii Zhyhunenko</a></span>
         <span class="footer-links">
           <a href="../ar/#distribution">التنزيل</a>
-          <a href="https://github.com/SerZhyAle/StreamsPlayer/blob/main/README.md">التوثيق</a>
+          <a href="https://serzhyale.github.io/StreamsPlayer/ar/guide.html">التوثيق</a>
+          <a href="../help/en/index.html">مساعدة النوافذ</a>
           <a href="privacy.html">الخصوصية</a>
           <a href="trust.html">مساعدة التثبيت</a>
           <a href="whats-new.html">ما الجديد</a>
           <a href="support.html">الدعم</a>
-          <a href="https://github.com/SerZhyAle">GitHub</a>
+          <a href="https://github.com/SerZhyAle/StreamsPlayer/issues">الإبلاغ عن مشكلة</a>
+          <a href="https://github.com/SerZhyAle">SerZhyAle على GitHub</a>
           <a dir="ltr" href="mailto:sza@ukr.net">sza@ukr.net</a>
         </span>
       </div>
@@ -444,6 +456,6 @@
         <p>تُرجمت هذه الصفحة آليًا ولم يراجعها متحدث أصلي.</p>
       </div>
     </footer>
-    <button class="to-top" id="toTop" type="button" aria-label="عودة إلى الأعلى"><svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,11h3v10h2V11h3l-4,-4 -4,4zM4,3v2h16V3H4z" fill="currentColor"/></svg></button>
+    <button class="to-top" id="toTop" type="button" title="عودة إلى الأعلى" aria-label="عودة إلى الأعلى"><svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,11h3v10h2V11h3l-4,-4 -4,4zM4,3v2h16V3H4z" fill="currentColor"/></svg></button>
   </body>
 </html>

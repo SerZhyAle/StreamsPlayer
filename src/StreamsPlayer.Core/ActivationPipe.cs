@@ -15,6 +15,10 @@ namespace StreamsPlayer.Core;
 /// needed to unblock it.
 /// </para>
 /// <para>
+/// A command that waits for minutes by design (a power countdown) does not hold the pipe: the caller names such
+/// commands, and the next connection is accepted while one of them waits - otherwise nothing could cancel it.
+/// </para>
+/// <para>
 /// The pipe is opened with <see cref="PipeOptions.CurrentUserOnly"/>, and its name carries the session
 /// id (<see cref="SingleInstanceIdentity"/>), so only the current user's own session can reach it.
 /// The callbacks run on a pool thread; a UI consumer marshals them itself.
@@ -42,7 +46,12 @@ public sealed class ActivationPipeListener : IAsyncDisposable
     private readonly string _pipeName;
     private readonly Action<IReadOnlyList<string>> _onRequest;
     private readonly Action<string, Exception?> _onRejected;
+    /// <summary>One connection being accepted, one waiting command, and room for one more to be answered busy.</summary>
+    private const int MaximumInstances = 4;
+
     private readonly Func<AppCommandRequest, CancellationToken, Task<AppCommandResponse>>? _onCommand;
+    private readonly Func<AppCommandRequest, bool> _waitsAside = _ => false;
+    private readonly List<Task> _aside = [];
     private readonly CancellationTokenSource _stop = new();
     private Task? _loop;
     private volatile bool _accepting = true;
@@ -64,17 +73,21 @@ public sealed class ActivationPipeListener : IAsyncDisposable
     /// <summary>
     /// SP-0271: a listener that also answers the <c>APP-COMMANDS</c> rule 7 profile. A line that carries a
     /// <c>requestId</c> goes to <paramref name="onCommand"/> and is answered with one JSON response line on the same
-    /// connection; every other line takes the frozen launch path above, answered <see cref="AcceptedReply"/> or
-    /// <see cref="RefusedReply"/> exactly as before.
+    /// connection; a well-formed frozen launch line takes the frozen launch path above, answered
+    /// <see cref="AcceptedReply"/> or <see cref="RefusedReply"/> as before; any other non-empty or oversized line is
+    /// answered with a profile refusal carrying an empty <c>requestId</c>. <paramref name="waitsAside"/> names the
+    /// commands that may wait for minutes: the next connection is accepted while one of them runs.
     /// </summary>
     public ActivationPipeListener(
         string pipeName,
         Action<IReadOnlyList<string>> onRequest,
         Action<string, Exception?> onRejected,
-        Func<AppCommandRequest, CancellationToken, Task<AppCommandResponse>> onCommand)
+        Func<AppCommandRequest, CancellationToken, Task<AppCommandResponse>> onCommand,
+        Func<AppCommandRequest, bool>? waitsAside = null)
         : this(pipeName, onRequest, onRejected)
     {
         _onCommand = onCommand ?? throw new ArgumentNullException(nameof(onCommand));
+        _waitsAside = waitsAside ?? _waitsAside;
     }
 
     public void Start() => _loop ??= Task.Run(() => RunAsync(_stop.Token));
@@ -93,6 +106,7 @@ public sealed class ActivationPipeListener : IAsyncDisposable
             await _loop.ConfigureAwait(false);
         }
 
+        await Task.WhenAll(_aside).ConfigureAwait(false);
         _stop.Dispose();
     }
 
@@ -106,7 +120,7 @@ public sealed class ActivationPipeListener : IAsyncDisposable
                 server = new NamedPipeServerStream(
                     _pipeName,
                     PipeDirection.InOut,
-                    maxNumberOfServerInstances: 1,
+                    maxNumberOfServerInstances: MaximumInstances,
                     PipeTransmissionMode.Byte,
                     PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
             }
@@ -121,34 +135,57 @@ public sealed class ActivationPipeListener : IAsyncDisposable
                 continue;
             }
 
-            await using (server.ConfigureAwait(false))
+            var served = false;
+            try
             {
-                try
-                {
-                    await server.WaitForConnectionAsync(stopping).ConfigureAwait(false);
-                }
-                catch (OperationCanceledException) when (stopping.IsCancellationRequested)
+                await server.WaitForConnectionAsync(stopping).ConfigureAwait(false);
+                served = true;
+            }
+            catch (OperationCanceledException) when (stopping.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception exception)
+            {
+                // SP-0184 (S13-3): a wait that keeps failing must not spin; back off like the open path.
+                Reject("connection failed", exception);
+                if (!await DelayAsync(ReopenDelay, stopping).ConfigureAwait(false))
                 {
                     return;
                 }
-                catch (Exception exception)
-                {
-                    // SP-0184 (S13-3): a wait that keeps failing must not spin; back off like the open path.
-                    Reject("connection failed", exception);
-                    if (!await DelayAsync(ReopenDelay, stopping).ConfigureAwait(false))
-                    {
-                        return;
-                    }
 
-                    continue;
-                }
-
-                await ServeAsync(server, stopping).ConfigureAwait(false);
+                continue;
             }
+            finally
+            {
+                if (!served)
+                {
+                    await server.DisposeAsync().ConfigureAwait(false);
+                }
+            }
+
+            var waiting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var serving = ServeAndCloseAsync(server, waiting, stopping);
+            if (await Task.WhenAny(serving, waiting.Task).ConfigureAwait(false) == serving)
+            {
+                await serving.ConfigureAwait(false);
+                continue;
+            }
+
+            _aside.RemoveAll(task => task.IsCompleted);
+            _aside.Add(serving);
         }
     }
 
-    private async Task ServeAsync(NamedPipeServerStream server, CancellationToken stopping)
+    private async Task ServeAndCloseAsync(NamedPipeServerStream server, TaskCompletionSource waiting, CancellationToken stopping)
+    {
+        await using (server.ConfigureAwait(false))
+        {
+            await ServeAsync(server, waiting, stopping).ConfigureAwait(false);
+        }
+    }
+
+    private async Task ServeAsync(NamedPipeServerStream server, TaskCompletionSource waiting, CancellationToken stopping)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(stopping);
         deadline.CancelAfter(ReadTimeout);
@@ -179,12 +216,22 @@ public sealed class ActivationPipeListener : IAsyncDisposable
             }
             else if (_onCommand is not null && AppCommandRequest.Read(line) is { Kind: not AppCommandLineKind.Legacy } command)
             {
-                await AnswerCommandAsync(server, command, stopping).ConfigureAwait(false);
+                await AnswerCommandAsync(server, command, waiting, stopping).ConfigureAwait(false);
                 return;
             }
             else if (!ActivationMessage.TryParse(line, out var arguments))
             {
                 Reject("malformed payload", null);
+                if (_onCommand is not null)
+                {
+                    // STRWIN-0321, APP-COMMANDS 0.3 item X: with the profile on, a line that is neither a command
+                    // request nor the frozen launch line gets the profile refusal with an empty request id (exit 2
+                    // for a second process), never the earlier generation's plain refused.
+                    await WriteResponseAsync(server,
+                        AppCommandResponse.Refused(string.Empty, AppCommandReason.BadArgument, AppCommandExit.Usage, AppCommandMessages.BadArgument),
+                        stopping, closing: false).ConfigureAwait(false);
+                    return;
+                }
             }
             else if (!_accepting)
             {
@@ -219,7 +266,8 @@ public sealed class ActivationPipeListener : IAsyncDisposable
     /// SP-0271: one profile request, one response line. A closing listener answers <c>busy</c> without asking the
     /// handler (rule 10); a handler that throws is answered <c>failed</c>, and the loop goes on either way.
     /// </summary>
-    private async Task AnswerCommandAsync(NamedPipeServerStream server, AppCommandLineRead command, CancellationToken stopping)
+    private async Task AnswerCommandAsync(
+        NamedPipeServerStream server, AppCommandLineRead command, TaskCompletionSource waiting, CancellationToken stopping)
     {
         AppCommandResponse response;
         var closing = false;
@@ -237,6 +285,11 @@ public sealed class ActivationPipeListener : IAsyncDisposable
             case AppCommandLineKind.Request:
                 try
                 {
+                    if (_waitsAside(command.Request!))
+                    {
+                        waiting.TrySetResult();
+                    }
+
                     response = await _onCommand!(command.Request!, stopping).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) when (stopping.IsCancellationRequested)

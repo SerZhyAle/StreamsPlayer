@@ -59,6 +59,9 @@ public sealed class BroadcastLanServer : IAsyncDisposable
     /// <summary>The number of LAN listeners connected - the figure the producer answers for (item M).</summary>
     public event Action<int>? LanListenerCountChanged;
 
+    /// <summary>Raised when any listener (LAN or loopback tunnel) is admitted to receive the live stream.</summary>
+    public event Action? ListenerAdmitted;
+
     public BroadcastLanServer(BroadcastLanServerOptions options)
         : this(options, new BroadcastAttemptDamper())
     {
@@ -298,6 +301,8 @@ public sealed class BroadcastLanServer : IAsyncDisposable
             await RefuseAsync(session, Authenticator.Check("GET", "", null)).ConfigureAwait(false);
             return;
         }
+
+        ListenerAdmitted?.Invoke();
 
         if (session.CountsTowardCap)
         {

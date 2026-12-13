@@ -6,11 +6,20 @@ using StreamsPlayer.Core;
 
 namespace StreamsPlayer.App;
 
-internal sealed class ExchangeCertificateException(string? previous, string presented) : AuthenticationException
+internal sealed class ExchangeCertificateException(string? previous, string presented, ExchangeFailureRow? failureRow = null)
+    : AuthenticationException
 {
     internal string? Previous { get; } = previous;
     internal string Presented { get; } = presented;
+    internal ExchangeFailureRow? FailureRow { get; } = failureRow;
 }
+
+/// <summary>
+/// DEVICE-EXCHANGE 1.34 item HQ: TCP was accepted, then the peer closed or reset the stream before the TLS
+/// handshake finished with no TLS alert. Maps to <c>unanswered</c>, not <c>tls-failed</c>.
+/// </summary>
+internal sealed class ExchangeHandshakeDroppedException(Exception inner)
+    : IOException("The server closed the connection before the TLS handshake completed.", inner);
 
 /// <summary>
 /// SP-0225: the secure connection could not be set up although the TCP connection was made - a failure of the
@@ -81,11 +90,17 @@ internal sealed class ExchangeTlsConnection : IDisposable
             connection.Dispose();
             throw new ExchangeCertificateException(pin, presented);
         }
-        catch (Exception exception) when (connected && exception is AuthenticationException or IOException)
+        catch (AuthenticationException exception) when (connected)
         {
             connection?.Dispose();
             client.Dispose();
             throw new ExchangeTlsFailedException(exception);
+        }
+        catch (IOException exception) when (connected)
+        {
+            connection?.Dispose();
+            client.Dispose();
+            throw new ExchangeHandshakeDroppedException(exception);
         }
         catch
         {

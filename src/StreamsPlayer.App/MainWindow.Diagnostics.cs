@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Interop;
 using StreamsPlayer.Core;
 
 namespace StreamsPlayer.App;
@@ -19,8 +20,10 @@ namespace StreamsPlayer.App;
 public partial class MainWindow
 {
     /// <summary>
-    /// Packs both session logs plus the environment summary and hands them to the user's mail program.
-    /// Explicit, one-shot, and visible before sending - the user attaches and sends, or does not.
+    /// DIAGNOSTIC-REPORT 0.16 send-logs flow: stages a redacted archive, shows pre-send review before any
+    /// mail client opens, tries Simple MAPI with attachment modal to the host window first, discards the
+    /// temporary archive on review or composer cancel, and falls back to clipboard file copy + Explorer
+    /// reveal + handler-checked <c>mailto:</c> (skipping blind <c>mailto:</c> when no handler exists).
     /// </summary>
     private async Task SendLogsToAuthorAsync(Window owner)
     {
@@ -33,55 +36,125 @@ public partial class MainWindow
             return;
         }
 
+        var utcNow = DateTimeOffset.UtcNow;
         var summary = DiagnosticEnvironmentSummary.Render(DiagnosticEnvironmentSummary.From(
             _state,
             ProductInfo.Version,
             RuntimeInformation.OSDescription,
             RuntimeInformation.OSArchitecture.ToString(),
-            DateTimeOffset.UtcNow,
+            utcNow,
             HostFacts()));
 
-        // A log archive is not a capture (CAPTURE-OUTPUT section 5): it keeps going where it always went - the
-        // frames folder the user chose, else Downloads - and does not follow the frames' new default (SP-0179).
-        var outputFolder = string.IsNullOrWhiteSpace(_state.FrameFolder) ? CaptureFolders.Downloads() : _state.FrameFolder.Trim();
-        string archivePath;
+        var stagingFolder = Path.Combine(Path.GetTempPath(), "StreamsPlayer", "log-reports");
+        DiagnosticArchivePackage package;
         try
         {
-            // Copies and compresses files - off the UI thread even though the logs are small, because the
-            // ceiling is 2 MB per log and this runs while the Tools window is open.
-            archivePath = await Task.Run(() =>
-                DiagnosticArchiveBuilder.Build(_dataDirectory, outputFolder, summary, DateTimeOffset.UtcNow));
+            package = await Task.Run(() =>
+                DiagnosticArchiveBuilder.BuildForReview(_dataDirectory, stagingFolder, summary, utcNow));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException)
         {
-            // Every type caught here is the file system refusing the archive, so the cause is always storage;
-            // the exception's own words go to the log, which is what this report was trying to send.
             _log.Event("LOG REPORT", "ok=false", $"err={exception.GetType().Name}", $"msg={exception.Message}");
-            MessageBox.Show(owner, LocalizationService.Format("SendLogsFailed", outputFolder, LocalizationService.Get("FailureCauseStorage")),
+            MessageBox.Show(owner, LocalizationService.Format("SendLogsFailed", stagingFolder, LocalizationService.Get("FailureCauseStorage")),
                 LocalizationService.Get("SendLogs"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
-        var fileName = Path.GetFileName(archivePath);
-        _log.Event("LOG REPORT", "ok=true", $"bytes={new FileInfo(archivePath).Length}", $"file={fileName}");
-        // SP-0174: the mail body names the archive by file name and folder alias - the prepared draft can
-        // be stored, quoted or forwarded, so it never carries a path under the user's profile. The
-        // confirmation window below still shows the real path: that is what the user needs to attach it.
-        var mailPath = DiagnosticArchiveBuilder.DescribePathForMail(
-            archivePath, DiagnosticPathRedactor.ForCurrentUser(_dataDirectory));
-        var composed = LogReportMailer.Compose(
-            ProductInfo.AuthorEmail,
-            LocalizationService.Format("SendLogsSubject", ProductInfo.Version),
-            LocalizationService.Format("SendLogsBody", mailPath));
-        if (!composed)
+        var review = new LogArchiveReviewWindow(package) { Owner = owner };
+        if (review.ShowDialog() != true)
         {
-            MessageBox.Show(owner, LocalizationService.Format("SendLogsNoMailClient", archivePath),
-                LocalizationService.Get("SendLogs"), MessageBoxButton.OK, MessageBoxImage.Information);
+            DiagnosticArchiveBuilder.TryDiscardTemporaryArchive(package.ArchivePath);
+            _log.Event("LOG REPORT", "outcome=review_cancelled", $"file={package.FileName}");
             return;
         }
 
-        new LogArchiveReadyWindow(archivePath) { Owner = owner }.ShowDialog();
+        var subject = LocalizationService.Format("SendLogsSubject", ProductInfo.Version);
+        var mapiBody = LocalizationService.Get("SendLogsMapiBody");
+        var ownerHandle = new WindowInteropHelper(owner).Handle;
+        var wasTopmost = owner.Topmost;
+        NativeMailOutcome nativeOutcome;
+        if (wasTopmost)
+        {
+            owner.Topmost = false;
+        }
+
+        // The composer is modal to this window alone; the players and the catalog go on working behind it.
+        owner.IsEnabled = false;
+        try
+        {
+            nativeOutcome = await LogReportMailer.SendViaSimpleMapiAsync(
+                ProductInfo.AuthorEmail,
+                package.ArchivePath,
+                subject,
+                mapiBody,
+                ownerHandle);
+        }
+        finally
+        {
+            owner.IsEnabled = true;
+            if (wasTopmost)
+            {
+                owner.Topmost = true;
+            }
+        }
+
+        var hasMailHandler = nativeOutcome == NativeMailOutcome.Unavailable && LogReportMailer.HasMailHandler();
+        var action = DiagnosticMailHandoff.DecideAfterReview(confirmed: true, nativeOutcome, hasMailHandler);
+
+        switch (action)
+        {
+            case DiagnosticHandoffAction.Completed:
+                _log.Event("LOG REPORT", "ok=true", "channel=mapi", $"bytes={package.ByteSize}", $"file={package.FileName}");
+                return;
+
+            case DiagnosticHandoffAction.DiscardedOnCancel:
+                DiagnosticArchiveBuilder.TryDiscardTemporaryArchive(package.ArchivePath);
+                _log.Event("LOG REPORT", "outcome=composer_cancelled", $"file={package.FileName}");
+                return;
+
+            case DiagnosticHandoffAction.FallbackWithMailto:
+            case DiagnosticHandoffAction.FallbackPathOnly:
+                var outputFolder = string.IsNullOrWhiteSpace(_state.FrameFolder)
+                    ? CaptureFolders.Downloads()
+                    : _state.FrameFolder.Trim();
+                string finalPath;
+                try
+                {
+                    finalPath = DiagnosticArchiveBuilder.PromoteToOutputFolder(package.ArchivePath, outputFolder, DateTimeOffset.UtcNow);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException)
+                {
+                    // Keep the reviewed staged copy rather than losing it if the preferred save folder is unavailable.
+                    _log.Event("LOG REPORT", "promote=false", $"err={exception.GetType().Name}", $"msg={exception.Message}");
+                    finalPath = package.ArchivePath;
+                }
+
+                var copied = LogReportMailer.CopyFileToClipboard(finalPath);
+                var revealed = LogReportMailer.RevealFile(finalPath);
+
+                var composed = false;
+                if (action == DiagnosticHandoffAction.FallbackWithMailto)
+                {
+                    var mailPath = DiagnosticArchiveBuilder.DescribePathForMail(
+                        finalPath, DiagnosticPathRedactor.ForCurrentUser(_dataDirectory));
+                    composed = LogReportMailer.Compose(
+                        ProductInfo.AuthorEmail,
+                        subject,
+                        LocalizationService.Format("SendLogsBody", mailPath));
+                }
+
+                _log.Event(
+                    "LOG REPORT",
+                    "ok=true",
+                    $"channel={(composed ? "mailto_fallback" : "path_only")}",
+                    $"copied={copied}",
+                    $"revealed={revealed}",
+                    $"bytes={package.ByteSize}",
+                    $"file={Path.GetFileName(finalPath)}");
+                new LogArchiveReadyWindow(finalPath, mailClientOpened: composed) { Owner = owner }.ShowDialog();
+                return;
+        }
     }
 
     /// <summary>

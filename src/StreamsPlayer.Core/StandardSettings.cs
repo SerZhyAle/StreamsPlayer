@@ -36,7 +36,8 @@ public static class StandardSettings
     /// </summary>
     public static IReadOnlyList<string> LocalOnlyKeys { get; } = Array.AsReadOnly(new[]
     {
-        "audioOutputDevice", "frameFolder", "videoRecordingFolder", "audioRecordingFolder", "captureFoldersSchema",
+        "audioOutputDevice", "frameFolder", "videoRecordingFolder", "audioRecordingFolder", "screenshotFolder",
+        "captureFoldersSchema",
         "resumePlaybackOnStartup", "resumeChannelIds", "listeningHistory", "lastSelectedChannelId", "catalogScrollAnchorId",
         "window", "windowBounds", "deviceKey", "deviceToken", "token", "password", "pin", "port", "host",
         "acceptsRestrictedCommands"

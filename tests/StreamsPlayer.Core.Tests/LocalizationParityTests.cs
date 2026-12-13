@@ -307,8 +307,9 @@ public sealed class LocalizationParityTests
             // Values only, and only a real scheme separator. The root element's xmlns declarations are
             // schema URIs, and several strings legitimately name protocols in prose ("http, https, or
             // rtsp") - neither is something the app could fetch.
+            // AuthorPageTip shows the author's address as text a person can read before the browser opens (STRWIN-0315).
             problems.AddRange(dictionary.Values
-                .Where(pair => pair.Value.Contains("://", StringComparison.Ordinal))
+                .Where(pair => pair.Key != "AuthorPageTip" && pair.Value.Contains("://", StringComparison.Ordinal))
                 .Select(pair => $"[{dictionary.Code}] {pair.Key} holds an absolute URI"));
 
             // A Source attribute is the only way a dictionary could pull in another one at runtime.

@@ -14,27 +14,19 @@ public sealed class ExchangePromptFaceSourceTests
 {
     private static AppSourceFile Source(string fileName) => Assert.Single(AppSourceFile.LoadAll(fileName));
 
-    private static string XamlText(string fileName)
-    {
-        var path = Path.Combine(AppSourceFile.Directory, fileName);
-        Assert.True(File.Exists(path), $"{fileName} is not among the copied App sources.");
-        return File.ReadAllText(path);
-    }
-
     [Theory]
-    [InlineData("ExchangePreviewText")]
-    [InlineData("ExchangeNameText")]
-    [InlineData("ExchangeTrustText")]
-    [InlineData("ExchangeInvitationText")]
-    public void TheFaceLinesAreWordsAndTheDisplayName_NeverTheEndpoint(string line)
+    [InlineData("var nameLine =")]
+    [InlineData("var trustLine =")]
+    [InlineData("return data.HasInvitation")]
+    public void TheFaceLinesAreWordsAndTheDisplayName_NeverTheEndpoint(string marker)
     {
-        var file = Source("SettingsWindow.Exchange.cs");
-        var (faceStart, faceEnd) = RangeOf(file, "private void ShowExchangePrompt()");
+        var file = Source("KitSettingsSession.ExchangeExtras.cs");
+        var (faceStart, faceEnd) = RangeOf(file, "internal string ExchangePreviewSummary()");
         var body = file.Masked[faceStart..faceEnd];
 
-        var assignment = body.IndexOf($"{line}.Text =", StringComparison.Ordinal);
-        Assert.True(assignment >= 0, $"The face line {line} is gone from ShowExchangePrompt.");
-        var statement = body[assignment..(body.IndexOf(';', assignment) + 1)];
+        var statementStart = body.IndexOf(marker, StringComparison.Ordinal);
+        Assert.True(statementStart >= 0, $"The preview segment '{marker}' is gone from ExchangePreviewSummary.");
+        var statement = body[statementStart..(body.IndexOf(';', statementStart) + 1)];
 
         Assert.DoesNotContain("Host", statement, StringComparison.Ordinal);
         Assert.DoesNotContain("Port", statement, StringComparison.Ordinal);
@@ -43,41 +35,51 @@ public sealed class ExchangePromptFaceSourceTests
     [Fact]
     public void TheFaceCompositionNeverTouchesTheAddressOrThePortBoxes()
     {
-        var file = Source("SettingsWindow.Exchange.cs");
-        var (faceStart, faceEnd) = RangeOf(file, "private void ShowExchangePrompt()");
+        var file = Source("KitSettingsSession.ExchangeExtras.cs");
+        var (faceStart, faceEnd) = RangeOf(file, "internal string ExchangePreviewSummary()");
         var body = file.Masked[faceStart..faceEnd];
 
-        Assert.DoesNotContain("ExchangeAddressBox", body, StringComparison.Ordinal);
-        Assert.DoesNotContain("ExchangePortBox", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("_exchangeAddress", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("_exchangePort", body, StringComparison.Ordinal);
     }
 
     [Fact]
     public void TheAddressAndThePortLiveOnlyInsideTheDetailsExpander()
     {
-        var xaml = XamlText("SettingsWindow.xaml");
+        var file = Source("KitSettingsExchangePage.cs");
+        var server = RangeOf(file, "private static SettingGroup BuildServerGroup(KitSettingsSession session)");
+        var details = RangeOf(file, "private static SettingGroup BuildDetailsGroup(KitSettingsSession session) =>");
 
-        var details = RangeOfElement(xaml, "ExchangeDetailsExpander");
-        var face = RangeOfElement(xaml, "ExchangePreview");
-        var address = xaml.IndexOf("x:Name=\"ExchangeAddressBox\"", StringComparison.Ordinal);
-        var port = xaml.IndexOf("x:Name=\"ExchangePortBox\"", StringComparison.Ordinal);
-        Assert.True(address > 0 && port > 0, "The address or the port box is gone from the settings window.");
+        var serverCode = file.Text[server.Start..server.End];
+        var detailsCode = file.Text[details.Start..details.End];
 
-        Assert.True(details.Start < address && address < details.End, "The address box is not inside the details expander.");
-        Assert.True(details.Start < port && port < details.End, "The port box is not inside the details expander.");
-        Assert.True(face.End <= details.Start, "The face panel is not before the details expander.");
-        var faceXaml = xaml[face.Start..face.End];
-        Assert.DoesNotContain("ExchangeAddressBox", faceXaml, StringComparison.Ordinal);
-        Assert.DoesNotContain("ExchangePortBox", faceXaml, StringComparison.Ordinal);
+        Assert.True(server.End <= details.Start, "BuildServerGroup does not precede BuildDetailsGroup.");
+        Assert.Contains("\"exchange.preview\"", serverCode, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"exchange.address\"", serverCode, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"exchange.port\"", serverCode, StringComparison.Ordinal);
+
+        Assert.Contains("\"exchange.address\"", detailsCode, StringComparison.Ordinal);
+        Assert.Contains("\"exchange.port\"", detailsCode, StringComparison.Ordinal);
         // Collapsed by default: the details stay one control away until the person opens them.
-        Assert.Matches(@"x:Name=""ExchangeDetailsExpander""[^>]*IsExpanded=""False""", xaml);
+        Assert.Contains("Collapsible = true", detailsCode, StringComparison.Ordinal);
+        Assert.Contains("InitiallyOpen = false", detailsCode, StringComparison.Ordinal);
     }
 
     private static (int Start, int End) RangeOf(AppSourceFile file, string declaration)
     {
-        var match = Regex.Match(file.Masked, Regex.Escape(declaration) + @"\s*\{");
+        var match = Regex.Match(file.Masked, Regex.Escape(declaration));
         Assert.True(match.Success, $"{file.Name}: no declaration matches {declaration}");
+        if (declaration.EndsWith("=>", StringComparison.Ordinal))
+        {
+            var end = file.Masked.IndexOf("};", match.Index, StringComparison.Ordinal);
+            Assert.True(end > match.Index, $"{file.Name}: expression body did not end with '}};' after {declaration}");
+            return (match.Index, end + 2);
+        }
+
+        var open = file.Masked.IndexOf('{', match.Index);
+        Assert.True(open >= 0, $"{file.Name}: no opening brace after {declaration}");
         var depth = 0;
-        for (var position = match.Index + match.Value.Length - 1; position < file.Masked.Length; position++)
+        for (var position = open; position < file.Masked.Length; position++)
         {
             depth += file.Masked[position] switch { '{' => 1, '}' => -1, _ => 0 };
             if (depth == 0)
@@ -87,45 +89,5 @@ public sealed class ExchangePromptFaceSourceTests
         }
 
         throw new InvalidOperationException($"{file.Name}: unbalanced braces after {declaration}");
-    }
-
-    /// <summary>The span of the element named <paramref name="name"/>, from its opening tag to its end tag.</summary>
-    private static (int Start, int End) RangeOfElement(string xaml, string name)
-    {
-        var open = xaml.IndexOf($"x:Name=\"{name}\"", StringComparison.Ordinal);
-        Assert.True(open > 0, $"{name} is not in the XAML.");
-        var tagStart = xaml.LastIndexOf('<', open);
-        var depth = 0;
-        var position = tagStart;
-        while (position < xaml.Length)
-        {
-            var element = xaml.IndexOf('<', position);
-            if (element < 0)
-            {
-                break;
-            }
-
-            var tagEnd = xaml.IndexOf('>', element);
-            if (xaml.AsSpan(element).StartsWith("</"))
-            {
-                depth--;
-                position = tagEnd + 1;
-                if (depth == 0)
-                {
-                    return (tagStart, position);
-                }
-            }
-            else if (xaml[element + 1] is not ('!' or '?') && !xaml[element..tagEnd].EndsWith("/"))
-            {
-                depth++;
-                position = tagEnd + 1;
-            }
-            else
-            {
-                position = tagEnd + 1;
-            }
-        }
-
-        throw new InvalidOperationException($"{name}: no closing tag found.");
     }
 }

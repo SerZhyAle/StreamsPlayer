@@ -118,16 +118,27 @@ function Format-RlMarkdown($Snapshot, $Events) { return "# Releases`n`nExpected.
     Check ($r.Exit -eq 2 -and $r.Text -match 'COULD NOT VERIFY') "CheckRender reports COULD NOT VERIFY when plugin is absent (exit $($r.Exit))"
 
     # --- 4. Repository channels.json agrees with .sza-canon.json ---
-    $stamp = Get-Content -LiteralPath (Join-Path $root '.sza-canon.json') -Raw -Encoding utf8 | ConvertFrom-Json
-    $channelsDoc = Get-Content -LiteralPath (Join-Path $root 'docs/releases/channels.json') -Raw -Encoding utf8 | ConvertFrom-Json
-    Check ($channelsDoc.schema -ceq '1') 'repo channels.json carries schema "1"'
-    $declaredKinds = @($channelsDoc.channels | ForEach-Object { [string]$_.channel })
-    foreach ($c in @($stamp.channels)) {
-        Check ($declaredKinds -contains [string]$c) "repo channels.json declares stamp channel '$c'"
+    # Both files are local-only per REPO-LAYOUT 0.12 / RELEASE-LEDGER 0.3, so a clean clone lacks them.
+    $stampPath = Join-Path $root '.sza-canon.json'
+    $channelsPath = Join-Path $root 'docs/releases/channels.json'
+    $hasStamp = Test-Path -LiteralPath $stampPath -PathType Leaf
+    $hasChannels = Test-Path -LiteralPath $channelsPath -PathType Leaf
+    if ($hasStamp -and $hasChannels) {
+        $stamp = Get-Content -LiteralPath $stampPath -Raw -Encoding utf8 | ConvertFrom-Json
+        $channelsDoc = Get-Content -LiteralPath $channelsPath -Raw -Encoding utf8 | ConvertFrom-Json
+        Check ($channelsDoc.schema -ceq '1') 'repo channels.json carries schema "1"'
+        $declaredKinds = @($channelsDoc.channels | ForEach-Object { [string]$_.channel })
+        foreach ($c in @($stamp.channels)) {
+            Check ($declaredKinds -contains [string]$c) "repo channels.json declares stamp channel '$c'"
+        }
+        $msstore = @($channelsDoc.channels | Where-Object { $_.channel -eq 'msstore' }) | Select-Object -First 1
+        $identity = Get-Content -LiteralPath (Join-Path $root 'msix/identity.json') -Raw -Encoding utf8 | ConvertFrom-Json
+        Check ($null -ne $msstore -and $msstore.storeId -ceq $identity.StoreId) 'repo channels.json msstore storeId matches msix/identity.json'
+    } elseif ($hasStamp -or $hasChannels) {
+        Check $false "both .sza-canon.json and docs/releases/channels.json exist together (hasStamp=$hasStamp hasChannels=$hasChannels)"
+    } else {
+        Write-Host 'release-ledger-test: repo stamp/channels cross-check skipped (local-only files absent)'
     }
-    $msstore = @($channelsDoc.channels | Where-Object { $_.channel -eq 'msstore' }) | Select-Object -First 1
-    $identity = Get-Content -LiteralPath (Join-Path $root 'msix/identity.json') -Raw -Encoding utf8 | ConvertFrom-Json
-    Check ($null -ne $msstore -and $msstore.storeId -ceq $identity.StoreId) 'repo channels.json msstore storeId matches msix/identity.json'
 }
 catch {
     $reason = $_.Exception.Message -replace '\s+', ' '

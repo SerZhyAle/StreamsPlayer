@@ -13,7 +13,10 @@ public enum CaptureKind
     StreamVideo,
 
     /// <summary>A recording of a radio station - <c>stream_audio</c>, role <c>stream-recordings</c>.</summary>
-    StreamAudio
+    StreamAudio,
+
+    /// <summary>STRWIN-0342: a picture of this PC's screen - <c>screenshot</c>, role <c>screenshots</c>, PNG.</summary>
+    Screenshot
 }
 
 /// <summary>
@@ -35,6 +38,9 @@ public static class CaptureFileName
     /// <summary>The container a video recording takes when the engine does not say (rule 13: the source's own).</summary>
     public const string DefaultVideoExtension = ".mp4";
 
+    /// <summary>A screenshot is PNG (rule 1).</summary>
+    public const string ScreenshotExtension = ".png";
+
     /// <summary>How many ordinals are tried before a folder is declared full of this one name.</summary>
     public const int MaxOrdinal = 100;
 
@@ -46,6 +52,7 @@ public static class CaptureFileName
         CaptureKind.VideoFrame => "video_frame",
         CaptureKind.StreamVideo => "stream_video",
         CaptureKind.StreamAudio => "stream_audio",
+        CaptureKind.Screenshot => "screenshot",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 
@@ -137,6 +144,11 @@ public static class CaptureFileName
         if (kind == CaptureKind.VideoFrame)
         {
             return FrameExtension;
+        }
+
+        if (kind == CaptureKind.Screenshot)
+        {
+            return ScreenshotExtension;
         }
 
         var trimmed = extension?.Trim();

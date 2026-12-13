@@ -90,4 +90,51 @@ public partial class MainWindow
         ApplyFilter();
         SetStatus("DeleteImportedCatalogResult", purge.RemovedChannelIds.Count);
     }
+
+    private async Task ClearBroadcastDatabaseAsync(Window owner)
+    {
+        if (!CatalogPurge.HasBroadcastDatabaseContent(_state))
+        {
+            MessageBox.Show(owner, LocalizationService.Get("ClearBroadcastDatabaseNone"),
+                LocalizationService.Get("ClearBroadcastDatabaseTitle"), MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        if (MessageBox.Show(
+                owner,
+                LocalizationService.Format(
+                    "ClearBroadcastDatabaseConfirm",
+                    _state.Channels.Count,
+                    _state.Collections.Count,
+                    _state.ListeningHistory.Count,
+                    _state.HiddenCatalogUrls.Count),
+                LocalizationService.Get("ClearBroadcastDatabaseTitle"),
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning,
+                MessageBoxResult.No) != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        CatalogPurgeResult? purge = null;
+        if (!await TryPersistAsync(state =>
+            {
+                purge = CatalogPurge.ClearBroadcastDatabase(state);
+                return purge.State;
+            }) || purge is null)
+        {
+            return;
+        }
+
+        foreach (var id in purge.RemovedChannelIds)
+        {
+            ForgetRow(id);
+        }
+
+        _log.Event("BROADCAST DATABASE CLEAR", $"removed={purge.RemovedChannelIds.Count}");
+        PopulateCollectionFilter();
+        PopulateFacets();
+        ApplyFilter();
+        SetStatus("ClearBroadcastDatabaseResult", purge.RemovedChannelIds.Count);
+    }
 }

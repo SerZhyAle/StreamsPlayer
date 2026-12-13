@@ -1,0 +1,212 @@
+{
+  "version": "1",
+  "ticket": "STRWIN-0219",
+  "allScenes": [
+    "A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9",
+    "B1", "B2", "B3", "B4", "B5", "B6", "B7", "B8", "B9", "B10", "B11", "B12", "B13",
+    "C1", "C2", "C3", "C4", "C5", "C6",
+    "D1", "D2", "D3", "D4",
+    "E1", "E2", "E3", "E4", "E5", "E6",
+    "F1", "F2", "F3"
+  ],
+  "capabilities": [
+    {
+      "id": "CAP-CATALOG-REFRESH-EXPLICIT",
+      "name": "Explicit catalog refresh and merge protection",
+      "file": ".claude/rules/catalog-data.md",
+      "section": "### Key data-flow contracts",
+      "anchor": "**Refresh is explicit only**: there are no automatic background catalog downloads.",
+      "scenes": ["B5", "C4", "D1", "F3"],
+      "naReason": null
+    },
+    {
+      "id": "CAP-CATALOG-ATLAS-ARCHIVE-CAPS",
+      "name": "Catalog ZIP, atlas cap, and retryable publish window",
+      "file": ".claude/rules/catalog-data.md",
+      "section": "### Key data-flow contracts",
+      "anchor": "The whole archive has a separate, larger cap (`StreamCatalogService.MaximumArchiveBytes`), and exceeding *that* one **is** an error",
+      "scenes": ["D4", "E6"],
+      "naReason": null
+    },
+    {
+      "id": "CAP-PREVIEW-ARTWORK-PACK",
+      "name": "Optional channel-preview artwork pack download",
+      "file": ".claude/rules/catalog-data.md",
+      "section": "### Key data-flow contracts",
+      "anchor": "**A second, optional network artifact**: the channel-preview artwork (`ChannelPreviewArtworkService`), from the same release, under rules 9 and 12.",
+      "scenes": ["B5", "C4"],
+      "naReason": null
+    },
+    {
+      "id": "CAP-USER-DATA-RETIREMENT",
+      "name": "Manual/imported channel preservation and retirement",
+      "file": ".claude/rules/catalog-data.md",
+      "section": "### Key data-flow contracts",
+      "anchor": "a catalog row the bank stops listing is deleted only when it carries nothing the user made. Otherwise it is *retired*",
+      "scenes": ["B5", "B7", "D2"],
+      "naReason": null
+    },
+    {
+      "id": "CAP-BUNDLED-SNAPSHOT-FIRST-RUN",
+      "name": "Bundled first-run catalog snapshot offer",
+      "file": ".claude/rules/catalog-data.md",
+      "section": "### Key data-flow contracts",
+      "anchor": "A first launch without network is *not* empty, though: `SP-0052` **shipped** a bundled catalog snapshot",
+      "scenes": ["A1", "E1"],
+      "naReason": null
+    },
+    {
+      "id": "CAP-LOCAL-STATE-FILES",
+      "name": "Atomic state persistence, sibling files, and tolerant enum loading",
+      "file": ".claude/rules/catalog-data.md",
+      "section": "### Key data-flow contracts",
+      "anchor": "`catalog-state.json` (written atomically via temp file + move), `favicon-atlas-<guid>.png` (unreferenced ones are pruned on every save)",
+      "scenes": ["A2", "A5", "E4", "E5"],
+      "naReason": null
+    },
+    {
+      "id": "CAP-DIAGNOSTIC-LOGS",
+      "name": "In-session log bound, rotation, redaction, and send-logs bundle",
+      "file": ".claude/rules/catalog-data.md",
+      "section": "### Key data-flow contracts",
+      "anchor": "the last ten launches' logs (`Current.log` plus `Session-<yyyyMMdd-HHmm>.log`, retired and pruned on launch by `DiagnosticLogFiles`",
+      "scenes": ["A4", "B12", "E2", "F2"],
+      "naReason": null
+    },
+    {
+      "id": "CAP-AUDIO-RADIO-ENGINE",
+      "name": "Radio audio-only LibVLC playback and sleep timer",
+      "file": ".claude/rules/code.md",
+      "section": "### Media playback",
+      "anchor": "Radio uses an audio-only LibVLC engine (`StandardAudioPlayback`, SP-0104; it replaced WPF `MediaElement`)",
+      "scenes": ["B2", "C1", "E2", "E3", "F1", "F2"],
+      "naReason": null
+    },
+    {
+      "id": "CAP-FMS-BROADCAST",
+      "name": "FastMediaSorter live broadcast path",
+      "file": ".claude/rules/code.md",
+      "section": "### Media playback",
+      "anchor": "a FastMediaSorter broadcast takes its own low-latency path (`FastMediaSorterAudioPlayback`).",
+      "scenes": ["A6", "B10", "D4", "E2", "E6"],
+      "naReason": null
+    },
+    {
+      "id": "CAP-VIDEO-PLAYER-BACKENDS",
+      "name": "Video/RTSP playback via LibVLC or FlyleafLib",
+      "file": ".claude/rules/code.md",
+      "section": "### Media playback",
+      "anchor": "Player video/RTSP goes through the backend selected in Settings - LibVLC by default, FlyleafLib as an opt-in",
+      "scenes": ["B3", "B8", "C2", "E2"],
+      "naReason": null
+    },
+    {
+      "id": "CAP-GRID-PREVIEW-CAPTURE",
+      "name": "Grid mode live preview capture and cache",
+      "file": ".claude/rules/code.md",
+      "section": "### Media playback",
+      "anchor": "grid preview capture is always LibVLC.",
+      "scenes": ["A4", "B1", "B4", "F3"],
+      "naReason": null
+    },
+    {
+      "id": "CAP-WINDOW-SURFACES-COMPACT",
+      "name": "MainWindow, PlayerWindow, compact panel, and modal dialogs",
+      "file": ".claude/rules/code.md",
+      "section": "## Architecture",
+      "anchor": "`MainWindow` and `PlayerWindow` are the primary surfaces; every other `*Window.xaml` / `*Dialog.xaml` is a modal dialog",
+      "scenes": ["A7", "A8", "A9", "B11", "B13", "C3", "C5", "D3"],
+      "naReason": null
+    },
+    {
+      "id": "CAP-LOCALIZATION-13-RTL",
+      "name": "Thirteen shipped interface languages and RTL layout",
+      "file": ".claude/rules/code.md",
+      "section": "## Conventions",
+      "anchor": "Localization is thirteen languages via `Localization.<code>.xaml` resource dictionaries, and **the shipped list is declared once** - `InterfaceLanguages` in `StreamsPlayer.Core`",
+      "scenes": ["B6", "C5", "D3"],
+      "naReason": null
+    },
+    {
+      "id": "CAP-CONSOLE-COMPANION-CLI",
+      "name": "Console companion StreamsPlayerCli.exe and launch arguments",
+      "file": ".claude/rules/code.md",
+      "section": "## Project layout",
+      "anchor": "the console companion of the command line (SP-0275, `APP-COMMANDS` rule 9): `StreamsPlayerCli.exe`, a console-subsystem executable",
+      "scenes": ["A3", "B7"],
+      "naReason": null
+    },
+    {
+      "id": "CAP-CONTEXT-HELP",
+      "name": "In-app context help map and F1 pages",
+      "file": ".claude/rules/code.md",
+      "section": "## Project layout",
+      "anchor": "**`help/help-map.json` is the help map** (one row per `Window` class and settings page; embedded in `StreamsPlayer.Core`)",
+      "scenes": ["B6"],
+      "naReason": null
+    },
+    {
+      "id": "CAP-TV-SCHEDULE-XMLTV",
+      "name": "TV schedule XMLTV download, binding, and limits",
+      "file": ".claude/rules/catalog-data.md",
+      "section": "### Key data-flow contracts",
+      "anchor": "the TV schedule's `tv-schedule.json` + `tv-schedule-bindings.json` (SP-0075: a user-supplied XMLTV address, fetched only on the Download schedule button in Settings",
+      "scenes": ["B9", "D4", "E5"],
+      "naReason": null
+    },
+    {
+      "id": "CAP-PLAYLIST-SHARE-CLIPBOARD",
+      "name": "Extended M3U8 playlist import/export and share/clipboard actions",
+      "file": "docs/contracts/README.md",
+      "section": "| File | Contract ID |",
+      "anchor": "| [USER-PLAYLIST.md](USER-PLAYLIST.md) | `USER-PLAYLIST` | User Stream Playlists & Extended M3U8 Interchange |",
+      "scenes": ["B7", "C6", "D2", "E6"],
+      "naReason": null
+    },
+    {
+      "id": "CAP-SINGLE-INSTANCE-ACTIVATION",
+      "name": "Deep-link URI handling and single-instance launch",
+      "file": "docs/contracts/README.md",
+      "section": "| File | Contract ID |",
+      "anchor": "| [APP-ACTIVATION.md](APP-ACTIVATION.md) | `APP-ACTIVATION` | Deep-Link URI Handling & Single-Instance Launch |",
+      "scenes": ["A3"],
+      "naReason": null
+    },
+    {
+      "id": "CAP-ABOUT-AND-SETTINGS-UI",
+      "name": "Settings navigation, UI sizing profile, theme, and About page",
+      "file": "docs/contracts/README.md",
+      "section": "| File | Contract ID |",
+      "anchor": "| [ABOUT-PAGE.md](ABOUT-PAGE.md) | `ABOUT-PAGE` |",
+      "scenes": ["B6", "B11", "C5"],
+      "naReason": null
+    },
+    {
+      "id": "CAP-REMOTE-CONTROL-TARGET",
+      "name": "Remote control target state and consent prompt",
+      "file": ".claude/rules/catalog-data.md",
+      "section": "### Key data-flow contracts",
+      "anchor": "the remote-control target's `remote-control.json` + `remote-command-ring.json` + `remote-command-log.json`",
+      "scenes": ["B12"],
+      "naReason": null
+    },
+    {
+      "id": "CAP-SITE-AND-STORE-STATIC",
+      "name": "Static site generators and Store listing assets",
+      "file": ".claude/rules/docs-and-site.md",
+      "section": "## Project layout (tooling and documents)",
+      "anchor": "`tools/site/` and `tools/store/` - generators for the GitHub Pages site and the Store listing/screenshot pipeline.",
+      "scenes": [],
+      "naReason": "Build-time static generators gated by check-fast.ps1 and release.yml; not part of the running StreamsPlayer.exe runtime."
+    },
+    {
+      "id": "CAP-RELEASE-PARITY-AND-SMOKE",
+      "name": "Existing release parity and playback smoke gates",
+      "file": "AGENTS.md",
+      "section": "## Fast checks and the release tier",
+      "anchor": "`scripts/check.ps1` (the release-parity gate), `scripts/smoke-playback.ps1` and `msix/build-msix.ps1 -SelfSign`.",
+      "scenes": [],
+      "naReason": "Existing release gates remain separate and unchanged per What we do NOT do #6 and Quiz decision #4."
+    }
+  ]
+}

@@ -1,8 +1,11 @@
 using System.Collections.ObjectModel;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
 using StreamsPlayer.Core;
+using Sza.UiKit.Lists;
+using Sza.UiKit.Model;
 
 namespace StreamsPlayer.App;
 
@@ -111,10 +114,11 @@ public partial class BroadcastsWindow : Window
     internal BroadcastsWindow(MainWindow host, ExchangeSourceService source)
     {
         InitializeComponent();
+        KitDialogHelper.ApplyKitDialogSurface(this);
         _host = host;
         _source = source;
-        InitializeDriveView();
         BroadcastList.ItemsSource = _rows;
+        ApplyKitControls();
         _source.DirectoryChanged += SourceChanged;
         _host.IncomingBroadcastsChanged += Rebuild;
         // Opening the list is what asks the server for the account's broadcasts, and the guest entries each get
@@ -127,6 +131,8 @@ public partial class BroadcastsWindow : Window
             viewer.Changed += SourceChanged;
         }
 
+        // Subscribes to the Drive source, whose answers rebuild the list from the viewers above.
+        InitializeDriveView();
         _stateTimer.Tick += (_, _) => RebuildWhenWindowStatesChanged();
         _stateTimer.Start();
         Closed += (_, _) =>
@@ -178,7 +184,61 @@ public partial class BroadcastsWindow : Window
     /// APP-SETTINGS rule 5: the rows' text is formatted in code, so a live language switch has nothing to follow
     /// and the list is rebuilt in the new language (SP-0247).
     /// </summary>
-    internal void RefreshLocalization() => Rebuild();
+    internal void RefreshLocalization()
+    {
+        BroadcastList.ContextMenu = BuildBroadcastContextMenu();
+        Rebuild();
+    }
+
+    private void ApplyKitControls()
+    {
+        // The list keeps its own look: the kit's list style is for the kit's own list type, and WPF refuses it here.
+        LinkBox.SetResourceReference(FrameworkElement.StyleProperty, "Kit.TextBox");
+        StatusText.SetResourceReference(TextBlock.ForegroundProperty, "Theme.TextMuted");
+        MessageText.SetResourceReference(TextBlock.ForegroundProperty, "Theme.TextPrimary");
+        BroadcastList.ContextMenu = BuildBroadcastContextMenu();
+    }
+
+    private ContextMenu BuildBroadcastContextMenu()
+    {
+        BroadcastRow? SelectedPlayableRow() =>
+            BroadcastList.SelectedItem is BroadcastRow { ActionsVisibility: Visibility.Visible } row ? row : null;
+
+        return KitMenus.Create(
+            [
+                new KitCommand("play", LocalizationService.Get("BroadcastsPlay"), async _ =>
+                {
+                    if (SelectedPlayableRow() is { } row)
+                    {
+                        await PlayAsync(row);
+                    }
+                })
+                {
+                    Glyph = "media.play",
+                    Rank = CommandRank.Primary,
+                    CanRun = _ => SelectedPlayableRow() is not null
+                },
+                new KitCommand("keep", LocalizationService.Get("BroadcastsKeep"), async _ =>
+                {
+                    if (SelectedPlayableRow() is { IsGuest: false } row)
+                    {
+                        if (row.IsDrive)
+                        {
+                            await _host.KeepDriveBroadcastAsync(row.View);
+                        }
+                        else
+                        {
+                            await _host.KeepExchangeBroadcastAsync(row.View);
+                        }
+                    }
+                })
+                {
+                    Glyph = "action.add",
+                    CanRun = _ => SelectedPlayableRow() is { IsGuest: false }
+                }
+            ],
+            defaultCommandId: "play");
+    }
 
     private static string StateSignature(IReadOnlyList<IncomingBroadcastEntry> incoming) =>
         string.Join('|', incoming.Select(entry => $"{entry.ChannelId}:{entry.State}:{entry.MessageKey}"));
@@ -348,7 +408,7 @@ public partial class BroadcastsWindow : Window
     {
         try
         {
-            if (e.Key != Key.Enter || BroadcastList.SelectedItem is not BroadcastRow { View.Support: ExchangeBroadcastSupport.Supported } row)
+            if (e.Key != Key.Enter || BroadcastList.SelectedItem is not BroadcastRow { ActionsVisibility: Visibility.Visible } row)
             {
                 return;
             }
@@ -447,7 +507,7 @@ public partial class BroadcastsWindow : Window
     {
         try
         {
-            _host.OpenSettings(SettingsWindow.ExchangePageIndex);
+            _host.OpenSettings(KitSettingsShell.ExchangePageIndex);
         }
         catch (Exception exception)
         {

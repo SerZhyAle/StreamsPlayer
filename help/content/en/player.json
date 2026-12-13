@@ -274,6 +274,6 @@
   "related": [
     { "help": "main", "note": "The main window, which opens this one for video and RTSP channels." },
     { "help": "settings", "note": "Where the video engine, the sound device, the folders for frames and video recordings and the TV schedule are set." },
-    { "site": "use", "note": "The whole task, from the first start to your own playlists." }
+    { "site": "guide-play", "note": "Picking, playing and resuming live video and RTSP." }
   ]
 }

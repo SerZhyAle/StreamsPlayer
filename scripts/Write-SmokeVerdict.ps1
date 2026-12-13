@@ -57,7 +57,7 @@ if (-not $Root) { $Root = Split-Path $PSScriptRoot -Parent }
 
 $propsPath = Join-Path $Root 'Directory.Build.props'
 $props = [xml](Get-Content -LiteralPath $propsPath -Raw)
-$version = ($props.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1)
+$version = $props.SelectSingleNode('/Project/PropertyGroup/Version')?.InnerText
 if (-not $version) { throw "Could not read <Version> from $propsPath." }
 if ($version -notmatch '^\d{2}\.\d{4}\.\d{4}$') { throw "Version '$version' must use the house stamp YY.MMDD.HHmm." }
 

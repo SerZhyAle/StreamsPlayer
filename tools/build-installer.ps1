@@ -48,7 +48,7 @@ if (-not (Test-Path -LiteralPath $script)) {
 if (-not $Version) {
     $propsPath = Join-Path $root 'Directory.Build.props'
     $props = [xml](Get-Content -LiteralPath $propsPath -Raw)
-    $Version = ($props.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1)
+    $Version = $props.SelectSingleNode('/Project/PropertyGroup/Version')?.InnerText
     if (-not $Version) { throw "Could not read <Version> from $propsPath." }
     Write-Host "Version not supplied; using the Directory.Build.props stamp: $Version"
 }
@@ -124,11 +124,13 @@ if (-not (Test-Path -LiteralPath $notices)) {
 # workflow apply - the native tree present and byte-identical to the pinned package, not merely present.
 Write-Host "Asserting the pinned natives in $SourceDir .."
 & (Join-Path $root 'scripts/Assert-PinnedNatives.ps1') -Folder $SourceDir -ProjectPath (Join-Path $root 'src/StreamsPlayer.App/StreamsPlayer.App.csproj')
+if ($LASTEXITCODE -ne 0) { throw "Assert-PinnedNatives failed for $SourceDir (exit $LASTEXITCODE)." }
 
 # SP-0275: the installer's recursive [Files] line carries whatever the staging tree holds, so the console companion
 # (published beside the player by the application project) is installed too; prove it is there and still a console program.
 Write-Host "Asserting the console companion in $SourceDir .."
 & (Join-Path $root 'scripts/Assert-ConsoleCompanion.ps1') -Folder $SourceDir
+if ($LASTEXITCODE -ne 0) { throw "Assert-ConsoleCompanion failed for $SourceDir (exit $LASTEXITCODE)." }
 
 # ---- compile ----------------------------------------------------------------------------------
 

@@ -79,10 +79,10 @@
           "id": "accepts-restricted-commands",
           "nameKey": "AcceptsRestrictedCommands",
           "control": "AcceptsRestrictedCommandsOption",
-          "one": "Decides whether other programs may ask the app to read or write your data, beyond controlling it.",
+          "one": "Decides whether other programs may ask the app to read, write or send your data off this PC, beyond controlling it.",
           "full": [
-            "Scripts, scheduled tasks and other programs can give the app commands on its command line, such as **StreamsPlayer.exe status**; **StreamsPlayer.exe commands** lists them. Showing and closing the app, playing, pausing, resuming and stopping streams, setting the volume, adding a stream and asking whether it is running always work. This switch decides the rest: commands that read your data, such as listing what is playing now, or write it, such as recording into a folder the caller names.",
-            "It is off until you turn it on, and only you can change it, here - no command can. While it is off, such a command is refused with a message that names this setting."
+            "Scripts, scheduled tasks and other programs can give the app commands on its command line, such as **StreamsPlayerCli.exe status**; **StreamsPlayerCli.exe commands** lists them. Showing and closing the app, playing, pausing, resuming and stopping streams, setting the volume, adding a stream, stopping a broadcast and asking whether it is running always work. This switch decides the rest: commands that read your data, such as listing what is playing now, write it, such as recording into a folder the caller names, or send it off this PC, such as starting a broadcast of the microphone, system sound, screen or camera.",
+            "It is off until you turn it on, and only you can change it, here - no command can. While it is off, such a command is refused with a message that names this setting. Starting a broadcast also requires {@broadcast-allow} on the Broadcasting page."
           ],
           "why": "Turn it on when a script of yours needs one of those commands.",
           "next": "The next command is answered by the new value."
@@ -96,7 +96,7 @@
             "Type a few letters of a setting's name or of its description. Each result names the setting and the page and group it lives in; choosing one switches to that page, opens the group, scrolls to the setting and puts the cursor in it. Searching never changes a value.",
             "The search covers the main settings of every page. A few controls, such as the broadcasting options, are not in it and are found on their page."
           ],
-          "shortcut": "[[Enter]] opens the first result, [[Down]] moves into the list of results, and [[Esc]] clears the search; with nothing typed, [[Esc]] closes Settings."
+          "shortcut": "[[Ctrl+F]] focuses the search box and selects its text. [[Enter]] opens the first result, [[Down]] moves into the list of results, and [[Esc]] clears the search; with nothing typed, [[Esc]] closes Settings."
         },
         {
           "id": "help",
@@ -148,6 +148,16 @@
           "next": "The window opens over Settings; close it to return."
         },
         {
+          "id": "stream-preferences",
+          "nameKey": "StreamPreferencesOpen",
+          "control": "StreamPreferencesButton",
+          "one": "Chooses the music genres and topics that appear first when sorting by preferences.",
+          "full": [
+            "Opens the **Stream preferences** dialog where you can tick preferred music genres and other topics. When you save your choices, the main list switches to sorting by preferences so matching channels appear first."
+          ],
+          "next": "Your choices are saved immediately and the main list reorders at once."
+        },
+        {
           "id": "import-catalog",
           "nameKey": "ImportCatalogFromFile",
           "control": "ImportCatalogFromFileButton",
@@ -197,6 +207,19 @@
           ],
           "next": "The channel list shrinks at once, and the main window says how many channels were removed.",
           "undo": "The question defaults to No. The deletion cannot be undone; to get the channels back, import the archive again."
+        },
+        {
+          "id": "clear-broadcast-database",
+          "nameKey": "ClearBroadcastDatabase",
+          "control": "ClearBroadcastDatabaseButton",
+          "one": "Deletes every channel, collection, listening history entry, and hidden channel while keeping application settings.",
+          "full": [
+            "Clears the entire broadcast database: downloaded catalog channels, imported catalog channels, M3U/file-imported channels, and channels you added yourself, together with all collections, listening history, hidden channels, and catalog icon atlases.",
+            "Application settings (language, theme, playback backend, capture folders, exchange and remote-control settings) stay untouched. If the database is already empty, the app says so; otherwise it asks first, showing the counts."
+          ],
+          "why": "For a full reset of your broadcast library without losing your application preferences.",
+          "next": "The channel list, collections, and history clear at once, and the main window reports how many channels were removed.",
+          "undo": "The question defaults to No. Clearing the database cannot be undone; export your channels first if you want a backup."
         },
         {
           "id": "import-file",
@@ -325,7 +348,7 @@
           "control": "VideoBackendBox",
           "one": "Chooses the engine that plays video and RTSP: VLC, or FlyleafLib as a fallback.",
           "full": [
-            "**VLC (default)** is the proven engine. **FlyleafLib (experimental)** is worth trying only when one particular video or RTSP stream misbehaves under VLC. The choice applies to the next player you open.",
+            "**VLC (default)** is the proven engine. **FlyleafLib** is worth trying only when one particular video or RTSP stream misbehaves under VLC. The choice applies to the next player you open.",
             "FlyleafLib needs extra components that do not ship with the app. If you choose it without them, the app explains and asks whether to go on; **Cancel** returns the choice to VLC, while OK keeps it and players keep opening on VLC until the components are downloaded. The line under the list says whether they are installed."
           ],
           "undo": "Choose VLC again.",
@@ -390,7 +413,7 @@
     {
       "id": "files",
       "nameKey": "SettingsFiles",
-      "lead": "The folders for saved video frames, video recordings and radio recordings.",
+      "lead": "The folders for saved video frames, video recordings, radio recordings and screenshots.",
       "elements": [
         {
           "id": "frames-folder",
@@ -425,6 +448,17 @@
           ],
           "next": "A folder you choose is used at once.",
           "undo": "**Use the default folder** goes back to the default; recordings already saved stay where they are."
+        },
+        {
+          "id": "screenshot-folder",
+          "nameKey": "ScreenshotFolderLabel",
+          "control": "ScreenshotFolderBox",
+          "one": "Where screenshots taken by a command go.",
+          "full": [
+            "Works like {@frames-folder}. With no folder chosen, screenshots go to the Screenshots folder in Pictures. A screenshot is taken only when a command asks for one, from the command line of this PC or from another device you allowed in External control. If no chosen or default folder takes the file, it goes to Downloads."
+          ],
+          "next": "A folder you choose is used at once.",
+          "undo": "**Use the default folder** goes back to the default; screenshots already saved stay where they are."
         }
       ]
     },
@@ -507,9 +541,9 @@
           "id": "exchange-details",
           "nameKey": "ExchangeDetails",
           "control": "ExchangeDetailsExpander",
-          "one": "A collapsed block holding the server's address and port.",
+          "one": "A collapsed block holding connection details and verification codes.",
           "full": [
-            "It is closed by default because a connection string fills it in for you. Open it to type the server by hand or to check what a string put there; the certificate fingerprint a string named is shown here too. If you press **Sign in** with the address or port missing, the block opens by itself.",
+            "It is closed by default because a connection string fills it in for you. Open it to enter a server by hand or inspect what a string filled in; any imported or pending server check codes and failure codes are shown here too. If you press **Sign in** with the server details missing, the block opens by itself.",
             "A signed-out message gives the next step. Open Details to see its failure code."
           ]
         },
@@ -552,7 +586,7 @@
         },
         {
           "id": "exchange-method",
-          "nameKey": "ExchangePairingCode",
+          "nameKey": "ExchangeSignInMethod",
           "control": "ExchangeMethodBox",
           "one": "Chooses whether the box beside it takes a password or a pairing code.",
           "full": [
@@ -634,12 +668,12 @@
           "id": "exchange-trust",
           "nameKey": "ExchangeTrust",
           "control": "ExchangeTrustButton",
-          "one": "Accepts a changed server certificate after you have compared the fingerprints.",
+          "one": "Confirms a changed server identity after you review the details.",
           "full": [
-            "Shown only while this PC is signed in and the server presents a certificate different from the one remembered. The button asks whether to trust the new certificate, showing the previous fingerprint beside the new one; the question defaults to No.",
-            "The line under the buttons shows the same two fingerprints while the choice is open. A changed certificate may be a routine renewal or a different server answering, so compare them with the ones you were given."
+            "Shown only while this PC is signed in and the server does not match the one remembered before. Pressing the button asks whether to continue, with the previous and new verification check codes available under Details; the question defaults to No.",
+            "The same check codes are also shown inside {@exchange-details} while the choice is open. A change may be a routine server reinstall or a different server answering, so check with whoever runs the server before accepting."
           ],
-          "undo": "Declining keeps the remembered certificate and changes nothing. Accepting replaces it with the new one."
+          "undo": "Declining keeps the previous server trust and changes nothing. Accepting replaces it with the new one."
         },
         {
           "id": "remote-entry",
@@ -922,23 +956,23 @@
         {
           "id": "author-page",
           "nameKey": "AuthorPage",
-          "one": "Opens the author's profile on GitHub.",
+          "one": "Opens the author's website (https://sza.od.ua).",
           "full": [
-            "Opens the GitHub profile of SerZhyAle, the author of the app, in your web browser."
+            "Opens the website of Serhii Zhyhunenko (https://sza.od.ua), the author of the app, in your web browser."
           ]
         },
         {
           "id": "send-logs",
           "nameKey": "SendLogs",
           "control": "SendLogsButton",
-          "one": "Packs the diagnostic logs into an archive and opens your mail program with a message to the author.",
+          "one": "Packs the redacted diagnostic logs into a temporary archive, lets you review it, and then hands it to your mail program.",
           "full": [
-            "The archive holds the diagnostic logs of the last ten sessions plus a short summary of your app version, Windows version and settings. The logs name the streams that were played. It is saved in the frames folder you set on the Files page, or in Downloads when none is set.",
-            "Nothing is sent automatically. Your mail program opens with the message prepared, a window shows where the archive is, and you attach the archive and press Send yourself. If Windows has no mail program, a message gives the archive's path so you can send it by hand."
+            "The archive holds the redacted diagnostic logs of the last ten sessions plus a short count-only summary of your app version, Windows version and settings. Passwords, tokens, private keys and your Windows user folder are removed before you see the review window; the logs still name the streams that were played.",
+            "No mail program opens until you review the archive filename, byte size, entry statuses and redacted preview and confirm. After confirmation, the app tries your native mail composer with the archive attached. If that is unavailable, it saves the archive to your frames folder (or Downloads), copies it to the clipboard, reveals it in its folder, and opens a prepared message only when Windows has a registered mail handler."
           ],
           "why": "For a problem that is hard to describe: the logs show what the app was doing.",
-          "next": "The archive is created, then your mail program opens with the message prepared.",
-          "undo": "Nothing leaves your computer until you send the message yourself; the archive stays in its folder and can be deleted."
+          "next": "A review window opens first so you can inspect the redacted archive before continuing to mail.",
+          "undo": "Cancelling the review or the mail composer discards the temporary archive without touching previously saved files; nothing leaves your computer until you send the message yourself."
         }
       ]
     }
@@ -973,8 +1007,24 @@
       "note": "The window that Check the connection opens."
     },
     {
-      "site": "use",
-      "note": "The whole task, from the first start to your own playlists."
+      "site": "guide-first-run",
+      "note": "First-run catalog copy and manual catalog refresh."
+    },
+    {
+      "site": "guide-play",
+      "note": "Playback options and resuming on startup."
+    },
+    {
+      "site": "guide-command-line",
+      "note": "The risk switch for external commands from other programs."
+    },
+    {
+      "site": "guide-exchange",
+      "note": "Connecting your devices through an exchange server."
+    },
+    {
+      "site": "guide-logs",
+      "note": "Packing and sending redacted diagnostic logs."
     },
     {
       "site": "support",

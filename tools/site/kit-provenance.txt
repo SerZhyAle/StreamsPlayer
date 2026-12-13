@@ -1,11 +1,24 @@
 # Vendored web files - docs/assets/sza-kit.css is a byte-identical copy of the reference stylesheet of the
-# PAGE-STYLE contract (owner: sza.od.ua portfolio hub; PAGE-STYLE 1.6 kit revision of 2026-10-07, SP-0209,
-# SITE-EXPERIENCE 0.1 rule 1).
+# PAGE-STYLE contract (owner: sza.od.ua portfolio hub; PAGE-STYLE 3.14 / 3.15 kit revision of 2026-12-02,
+# STRWIN-0334; unchanged in PAGE-STYLE 3.15).
 # The file is never edited here: a page extends it through docs/style.css, linked after it
 # (PAGE-STYLE section 5). To take a newer kit, copy the file over, replace the hash below, rebuild the
-# site and re-read docs/style.css against it. The kit's --wide is now 100% (full width, PAGE-CONTENT 1.3
+# site and re-read docs/style.css against it. The kit's --wide is 100% (full width, PAGE-CONTENT 1.3
 # "Layout contract"); a revision that brings a width cap back is a regression (owner decision 2026-10-06).
 # docs/assets/wave-particles.js is the same for the WAVE-PARTICLES reference implementation (the site backdrop).
-# tools/site/build-site.ps1 -Check fails when the served file stops matching this hash.
-sza-kit.css  27501A1078653B78A7150250857313625BFE884BCC41A1272B7D7D483CEF2895
+# docs/assets/uikit/* is a byte-identical copy of Sza.UiKit.Web 0.1.0 (fms-lite:src/UiKitWeb/,
+# VERSION.json stamp: library=Sza.UiKit.Web, version=0.1.0, tokenSource=Sza.UiKit 0.3.0, generated=2026-12-05,
+# governingContract=PAGE-STYLE 3.15; STRWIN-0350). Edit no file inside docs/assets/uikit/.
+# tools/site/build-site.ps1 -Check fails when any served vendored file stops matching its hash below.
+sza-kit.css  B784A1B0237A86AA554757ABD249B12DBA62773704F4E14E061864E281C550DA
 wave-particles.js  DD90A5B307152BF5A5B326CE0274922329BDB9EEFDC98C66DCCDCCC02CAB1444
+uikit/COVERAGE.md  F20559E118E6B46BD4EC92AA657AC6F4DAE313FF30A9985D2F8469C6CE5CF827
+uikit/LICENSE.txt  7B9BD8AAB89DE19319A0EA7BE96519C6AB965B7E983816C8A7D72AA95A5D64A5
+uikit/README.md  4CD482ADCBAB155123E19F40EEF787C3EC4797E9130FC655C6D432A283887A9E
+uikit/VERSION.json  ADC2AF64022271695AFA3E65CA21BA2A0993541B1E9C424F4582D65566003BAE
+uikit/gallery.html  B7FB34F54D93082DFC417AEFE540CC10E546EB1D3D75205439F44C54751207FF
+uikit/glyphs.css  910D1C38BB48E39A0C427619384FEFAE4D8EEAF43CF6878F99DBE919AEAFE329
+uikit/sza-uikit.css  E389C8E2198C7DAD3E9F5CFB749EDD3D90DEB430C663F250603ECFCEBD49580E
+uikit/sza-uikit.js  8D8A4CB5809AFA1509B45E38FA91CC6AF4CAAFAB2A76FF3EFF24695A40E94AD3
+uikit/sza-uikit.mjs  D873C99753EE720D0FB952C5A3ED3F96E94E48C598EB7C1E17D0ADFE7E0DA975
+uikit/tokens.css  5A80CD029B891ACC82530A11DBF653DEE3FB837FAA55C3F90DDA9963E67C2D4E

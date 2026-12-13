@@ -1,4 +1,4 @@
-#requires -Version 7.0
+﻿#requires -Version 7.0
 <#
 .SYNOPSIS
     SP-0039: fixture tests for what the site emits so that a search engine can find it (SiteDiscovery.ps1), and
@@ -16,12 +16,13 @@
                  price, the page's language, a durable download address and the locale's screenshot, and names the
                  release notes (releaseNotes) and the support page (softwareHelp) of its own locale, at the addresses
                  the sitemap lists; the other pages (the release notes and the support page among them) are a
-                 WebPage that is part of the site; decks in parity pass
+                 WebPage that is part of the site; the application name and the site it is part of are named
+                 by the deck's site-name, the English name when a deck predates the key; decks in parity pass
       fails      a malformed token, on every page; a missing or unparseable verification file; a landing whose
                  locale has no screenshot; a landing rendered from a page list without the release notes or the
                  support page, or with one of them twice; a deck with a missing key, an empty value, a drifted
                  glyph or a drifted placeholder
-      absent     softwareVersion and any rating, on purpose (PAGE-CONTENT, SITE-EXPERIENCE rule 13)
+      absent     any rating, on purpose (PAGE-CONTENT)
 
     Then the same questions are put to the REAL generated pages (the section "generated pages"), after the fixture
     proved the gate can fail. It reads docs/ and judges structure only - never text, so a copy deck being rewritten
@@ -246,7 +247,7 @@ $pages = @(
     [pscustomobject]@{ Name = 'support';  File = 'support.html' }
 )
 function New-JsonLdDeck {
-    $values = [ordered]@{}
+    $values = [ordered]@{ 'site-name' = 'Трансляції' }
     foreach ($page in $pages) {
         $values["title-$($page.Name)"] = "Player: the `"$($page.Name)`" page <b> & more"
         $values["description-$($page.Name)"] = "A player's `"$($page.Name)`" description, with a backslash \ and a closing </script> in it."
@@ -332,7 +333,7 @@ try {
         $localePrefix = if ($language.DictionaryCode -eq 'en') { '' } else { "$($language.DictionaryCode)/" }
         foreach ($page in $pages) {
             $canonical = "${baseUrl}$($language.DictionaryCode)/$($page.File)"
-            $block = Get-JsonLd -Page $page -Pages $pages -Deck $deck -Language $language -Canonical $canonical -BaseUrl $baseUrl -ScreenshotDirectory $screens
+            $block = Get-JsonLd -Page $page -Pages $pages -Deck $deck -Language $language -Canonical $canonical -BaseUrl $baseUrl -ScreenshotDirectory $screens -SoftwareVersion '26.1127.1125'
             $found = @(Get-JsonLdBlock $block)
             Check ($found.Count -eq 1) "$($language.DictionaryCode)/$($page.File): exactly one JSON-LD block"
             if ($found.Count -ne 1) { continue }
@@ -343,7 +344,11 @@ try {
 
             Check ($parsed.inLanguage -eq $hreflang) "$($language.DictionaryCode)/$($page.File): inLanguage is the page's hreflang"
             Check ($parsed.url -eq $canonical) "$($language.DictionaryCode)/$($page.File): url is the canonical address"
-            Check ($null -eq $parsed.PSObject.Properties['softwareVersion']) "$($language.DictionaryCode)/$($page.File): no version string"
+            if ($page.Name -eq 'home') {
+                Check ($parsed.softwareVersion -eq '26.1127.1125') "$($language.DictionaryCode)/$($page.File): softwareVersion matches release manifest"
+            } else {
+                Check ($null -eq $parsed.PSObject.Properties['softwareVersion']) "$($language.DictionaryCode)/$($page.File): no version string on WebPage"
+            }
             Check ($null -eq $parsed.PSObject.Properties['aggregateRating'] -and $null -eq $parsed.PSObject.Properties['review']) "$($language.DictionaryCode)/$($page.File): no rating or review"
             if ($page.Name -eq 'home') {
                 Check ($parsed.'@type' -eq 'SoftwareApplication') "$($language.DictionaryCode): the landing is a SoftwareApplication"
@@ -352,7 +357,7 @@ try {
                 Check ($parsed.installUrl -eq 'https://apps.microsoft.com/detail/9NBTD5SXB8TB') "$($language.DictionaryCode): the install address is the Microsoft Store page"
                 Check ($parsed.screenshot -eq "${baseUrl}assets/screens/grid-$($language.DictionaryCode).jpg") "$($language.DictionaryCode): the screenshot is the locale's own"
                 Check ($parsed.license -like '*/blob/main/LICENSE' -and $parsed.author.url -eq 'https://github.com/SerZhyAle') "$($language.DictionaryCode): license and author address are named"
-                Check ($parsed.name -eq 'STREAMS Player') "$($language.DictionaryCode): the application keeps its name"
+                Check ($parsed.name -eq $deck.Values['site-name']) "$($language.DictionaryCode): the application carries the deck's site name"
 
                 # SP-0039 4.8: the release notes and the support page of the landing's own locale, at the addresses
                 # the sitemap lists for them.
@@ -365,6 +370,7 @@ try {
                 Check ($null -ne $helpProperty -and $locs -contains $helpProperty.Value.url) "$($language.DictionaryCode): softwareHelp is an address the sitemap lists"
             } else {
                 Check ($parsed.'@type' -eq 'WebPage' -and $parsed.isPartOf.'@type' -eq 'WebSite') "$($language.DictionaryCode)/$($page.File): a further page is a WebPage that is part of the site"
+                Check ($parsed.isPartOf.name -eq $deck.Values['site-name']) "$($language.DictionaryCode)/$($page.File): the site carries the deck's site name"
                 Check ($null -eq $parsed.PSObject.Properties['releaseNotes'] -and $null -eq $parsed.PSObject.Properties['softwareHelp']) "$($language.DictionaryCode)/$($page.File): only the landing links the release notes and the support page"
                 Check ($parsed.name -eq $deck.Values["title-$($page.Name)"]) "$($language.DictionaryCode)/$($page.File): quotes, brackets and ampersands survive in the name"
                 Check ($parsed.description -eq $deck.Values["description-$($page.Name)"]) "$($language.DictionaryCode)/$($page.File): a backslash and a closing script tag survive in the description"
@@ -385,6 +391,18 @@ try {
     Check (ThrowsLike { Get-JsonLd -Page $pages[0] -Pages $withoutSupport -Deck $deck -Language $enLanding -Canonical $baseUrl -BaseUrl $baseUrl -ScreenshotDirectory $screens } "'support' page, which the page list does not hold exactly once") 'a landing without a support page in the page list throws'
     Check (ThrowsLike { Get-JsonLd -Page $pages[0] -Pages $notesTwice -Deck $deck -Language $enLanding -Canonical $baseUrl -BaseUrl $baseUrl -ScreenshotDirectory $screens } "'whatsnew' page, which the page list does not hold exactly once") 'a landing with the release-notes page listed twice throws'
     Check (-not (Throws { Get-JsonLd -Page $pages[2] -Pages $withoutNotes -Deck $deck -Language $enLanding -Canonical "${baseUrl}trust.html" -BaseUrl $baseUrl -ScreenshotDirectory $screens })) 'a further page does not need the release-notes page in the list'
+
+    # STRWIN-0039 F17: a deck that predates @@site-name keeps the English name on both page kinds.
+    $fallbackValues = [ordered]@{}
+    foreach ($key in $deck.Values.Keys) { if ($key -ne 'site-name') { $fallbackValues[$key] = $deck.Values[$key] } }
+    $fallbackDeck = [pscustomobject]@{ Values = $fallbackValues }
+    $fallbackLanding = Get-JsonLd -Page $pages[0] -Pages $pages -Deck $fallbackDeck -Language $languages[0] -Canonical $baseUrl -BaseUrl $baseUrl -ScreenshotDirectory $screens
+    $fallbackLandingParsed = (Get-JsonLdBlock $fallbackLanding)[0].Groups[1].Value | ConvertFrom-Json
+    Check ($fallbackLandingParsed.name -eq 'STREAMS Player') 'a deck without site-name keeps the English application name'
+    Check ($null -eq $fallbackLandingParsed.PSObject.Properties['softwareVersion']) 'a landing without SoftwareVersion omits softwareVersion'
+    $fallbackPage = Get-JsonLd -Page $pages[1] -Pages $pages -Deck $fallbackDeck -Language $languages[0] -Canonical "${baseUrl}privacy.html" -BaseUrl $baseUrl -ScreenshotDirectory $screens
+    $fallbackPageParsed = (Get-JsonLdBlock $fallbackPage)[0].Groups[1].Value | ConvertFrom-Json
+    Check ($fallbackPageParsed.isPartOf.name -eq 'STREAMS Player') 'a deck without site-name names the site in English'
 
     # --- deck parity (SiteDecks.ps1)
     $inlineMarkup = [ordered]@{ '[[email]]' = 'mail'; '[[command]]' = 'cmd' }

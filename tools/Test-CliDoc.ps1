@@ -7,12 +7,14 @@
     Reads the real manifest, then proves the gate on copies of it and on throwaway trees:
 
       passes    the shipped manifest has no problem; the render is the same twice and names every command, every
-                option and every example; a tree whose docs/CLI.md was just rendered answers -Check with 0
-      fails     a stale docs/CLI.md answers 1; a missing docs/CLI.md answers 1; an entry that lost any one member
-                of rule 18 (each of them, one at a time) is named; a risk, a cold start, a wait, an option kind or a
-                shell outside its closed set, an enum with no values, a timeout out of range, a doubled name, an
-                empty exit table or example list, a missing top-level member; a manifest that is not JSON or is
-                absent answers 2
+                option and every example; a tree whose docs/CLI.md was just rendered answers -Check with 0; the
+                Store variant (STRWIN-0342) leaves out the terminal verb and names neither it nor its class
+      fails     a stale docs/CLI.md or Store variant answers 1; a missing docs/CLI.md answers 1; an entry that lost
+                any one member of rule 18 (each of them, one at a time) is named; a risk, a cold start, a wait, an
+                option kind or a shell outside its closed set, an enum with no values, a timeout out of range, a
+                doubled name, an empty exit table or example list, a missing top-level member, a remoteData option
+                that is no path; a Store variant whose text still names what it leaves out is refused; a manifest
+                that is not JSON or is absent answers 2
 
     The two real processes (SP-0283) are started through System.Diagnostics.Process with every stream a pipe, and a
     failed process check prints the exit code and the head of what the child wrote after its name.
@@ -149,6 +151,10 @@ try {
     Check (Has (Get-Problems $changed) 'interactive is missing or not true or false') 'a text flag fails'
     $changed = New-Manifest 0; $changed.commands[0] | Add-Member -NotePropertyName remote -NotePropertyValue ([pscustomobject]@{ confirm = 'maybe' }) -Force
     Check (Has (Get-Problems $changed) 'remote confirm is not grant or device') 'a remote member without confirm grant or device fails'
+    $changed = New-Manifest 'play'; $changed.commands[0].remote | Add-Member -NotePropertyName title -NotePropertyValue ('a' * 41) -Force
+    Check (Has (Get-Problems $changed) 'remote title exceeds 40 characters') 'a remote title longer than 40 characters fails'
+    $changed = New-Manifest 'play'; $changed.commands[0].remote | Add-Member -NotePropertyName title -NotePropertyValue 'Play --url' -Force
+    Check (Has (Get-Problems $changed) 'remote title names an option') 'a remote title naming an option fails'
     $changed = New-Manifest 0; $changed.commands[0].since = 'one'
     Check (Has (Get-Problems $changed) 'since is missing or is not MAJOR.MINOR') 'a since that is not a version fails'
     $changed = New-Manifest 0; $changed.commands[0].name = 'Commands'
@@ -210,6 +216,28 @@ try {
     Check ($first.Contains('Exactly one of `--url` or `--url-file` is given.')) 'channel add says exactly one of its two address options'
     Check ($first.Contains('Sensitive: never written to a log line')) 'a sensitive option is described as such'
     Check ($first.Contains('**Reserved words.**')) 'the guide says that a reserved word beats a path'
+
+    # ----- STRWIN-0342: a path passed as data, and the manifest of the Microsoft Store build (case R19) -----------
+    $changed = New-Manifest 'play'
+    $play = @($changed.commands | Where-Object { $_.name -eq 'play' })[0]
+    @($play.args | Where-Object { $_.name -eq 'url' })[0] | Add-Member -NotePropertyName remoteData -NotePropertyValue $true -Force
+    Check (Has (Get-Problems $changed) 'remoteData is for an option of kind path') 'remoteData on an option that is no path fails'
+    $storeText = ConvertTo-CliStoreManifest -Manifest (New-Manifest)
+    $storeCommands = @(($storeText | ConvertFrom-Json).commands)
+    Check ($manifestText.Contains('"device exec"') -and $manifestText.Contains('"runs-code"')) 'the full manifest lists the terminal verb and its class'
+    Check ($storeText.IndexOf('device exec', [System.StringComparison]::OrdinalIgnoreCase) -lt 0 -and $storeText.IndexOf('runs-code', [System.StringComparison]::OrdinalIgnoreCase) -lt 0) 'the Store variant names neither'
+    Check ($storeCommands.Count -eq @($manifest.commands).Count - 1 -and @($storeCommands | Where-Object { $_.name -ceq 'device screenshot' }).Count -eq 1) 'the Store variant leaves out that one verb and keeps the screenshot'
+    Check ((Get-Problems ($storeText | ConvertFrom-Json)).Count -eq 0) 'the Store variant is a whole manifest'
+    $changed = New-Manifest 'show', 'device exec'
+    @($changed.commands | Where-Object { $_.name -eq 'show' })[0].summary = 'Not the Device Exec verb.'
+    $refused = $false
+    try { $null = ConvertTo-CliStoreManifest -Manifest $changed } catch { $refused = $_.Exception.Message.Contains('still holds') }
+    Check $refused 'a Store variant whose other text names the verb is refused'
+    Check (Test-CliDocCurrent -Path (Join-Path $repository 'msix/cli-commands.store.json') -Rendered (ConvertTo-CliStoreManifest -Manifest (New-Manifest))) 'msix/cli-commands.store.json of this repository is what its manifest renders'
+    $variant = New-Tree 'variant'
+    $null = Invoke-Builder $variant
+    [System.IO.File]::AppendAllText((Join-Path $variant 'msix/cli-commands.store.json'), " `n")
+    Check ((Invoke-Builder $variant -Check) -eq 1) '-Check on a hand-edited Store variant exits 1'
 
     # ----- the builder as a process: exit codes -------------------------------------------------------------------
     $current = New-Tree 'current'

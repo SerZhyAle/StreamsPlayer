@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [string] $CatalogRoot = $env:SZA_CONTRACTS_ROOT,
     # SP-0225: rewrite the vendored copy of the family's message table (item CZ) and ladder (item CY) from the catalog.
@@ -142,6 +142,27 @@ $endStep = $endCells[3].Trim().Trim('`')
 $exported.Add([ordered]@{ code = 'ended'; kind = 'wire'; step = $(if ($endStep -eq '-') { $null } else { $endStep })
     en = $endCells[4].Trim(); ru = $endCells[5].Trim(); uk = $endCells[6].Trim() })
 
+# STRWIN-0372: 1.34 section 58 item HQ (`certificate-not-named` failure row and `no-other-device` state row).
+$hq = $rows | Select-String -Pattern '^\*\*HQ \[CONTRACT\]' | Select-Object -First 1
+$hr = $rows | Select-String -Pattern '^\*\*HR \[CONTRACT\]' | Select-Object -First 1
+if (-not $hq -or -not $hr) { throw 'Item HQ or item HR was not found in DEVICE-EXCHANGE.' }
+$hqTable = @{}
+foreach ($line in $rows[($hq.LineNumber - 1)..($hr.LineNumber - 2)]) {
+    if (-not $line.StartsWith('| `', [StringComparison]::Ordinal)) { continue }
+    $cells = $line.Split('|')
+    if ($cells.Count -lt 8) { continue }
+    $hqTable[$cells[1].Trim().Trim('`')] = [pscustomobject]@{
+        kind = $cells[2].Trim(); step = $cells[3].Trim().Trim('`')
+        en = $cells[4].Trim(); ru = $cells[5].Trim(); uk = $cells[6].Trim()
+    }
+}
+foreach ($code in @('certificate-not-named', 'no-other-device')) {
+    if (-not $hqTable.ContainsKey($code)) { throw "Item HQ has no row '$code'." }
+}
+$certNotNamed = $hqTable['certificate-not-named']
+$exported.Add([ordered]@{ code = 'certificate-not-named'; kind = $certNotNamed.kind; step = $(if ($certNotNamed.step -eq '-') { $null } else { $certNotNamed.step })
+    en = $certNotNamed.en; ru = $certNotNamed.ru; uk = $certNotNamed.uk })
+
 $ci = $rows | Select-String -Pattern '^\*\*CY \[NEW\]' | Select-Object -First 1
 $da = $rows | Select-String -Pattern '^\*\*DA \[NEW\]' | Select-Object -First 1
 $steps = [System.Collections.Generic.List[object]]::new()
@@ -154,7 +175,7 @@ foreach ($line in $rows[($ci.LineNumber - 1)..($da.LineNumber - 2)]) {
 if ($steps.Count -ne 15) { throw "Item CY should hold 15 steps; found $($steps.Count)." }
 
 $vector = [ordered]@{
-    source = 'DEVICE-EXCHANGE 1.5 section 9 items CZ (messages) and CY (ladder), the amendment of 2026-10-17 (format-unsupported), 1.12 item EP (settings refusals) and the amendment of 2026-10-26 item DY (ended); SP-0225, SP-0260, SP-0281'
+    source = 'DEVICE-EXCHANGE 1.5 section 9 items CZ (messages) and CY (ladder), the amendment of 2026-10-17 (format-unsupported), 1.12 item EP (settings refusals), the amendment of 2026-10-26 item DY (ended), and 1.34 section 58 item HQ (certificate-not-named, step 13); SP-0225, SP-0260, SP-0281, STRWIN-0372'
     rows = $exported
     steps = $steps
 }
@@ -178,8 +199,9 @@ $keyOf = @{ 'bad-credentials' = 'ExchangeBadCredentials'; 'bad-credentials-code'
     'unreachable-server' = 'ExchangeUnreachable'; 'unanswered' = 'ExchangeUnanswered'; 'tls-failed' = 'ExchangeTlsFailed'
     'certificate-changed' = 'ExchangeCertificateChanged'; 'empty-credential' = 'ExchangeEmptyCredential'; 'format-unsupported' = 'ExchangeFormatUnsupported'
     'not-found' = 'ExchangeSettingsNotFound'; 'invalid-payload' = 'ExchangeSettingsInvalidPayload'; 'app-id-mismatch' = 'ExchangeSettingsAppIdMismatch'
-    'version-incompatible' = 'ExchangeSettingsVersionIncompatible'; 'ended' = 'BroadcastEnded' }
+    'version-incompatible' = 'ExchangeSettingsVersionIncompatible'; 'ended' = 'BroadcastEnded'; 'certificate-not-named' = 'ExchangeCertificateNotNamed' }
 $tableCount = 0
+$noOtherDevice = $hqTable['no-other-device']
 foreach ($code in @('en', 'ru', 'uk')) {
     $values = Read-Dictionary $code
     foreach ($row in $exported) {
@@ -187,6 +209,10 @@ foreach ($code in @('en', 'ru', 'uk')) {
         if (-not $values.ContainsKey($key) -or $values[$key] -cne $row[$code]) { $failures.Add("$code/${key}: expected '$($row[$code])'") }
         $tableCount++
     }
+    if (-not $values.ContainsKey('ExchangeStateNoOtherDevice') -or $values['ExchangeStateNoOtherDevice'] -cne $noOtherDevice.$code) {
+        $failures.Add("$code/ExchangeStateNoOtherDevice: expected '$($noOtherDevice.$code)'")
+    }
+    $tableCount++
     foreach ($step in $steps) {
         $key = 'ExchangeStep' + ((($step.id -split '-') | ForEach-Object { $_.Substring(0, 1).ToUpperInvariant() + $_.Substring(1) }) -join '')
         if (-not $values.ContainsKey($key) -or $values[$key] -cne $step[$code]) { $failures.Add("$code/${key}: expected '$($step[$code])'") }

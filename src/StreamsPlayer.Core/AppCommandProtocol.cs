@@ -138,6 +138,21 @@ public sealed record AppCommandRequest(string Command, IReadOnlyList<string> Arg
 
     public int? CallerPid { get; init; }
 
+    /// <summary>STRWIN-0341: the <c>deviceName</c> of the remote controller that sent this request, when one did -
+    /// the power countdown of <c>REMOTE-CONTROL</c> rule 22 names it. Null for a local caller.</summary>
+    public string? RemoteController { get; init; }
+
+    /// <summary>STRWIN-0370 (<c>REMOTE-CONTROL</c> 0.20 rule 7): the authenticated <c>deviceId</c> of the remote
+    /// controller so <c>commands</c> can compute live <c>remote.access</c>. Null for a local caller.</summary>
+    public string? RemoteControllerId { get; init; }
+
+    /// <summary>
+    /// STRWIN-0341 / rule 22: the target's re-check of <c>REMOTE-CONTROL</c> rules 8 and 9 immediately before the
+    /// OS call of a <c>device-power</c> verb - a switch turned off, a revoked controller or a withdrawn grant
+    /// mid-wait aborts the action. Null when the caller needs no gate (a local caller, an ordinary verb).
+    /// </summary>
+    public Func<bool>? RemoteStillPermitted { get; init; }
+
     /// <summary>A new request for <paramref name="command"/> with a fresh request id.</summary>
     public static AppCommandRequest Create(string command, IReadOnlyList<string> args) =>
         new(command, args, Guid.NewGuid().ToString("D"));
@@ -275,6 +290,15 @@ public sealed record AppCommandResponse(string RequestId, string Status, int Exi
     public string? Reason { get; init; }
 
     public JsonObject? Data { get; init; }
+
+    /// <summary>
+    /// STRWIN-0342: the string member of <see cref="Data"/> that may be cut so a sealed answer fits its bound
+    /// (<c>REMOTE-CONTROL</c> rules 5 and 27). Null: no member is cut, a member too many is dropped whole.
+    /// </summary>
+    public string? TrimmableData { get; init; }
+
+    /// <summary>STRWIN-0342: <see cref="Data"/> already holds less than the verb produced.</summary>
+    public bool Truncated { get; init; }
 
     public static AppCommandResponse Done(string requestId, string message, JsonObject? data = null) =>
         new(requestId, AppCommandStatus.Done, AppCommandExit.Done, message) { Data = data };

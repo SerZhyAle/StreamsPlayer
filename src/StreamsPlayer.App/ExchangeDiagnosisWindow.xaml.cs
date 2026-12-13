@@ -1,6 +1,9 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using StreamsPlayer.Core;
+using Sza.UiKit.Controls;
+using Sza.UiKit.Model;
 
 namespace StreamsPlayer.App;
 
@@ -30,6 +33,286 @@ public partial class ExchangeDiagnosisWindow : Window
             _run?.Cancel();
             _run?.Dispose();
         };
+    }
+
+    public new bool? ShowDialog()
+    {
+        Action? onClosed = null;
+        KitDialogHelper.ShowModalCanvas(
+            Owner,
+            "exchange-diagnosis",
+            LocalizationService.Get("ExchangeDiagnosisTitle"),
+            defaultWidth: 580,
+            defaultHeight: 460,
+            minWidth: 480,
+            minHeight: 340,
+            createBody: session => BuildKitBody(session, out onClosed),
+            helpSurface: "exchange-diagnosis",
+            onClosed: () => onClosed?.Invoke());
+        return false;
+    }
+
+    private FrameworkElement BuildKitBody(IPageSession session, out Action onClosed)
+    {
+        var gap = KitDialogHelper.MetricGap();
+        var groupGap = KitDialogHelper.MetricGroupGap();
+        var grid = new Grid { Margin = KitDialogHelper.DialogPadding() };
+        grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+        var contentStack = new StackPanel();
+
+        var happenedHeading = new TextBlock
+        {
+            Text = LocalizationService.Get("ExchangeDiagnosisHappened"),
+            FontWeight = FontWeights.SemiBold
+        };
+        happenedHeading.SetResourceReference(TextBlock.ForegroundProperty, "Theme.TextMuted");
+        contentStack.Children.Add(happenedHeading);
+
+        var happenedText = new TextBlock
+        {
+            Text = HappenedLine(_request),
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 2, 0, groupGap)
+        };
+        happenedText.SetResourceReference(TextBlock.ForegroundProperty, "Theme.TextPrimary");
+        contentStack.Children.Add(happenedText);
+
+        var tryHeading = new TextBlock
+        {
+            Text = LocalizationService.Get("ExchangeDiagnosisTry"),
+            FontWeight = FontWeights.SemiBold
+        };
+        tryHeading.SetResourceReference(TextBlock.ForegroundProperty, "Theme.TextMuted");
+        var tryText = new TextBlock
+        {
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 2, 0, groupGap)
+        };
+        tryText.SetResourceReference(TextBlock.ForegroundProperty, "Theme.TextPrimary");
+        var tryPanel = new StackPanel { Visibility = Visibility.Collapsed };
+        tryPanel.Children.Add(tryHeading);
+        tryPanel.Children.Add(tryText);
+        contentStack.Children.Add(tryPanel);
+
+        var runningBar = new ProgressBar
+        {
+            IsIndeterminate = true,
+            Height = 4,
+            Margin = new Thickness(0, 0, 0, gap)
+        };
+        runningBar.SetResourceReference(FrameworkElement.StyleProperty, "Dialog.ProgressTrack");
+        AutomationProperties.SetName(runningBar, LocalizationService.Get("ExchangeDiagnosisRunning"));
+        contentStack.Children.Add(runningBar);
+
+        var runningText = new TextBlock
+        {
+            Text = LocalizationService.Get("ExchangeDiagnosisRunning"),
+            Margin = new Thickness(0, 0, 0, gap)
+        };
+        runningText.SetResourceReference(TextBlock.ForegroundProperty, "Theme.TextMuted");
+        contentStack.Children.Add(runningText);
+
+        var serverBox = new TextBox
+        {
+            IsReadOnly = true,
+            FlowDirection = FlowDirection.LeftToRight,
+            TextWrapping = TextWrapping.Wrap
+        };
+        serverBox.SetResourceReference(FrameworkElement.StyleProperty, "Kit.ReadOnlyText");
+
+        var codeBox = new TextBox
+        {
+            IsReadOnly = true,
+            FlowDirection = FlowDirection.LeftToRight,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 2, 0, gap)
+        };
+        codeBox.SetResourceReference(FrameworkElement.StyleProperty, "Kit.ReadOnlyText");
+
+        var stepsHeading = new TextBlock
+        {
+            Text = LocalizationService.Get("ExchangeDiagnosisSteps"),
+            FontWeight = FontWeights.SemiBold
+        };
+        stepsHeading.SetResourceReference(TextBlock.ForegroundProperty, "Theme.TextMuted");
+
+        var stepsLog = new KitLogView(LocalizationService.Get("ExchangeDiagnosisSteps"))
+        {
+            MaxHeight = 180,
+            Margin = new Thickness(0, 4, 0, 0)
+        };
+
+        var detailsBody = new StackPanel { Margin = new Thickness(0, gap, 0, 0) };
+        detailsBody.Children.Add(serverBox);
+        detailsBody.Children.Add(codeBox);
+        detailsBody.Children.Add(stepsHeading);
+        detailsBody.Children.Add(stepsLog);
+
+        var detailsHeader = new TextBlock
+        {
+            Text = LocalizationService.Get("ExchangeDiagnosisDetails"),
+            TextWrapping = TextWrapping.Wrap
+        };
+        var detailsExpander = new Expander
+        {
+            Header = detailsHeader,
+            Content = detailsBody,
+            Margin = new Thickness(0, gap / 2.0, 0, 0)
+        };
+        detailsExpander.SetResourceReference(FrameworkElement.StyleProperty, "SettingsGroup");
+        AutomationProperties.SetName(detailsExpander, LocalizationService.Get("ExchangeDiagnosisDetails"));
+        contentStack.Children.Add(detailsExpander);
+
+        var scroll = new ScrollViewer
+        {
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Content = contentStack
+        };
+        Grid.SetRow(scroll, 0);
+        grid.Children.Add(scroll);
+
+        CancellationTokenSource? kitRun = null;
+        ExchangeDiagnosisResult? kitResult = null;
+        ExchangeDiagnosisStep? kitShown = null;
+        var kitRunning = false;
+        KitAnswerRow? answerRow = null;
+
+        void ShowKitStep(ExchangeDiagnosisStep? step)
+        {
+            kitShown = step;
+            tryPanel.Visibility = step is null ? Visibility.Collapsed : Visibility.Visible;
+            if (step is { } shown)
+            {
+                tryText.Text = LocalizationService.Get(ExchangeDiagnosisSteps.MessageKey(shown));
+            }
+
+            answerRow?.Refresh();
+        }
+
+        void SetKitRunning(bool active)
+        {
+            kitRunning = active;
+            runningBar.Visibility = runningText.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
+            if (active)
+            {
+                tryPanel.Visibility = Visibility.Collapsed;
+                session.SetStatus(LocalizationService.Get("ExchangeDiagnosisRunning"), Tone.Info);
+            }
+            else
+            {
+                session.SetStatus(null, Tone.Neutral);
+            }
+
+            answerRow?.Refresh();
+        }
+
+        async Task RunKitAsync()
+        {
+            kitRun?.Cancel();
+            kitRun?.Dispose();
+            var run = kitRun = new CancellationTokenSource();
+            kitResult = null;
+            kitShown = null;
+            SetKitRunning(true);
+            try
+            {
+                if (_request.Connected || _request.Host.Length == 0 || _request.Port is < 1 or > 65535)
+                {
+                    happenedText.Text = _request.Connected
+                        ? HappenedLine(_request)
+                        : LocalizationService.Get("ExchangeDiagnosisNoServer");
+                    tryPanel.Visibility = Visibility.Collapsed;
+                    detailsExpander.Visibility = Visibility.Collapsed;
+                    return;
+                }
+
+                var result = await ExchangeDiagnosisEngine.RunAsync(
+                    _request.Row, _request.Host, _request.Port, _probes(), run.Token);
+                if (run.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                kitResult = result;
+                HandlerBoundary.Record(result.ToRedactedLine());
+                happenedText.Text = HappenedLine(_request);
+                serverBox.Text = LocalizationService.Format("ExchangeDiagnosisServerLine", _request.Endpoint);
+                codeBox.Text = LocalizationService.Format("ExchangeDiagnosisCodeLine", result.Row.Code);
+                stepsLog.Clear();
+                stepsLog.AppendLines(result.Steps
+                    .Where(item => item.State != ExchangeDiagnosisState.NotApplicable)
+                    .Select(item => LocalizationService.Get(StateKey(item.State)) + " - " +
+                                    LocalizationService.Get(ExchangeDiagnosisSteps.MessageKey(item.Step))));
+                detailsExpander.Visibility = Visibility.Visible;
+                ShowKitStep(result.AdviceStep);
+            }
+            catch (OperationCanceledException) when (run.IsCancellationRequested)
+            {
+            }
+            finally
+            {
+                if (ReferenceEquals(kitRun, run))
+                {
+                    SetKitRunning(false);
+                }
+            }
+        }
+
+        var exchangeLink = KitDialogHelper.CreateLinkButton(
+            LocalizationService.Get("MediaExchange"),
+            LocalizationService.Get("MediaExchangeTip"),
+            () => ExchangeHelp.Open(Owner, ExchangePortalPage.Home));
+
+        answerRow = new KitAnswerRow(
+            [
+                new KitCommand("next", LocalizationService.Get("ExchangeDiagnosisNext"), _ =>
+                {
+                    if (kitShown is { } current && kitResult?.NextAfter(current) is { } next)
+                    {
+                        ShowKitStep(next);
+                    }
+
+                    return Task.CompletedTask;
+                })
+                {
+                    Glyph = "app.settings",
+                    Visible = () => kitShown is { } current && kitResult?.NextAfter(current) is not null
+                },
+                new KitCommand("again", LocalizationService.Get("ExchangeDiagnosisAgain"), _ => RunKitAsync())
+                {
+                    Glyph = "action.refresh",
+                    CanRun = _ => !kitRunning
+                },
+                new KitCommand("close", LocalizationService.Get("Close"), _ =>
+                {
+                    kitRun?.Cancel();
+                    session.CloseWindow(false);
+                    return Task.CompletedTask;
+                })
+                {
+                    Glyph = "action.cancel"
+                }
+            ],
+            () => new CommandContext([], [], session),
+            exchangeLink)
+        {
+            Margin = new Thickness(0, groupGap, 0, 0)
+        };
+        Grid.SetRow(answerRow, 1);
+        grid.Children.Add(answerRow);
+
+        grid.Loaded += (_, _) => HandlerBoundary.Run(nameof(ExchangeDiagnosisWindow) + ".Run", RunKitAsync);
+        onClosed = () =>
+        {
+            kitRun?.Cancel();
+            kitRun?.Dispose();
+            kitRun = null;
+        };
+
+        return grid;
     }
 
     // The line of "what happened" as the screen showed it: a failed broadcast's line names the broadcast.

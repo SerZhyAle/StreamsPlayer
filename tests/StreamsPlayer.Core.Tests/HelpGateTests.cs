@@ -57,8 +57,14 @@ public sealed class HelpGateTests
     [Fact]
     public void The_map_has_one_row_for_every_window_class_of_the_application_and_no_other()
     {
-        var classes = AppSourceFile.LoadAll("*.cs")
-            .SelectMany(file => Regex.Matches(file.Masked, @"\bclass\s+(\w+)\s*:\s*Window\b").Select(match => match.Groups[1].Value))
+        var sources = AppSourceFile.LoadAll("*.cs");
+        var nativeWindows = sources
+            .SelectMany(file => Regex.Matches(file.Masked, @"\bclass\s+(\w+)\s*:\s*Window\b").Select(match => match.Groups[1].Value));
+        var kitShells = sources
+            .Where(file => file.Masked.Contains("WindowKind.Shell", StringComparison.Ordinal)
+                && file.Masked.Contains("HelpSurface", StringComparison.Ordinal))
+            .SelectMany(file => Regex.Matches(file.Masked, @"\bclass\s+(\w+)\b").Select(match => match.Groups[1].Value));
+        var classes = nativeWindows.Concat(kitShells)
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal)
             .ToArray();
@@ -107,10 +113,13 @@ public sealed class HelpGateTests
     [Fact]
     public void The_settings_pages_of_the_map_follow_the_navigation_order_of_the_window()
     {
-        var source = AppSourceFile.LoadAll("SettingsWindow.xaml.cs").Single();
-        var declaration = Regex.Match(source.Text, @"PageNameKeys\s*=\s*\[(?<keys>[^\]]*)\]");
-        Assert.True(declaration.Success, "SettingsWindow.xaml.cs no longer declares PageNameKeys as a collection expression.");
-        var navigation = Regex.Matches(declaration.Groups["keys"].Value, "\"([^\"]+)\"").Select(match => match.Groups[1].Value).ToArray();
+        var source = AppSourceFile.LoadAll("KitSettingsShell.cs").Single();
+        var navigation = Regex.Matches(
+                source.Text,
+                @"RailIndex:\s*\d+,\s*PersistedIndex:\s*\d+,\s*""(?<key>[^""]+)""")
+            .Select(match => match.Groups["key"].Value)
+            .ToArray();
+        Assert.True(navigation.Length >= 8, "KitSettingsShell.cs no longer declares all settings pages in Pages.");
 
         var pages = Map.Find("settings")!.Pages.Select(page => page.NameKey).ToArray();
 
@@ -224,12 +233,42 @@ public sealed class HelpGateTests
     [Fact]
     public void An_entry_that_names_a_control_is_anchored_on_it_and_every_anchor_names_an_entry()
     {
+        var kitSettingsSources = AppSourceFile.LoadAll("KitSettings*.cs");
+        var kitSettingsText = string.Join(Environment.NewLine, kitSettingsSources.Select(file => file.Text));
+
         var anchored = new List<string>();
         foreach (var surface in WrittenPages().Where(surface => surface.ClassName is not null))
         {
             using var copy = Copy(Map.SourceLocale, surface.Help!);
-            var xaml = Xaml(surface.ClassName!);
             var entryIds = Entries(copy.RootElement).Select(entry => Text(entry, "id")!).ToHashSet(StringComparer.Ordinal);
+
+            if (surface.ClassName == "KitSettingsShell")
+            {
+                Assert.Contains("Searchable = true", kitSettingsText, StringComparison.Ordinal);
+                foreach (var entry in Entries(copy.RootElement).Where(entry => Text(entry, "control") is not null))
+                {
+                    var id = Text(entry, "id")!;
+                    if (id == "search")
+                    {
+                        continue;
+                    }
+
+                    Assert.True(
+                        kitSettingsText.Contains($"\"e-{id}\"", StringComparison.Ordinal),
+                        $"KitSettings*.cs lacks helpAnchor \"e-{id}\" for entry '{id}'.");
+                }
+
+                foreach (Match anchor in Regex.Matches(kitSettingsText, @"""(e-[a-z0-9-]+)"""))
+                {
+                    var value = anchor.Groups[1].Value;
+                    Assert.Contains(value[2..], entryIds);
+                    anchored.Add($"{surface.ClassName}:{value}");
+                }
+
+                continue;
+            }
+
+            var xaml = Xaml(surface.ClassName!);
 
             foreach (var entry in Entries(copy.RootElement).Where(entry => Text(entry, "control") is not null))
             {
@@ -253,7 +292,7 @@ public sealed class HelpGateTests
         }
 
         // An anchor in a window whose page is not written would name an entry nobody has written.
-        var unwritten = Map.Surfaces.Where(surface => surface.ClassName is not null && !WrittenPages().Contains(surface))
+        var unwritten = Map.Surfaces.Where(surface => surface.ClassName is not null && surface.ClassName != "KitSettingsShell" && !WrittenPages().Contains(surface))
             .Where(surface => Regex.IsMatch(Xaml(surface.ClassName!), @"HelpAnchor\.Id=")).Select(surface => surface.ClassName);
         Assert.Empty(unwritten);
     }
@@ -264,6 +303,20 @@ public sealed class HelpGateTests
         var owed = Baselined("button");
         foreach (var surface in Map.Surfaces.Where(surface => surface.ClassName is not null))
         {
+            if (surface.ClassName == "KitSettingsShell")
+            {
+                Assert.DoesNotContain(surface.Id, owed);
+                var shell = AppSourceFile.LoadAll("KitSettingsShell.cs").Single().Text;
+                var host = AppSourceFile.LoadAll("StreamsPlayerKitHost.cs").Single().Text;
+                var strings = AppSourceFile.LoadAll("StreamsPlayerKitStrings.cs").Single().Text;
+                Assert.Contains("HelpSurface = WindowId", shell, StringComparison.Ordinal);
+                Assert.Contains("HelpService.Exists", host, StringComparison.Ordinal);
+                Assert.Contains("HelpService.Open", host, StringComparison.Ordinal);
+                Assert.Contains("\"HelpName\"", strings, StringComparison.Ordinal);
+                Assert.Contains("\"HelpTip\"", strings, StringComparison.Ordinal);
+                continue;
+            }
+
             var buttons = Regex.Matches(Xaml(surface.ClassName!), @"HelpGlyphButton").Count;
             if (surface.Form == HelpForm.None)
             {

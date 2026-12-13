@@ -51,7 +51,7 @@ if (-not $Root) { $Root = Split-Path $PSScriptRoot -Parent }
 $Root = (Resolve-Path -LiteralPath $Root).Path
 
 $props = [xml](Get-Content -LiteralPath (Join-Path $Root 'Directory.Build.props') -Raw)
-$version = ($props.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1)
+$version = $props.SelectSingleNode('/Project/PropertyGroup/Version')?.InnerText
 if (-not $version) { throw 'Could not read <Version> from Directory.Build.props.' }
 if ($version -notmatch '^\d{2}\.\d{4}\.\d{4}$') { throw "Version '$version' must use the house stamp YY.MMDD.HHmm." }
 
@@ -92,9 +92,15 @@ New-Item -ItemType Directory -Path $folder -Force | Out-Null
 $path = Join-Path $folder "$version.audit.json"
 $verdict | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $path -Encoding utf8
 
-try { & (Join-Path $PSScriptRoot 'Assert-AuditVerdict.ps1') -Version $version -Root $Root }
-catch {
+# The gate answers with an exit code and never throws: anything but 0 means the verdict just written may not stand.
+$refusal = $null
+try {
+    & (Join-Path $PSScriptRoot 'Assert-AuditVerdict.ps1') -Version $version -Root $Root
+    if ($LASTEXITCODE -ne 0) { $refusal = "the audit gate refused it (exit $LASTEXITCODE, reasons above)" }
+}
+catch { $refusal = $_.Exception.Message }
+if ($refusal) {
     Remove-Item -LiteralPath $path -Force
-    throw "No verdict written - $($_.Exception.Message)"
+    throw "No verdict written - $refusal"
 }
 Write-Host "Audit verdict written: $path (commit $commit). Commit it, then run the smoke gate and tag that commit." -ForegroundColor Green

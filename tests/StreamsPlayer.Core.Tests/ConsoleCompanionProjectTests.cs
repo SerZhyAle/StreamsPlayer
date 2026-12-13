@@ -123,7 +123,8 @@ public sealed class ConsoleCompanionProjectTests
         var served = document.RootElement.GetProperty("commands").EnumerateArray()
             .Where(command => command.TryGetProperty("exe", out _)).ToArray();
 
-        Assert.Equal(13, served.Length);
+        // Every verb that needs no window of its own: all but the three that start the player (show, play, channel add).
+        Assert.Equal(38, served.Length);
         Assert.All(served, command =>
         {
             Assert.Equal(AppCommandConsole.ExecutableName, command.GetProperty("exe").GetString());

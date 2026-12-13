@@ -1,0 +1,14 @@
+STREAM-BANK rule 14 canonical facet tables and golden vectors
+Contract: STREAM-BANK 2.13 (Contracts/stream-catalog/README.md; item W of 2.11, item AC of 2.13)
+Source generator: scripts/streams/export-facet-tables.ps1 of FastMediaSorter Android; golden vectors copied from app_v2/src/test/resources/streams/facet-golden.tsv
+Vendored in STRWIN-0239 (2026-12-01), byte-for-byte (LF, UTF-8). Never edit by hand.
+
+Embedded tables in src/StreamsPlayer.Core/Resources/:
+- facet-language-vocabulary.tsv (203 lines) sha256=9dce61314e0b2ac5426221b2cbc1db0f2ace5751313b9d6bd11c038e4d56d016
+- facet-language-aliases.tsv (88 lines) sha256=e8490d425ff98c518829e0be47bad0769d452bf422ae1ee1517bfeeae8aa8f27
+- facet-country-assigned.tsv (253 lines) sha256=44402a5d54d260b3e90bba818fc5e36bcee8d6baaead4b1da3280791f6b08d64
+- facet-country-aliases.tsv (16 lines) sha256=19d22f5a8b4abc8952659833839b48f14999d0447ac9f830b4d3925d45ae9643
+- facet-country-names.tsv (571 lines) sha256=162d624c3f73e32392bf46175f4ea3803cdf4bc9d20c3a405cadcea8d72ca77d
+
+Golden vectors in tests/StreamsPlayer.Core.Tests/Vectors/stream-bank/:
+- facet-golden.tsv (115 lines) sha256=1e02d02cb83ed4289eb523ba3d1f2d9588e71b833853d96dab08bd1ce5ea5a53

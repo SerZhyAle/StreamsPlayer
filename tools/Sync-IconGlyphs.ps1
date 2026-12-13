@@ -73,7 +73,11 @@ $versions = $null
 if (-not $Offline) {
     if (-not $CatalogRoot -or -not (Test-Path -LiteralPath (Join-Path $CatalogRoot 'iconography/glyphs'))) {
         $message = "The contract catalog is not reachable (pass -CatalogRoot or set SZA_CONTRACTS_ROOT)."
-        if ($Check) { Write-Host $message -ForegroundColor Yellow; exit 2 }
+        if ($Check) {
+            Write-Host $message -ForegroundColor Yellow
+            Write-Host "icon-glyphs: COULD NOT VERIFY ($message)" -ForegroundColor Yellow
+            exit 2
+        }
         throw "$message Use -Offline to regenerate from the vendored copies."
     }
 
@@ -258,10 +262,10 @@ if (Test-Path -LiteralPath $readmeGlyphs) {
 if ($Check) {
     if ($drift.Count) {
         $drift | ForEach-Object { Write-Host "  $_" -ForegroundColor Red }
-        Write-Host "Icon glyphs: $($drift.Count) drift(s)." -ForegroundColor Red
+        Write-Host "icon-glyphs: FAIL ($($drift.Count) drift(s))" -ForegroundColor Red
         exit 1
     }
-    Write-Host ("Icon glyphs: {0} meanings, {1} pending, {2} private - in sync with the catalog." -f
+    Write-Host ("icon-glyphs: PASS ({0} meanings, {1} pending, {2} private)" -f
         @($map.meanings).Count, @($map.pending).Count, @($map.private).Count) -ForegroundColor Green
     exit 0
 }

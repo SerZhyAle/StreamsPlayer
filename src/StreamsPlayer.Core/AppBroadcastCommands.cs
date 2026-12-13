@@ -11,7 +11,7 @@ public static class AppBroadcastMessages
 {
     public const string StartOptionsOnce = "The command \"broadcast start\" takes --source once.";
 
-    public const string StopOptionsOnce = "The command \"broadcast stop\" takes --source or --all, once.";
+    public const string StopOptionsOnce = "The command \"broadcast stop\" takes --source, --id or --all, once.";
 
     /// <summary>B4: <c>APP-COMMANDS</c> item M, <c>module-off</c> - the message names the setting, which no command changes.</summary>
     public const string NotAllowed =
@@ -61,7 +61,25 @@ public static class AppBroadcastMessages
         1 => "The broadcast is stopped.",
         _ => string.Create(CultureInfo.InvariantCulture, $"{count} broadcasts are stopped.")
     };
+
+    public static string Listed(int count) => count switch
+    {
+        0 => NothingLive,
+        1 => "1 broadcast is running.",
+        _ => string.Create(CultureInfo.InvariantCulture, $"{count} broadcasts are running.")
+    };
 }
+
+/// <summary>One active or starting broadcast returned by <c>broadcast list</c> (STRWIN-0359 / REMOTE-CONTROL 0.15).</summary>
+public sealed record AppBroadcastItem(
+    string Id,
+    BroadcastSource Source,
+    string Title,
+    bool Starting,
+    DateTimeOffset? StartedAt,
+    bool Lan,
+    bool Exchange,
+    int Receivers);
 
 /// <summary>A broadcast stop's sources, or the refusal when the request does not name them (rule 4).</summary>
 public sealed record AppBroadcastStopPlan(IReadOnlyList<BroadcastSource> Targets, bool All, AppCommandResponse? Refusal);
@@ -75,6 +93,7 @@ public static class AppBroadcastCommands
 {
     public const string StartVerb = "broadcast start";
     public const string StopVerb = "broadcast stop";
+    public const string ListVerb = "broadcast list";
 
     /// <summary>
     /// The producer's start refusal and failure keys (<c>BroadcastProducerService</c>), and the exchange server's own
@@ -87,8 +106,10 @@ public static class AppBroadcastCommands
         entry.Name switch
         {
             StartVerb => Count(options, "source") == 1 ? null : Bad(AppBroadcastMessages.StartOptionsOnce),
-            StopVerb => Count(options, "source") > 1 || Count(options, "all") > 1
-                || (options.ContainsKey("source") && AppPlaybackCommands.IsTrue(options, "all"))
+            StopVerb => Count(options, "source") > 1 || Count(options, "id") > 1 || Count(options, "all") > 1
+                || (options.ContainsKey("source") ? 1 : 0)
+                   + (options.ContainsKey("id") ? 1 : 0)
+                   + (AppPlaybackCommands.IsTrue(options, "all") ? 1 : 0) > 1
                 ? Bad(AppBroadcastMessages.StopOptionsOnce)
                 : null,
             _ => null
@@ -97,6 +118,10 @@ public static class AppBroadcastCommands
     /// <summary>The source <c>--source</c> names, by its <c>LIVE-BROADCAST</c> item G wire name (B1).</summary>
     public static BroadcastSource? SourceOf(IReadOnlyDictionary<string, IReadOnlyList<string>> options) =>
         BroadcastSources.TryParseWireName(AppPlaybackCommands.Last(options, "source"), out var source) ? source : null;
+
+    /// <summary>The broadcast id <c>--id</c> names, or <see langword="null"/> when omitted.</summary>
+    public static string? IdOf(IReadOnlyDictionary<string, IReadOnlyList<string>> options) =>
+        AppPlaybackCommands.Last(options, "id");
 
     /// <summary>The answer to a start the consent gate refuses (B4, B6); <see langword="null"/> when it lets the start go on.</summary>
     public static AppCommandResponse? StartRefusal(string requestId, BroadcastStartRefusal? refusal) => refusal switch
@@ -162,7 +187,16 @@ public static class AppBroadcastCommands
     /// B1: the sources <c>broadcast stop</c> acts on - <c>--all</c> every live or starting one, <c>--source</c> that one if it
     /// is, neither the one there is. Several and no choice is refused (rule 4: never guessed); none is nothing to do.
     /// </summary>
-    public static AppBroadcastStopPlan PlanStop(string requestId, BroadcastSource? source, bool all, IReadOnlyCollection<BroadcastSource> live)
+    public static AppBroadcastStopPlan PlanStop(string requestId, BroadcastSource? source, bool all, IReadOnlyCollection<BroadcastSource> live) =>
+        PlanStop(requestId, source, id: null, all, live, liveIds: null);
+
+    public static AppBroadcastStopPlan PlanStop(
+        string requestId,
+        BroadcastSource? source,
+        string? id,
+        bool all,
+        IReadOnlyCollection<BroadcastSource> live,
+        IReadOnlyDictionary<BroadcastSource, string>? liveIds = null)
     {
         ArgumentNullException.ThrowIfNull(live);
         if (all)
@@ -175,10 +209,49 @@ public static class AppBroadcastCommands
             return new AppBroadcastStopPlan(live.Contains(named) ? [named] : [], false, null);
         }
 
+        if (!string.IsNullOrWhiteSpace(id))
+        {
+            if (liveIds is not null)
+            {
+                foreach (var active in live)
+                {
+                    if (liveIds.TryGetValue(active, out var activeId) && string.Equals(activeId, id, StringComparison.Ordinal))
+                    {
+                        return new AppBroadcastStopPlan([active], false, null);
+                    }
+                }
+            }
+
+            return new AppBroadcastStopPlan([], false, null);
+        }
+
         return live.Count > 1
             ? new AppBroadcastStopPlan([], false, AppCommandResponse.Refused(requestId, AppCommandReason.BadArgument,
                 AppCommandExit.Usage, AppBroadcastMessages.StopChoose))
             : new AppBroadcastStopPlan([.. live], false, null);
+    }
+
+    /// <summary>STRWIN-0359 / REMOTE-CONTROL 0.15 rule 29: active and starting broadcasts without URLs, tokens or passwords.</summary>
+    public static AppCommandResponse List(string requestId, IReadOnlyList<AppBroadcastItem> items)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        var array = new JsonArray();
+        foreach (var item in items)
+        {
+            array.Add(new JsonObject
+            {
+                ["id"] = item.Id,
+                ["source"] = BroadcastSources.WireName(item.Source),
+                ["title"] = item.Title,
+                ["state"] = item.Starting ? "starting" : "live",
+                ["startedAt"] = item.StartedAt?.UtcDateTime.ToString("O", CultureInfo.InvariantCulture),
+                ["lan"] = item.Lan,
+                ["exchange"] = item.Exchange,
+                ["receivers"] = item.Receivers
+            });
+        }
+
+        return AppCommandResponse.Done(requestId, AppBroadcastMessages.Listed(items.Count), new JsonObject { ["broadcasts"] = array });
     }
 
     /// <summary>The answer of <c>broadcast stop</c>: how many broadcasts it ended, 0 when nothing was live (B7).</summary>

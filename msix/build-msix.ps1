@@ -26,6 +26,9 @@
   is then read back; a build that carries no client fails unless -AllowNoDriveClient is passed (local test
   packages only - the Store package must offer Google sign-in).
 
+  STRWIN-0342: the publish passes -p:StoreBuild=true (REMOTE-CONTROL rule 28): the package carries every command but
+  the terminal one, and the read-back below refuses a package that names it (case R19).
+
   The package declares one Application unless -Companion is passed: the console companion's Application and its alias
   StreamsPlayerCli.exe (SP-0275) are left out of the manifest, because Partner Center refuses a hidden second
   Application from an account without the HeadlessAppBypass waiver (msix/MsixManifest.ps1, msix/README.md). The file
@@ -114,12 +117,14 @@ finally { Pop-Location }
 . (Join-Path $root 'scripts/ReleaseVersion.ps1')
 $appVersion = ConvertFrom-ReleaseTag -Tag $tag
 # SP-0184 (S1-6): the tag alone does not say the code was audited. The same gate release.yml runs must accept the
-# committed audit verdict of this exact version before a package is packed from it; it throws when it does not.
+# committed audit verdict of this exact version before a package is packed from it; it fails when it does not.
 & (Join-Path $root 'scripts/Assert-AuditVerdict.ps1') -Version $appVersion -Root $root
+if ($LASTEXITCODE -ne 0) { throw "Assert-AuditVerdict failed for $appVersion (exit $LASTEXITCODE)." }
 # SP-0212 (L4): the Store package is gated on the playback smoke verdict as well, through the same
 # script release.yml runs - the check used to live only inline in that workflow, so a package built
 # locally could come from a version the smoke gate never judged.
 & (Join-Path $root 'scripts/Assert-SmokeVerdict.ps1') -Version $appVersion -Root $root
+if ($LASTEXITCODE -ne 0) { throw "Assert-SmokeVerdict failed for $appVersion (exit $LASTEXITCODE)." }
 $msixVersion = ConvertTo-MsixVersion -Version $appVersion
 
 $makeappx = Find-SdkTool 'makeappx.exe'
@@ -153,8 +158,10 @@ try {
             throw 'The Google Desktop OAuth client file does not exist.'
         }
     }
+    # STRWIN-0342, REMOTE-CONTROL rule 28: every package this script makes - the upload and the self-signed test one - is
+    # the Store build, without the terminal verb. msix/Assert-MsixPackage.ps1 reads the packed file back for it (R19).
     dotnet publish .\src\StreamsPlayer.App\StreamsPlayer.App.csproj -c Release -r win-x64 --self-contained true --nologo `
-        -o $publish `
+        -o $publish -p:StoreBuild=true `
         -p:Version=$appVersion -p:AssemblyVersion=$appVersion -p:FileVersion=$appVersion -p:InformationalVersion=$appVersion
     if ($LASTEXITCODE -ne 0) { throw "Publish failed (exit $LASTEXITCODE)." }
 }
@@ -189,11 +196,13 @@ if (-not ($hasDriveClientId -and $hasDriveClientSecret)) {
 # SP-0156 (T-10): the Store package carries the same pinned-natives evidence as every other channel -
 # the native tree present and byte-identical to the package the project pins, not merely present.
 & (Join-Path $root 'scripts/Assert-PinnedNatives.ps1') -Folder $publish -ProjectPath (Join-Path $root 'src/StreamsPlayer.App/StreamsPlayer.App.csproj')
+if ($LASTEXITCODE -ne 0) { throw "Assert-PinnedNatives failed for $publish (exit $LASTEXITCODE)." }
 
 # SP-0275: the application project publishes the console companion into this folder, so the package carries the file with
 # or without -Companion; it is still a console program with no window toolkit behind it. With -Companion the manifest's
 # second alias runs it.
 & (Join-Path $root 'scripts/Assert-ConsoleCompanion.ps1') -Folder $publish
+if ($LASTEXITCODE -ne 0) { throw "Assert-ConsoleCompanion failed for $publish (exit $LASTEXITCODE)." }
 
 # SP-0157: the stage is overlaid below, so whatever survives this removal is packed. A locked file from an earlier
 # stage fails the build here rather than riding into the Store package.

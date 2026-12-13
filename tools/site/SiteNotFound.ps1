@@ -46,14 +46,14 @@ function New-NotFoundPage {
     $notFoundBlocks.Add('      <span class="eyebrow">404</span>')
     $notFoundBlocks.Add(('      <h1>{0}</h1>' -f (ConvertTo-HtmlText $notFoundEn['heading'])))
     $notFoundBlocks.Add(('      <p class="privacy-intro">{0}</p>' -f (ConvertTo-HtmlText $notFoundEn['text'])))
-    $notFoundBlocks.Add(('      <div class="button-group"><a class="button button-primary" href="{0}">{1}</a></div>' -f $BaseUrl, (ConvertTo-HtmlText $notFoundEn['home'])))
+    $notFoundBlocks.Add(('      <div class="btn-row"><a class="btn btn-primary" href="{0}">{1}</a></div>' -f $BaseUrl, (ConvertTo-HtmlText $notFoundEn['home'])))
     $notFoundBlocks.Add('      <div class="privacy-card">')
     foreach ($code in ($notFoundCodes | Where-Object { $_ -ne 'en' })) {
         $values = $notFoundDecks[$code].Values
         $notFoundBlocks.Add(('        <section class="privacy-section" lang="{0}">' -f $code))
         $notFoundBlocks.Add(('          <h2>{0}</h2>' -f (ConvertTo-HtmlText $values['heading'])))
         $notFoundBlocks.Add(('          <p>{0}</p>' -f (ConvertTo-HtmlText $values['text'])))
-        $notFoundBlocks.Add(('          <div class="button-group"><a class="button button-ghost button-small" href="{0}">{1}</a></div>' -f $BaseUrl, (ConvertTo-HtmlText $values['home'])))
+        $notFoundBlocks.Add(('          <div class="btn-row"><a class="btn btn-ghost" href="{0}">{1}</a></div>' -f $BaseUrl, (ConvertTo-HtmlText $values['home'])))
         $notFoundBlocks.Add('        </section>')
     }
     $notFoundBlocks.Add('      </div>')
@@ -71,6 +71,8 @@ function New-NotFoundPage {
         '{{page.whatsnew}}'       = "${BaseUrl}whats-new.html"
         '{{page.support}}'        = "${BaseUrl}support.html"
         '{{page.docs}}'           = Get-DocsUrl -Code 'en'
+        '{{page.help}}'           = "${BaseUrl}help/en/index.html"
+        '{{page.hub}}'            = 'https://sza.od.ua/?lang=en'
         '{{page.machineNote}}'    = ''
         '{{page.notFoundBlocks}}' = $notFoundBlocks -join "`n"
     }

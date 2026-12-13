@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "product": "StreamsPlayer",
   "exe": "StreamsPlayer.exe",
-  "cliVersion": "1.2",
+  "cliVersion": "1.7",
   "environment": [
     {
       "name": "STREAMSPLAYER_DATA_DIRECTORY",
@@ -17,9 +17,10 @@
       "forward": "never",
       "summary": "Print the list of commands this product accepts.",
       "exe": "StreamsPlayerCli.exe",
-      "synopsis": "StreamsPlayerCli.exe commands [--json]",
+      "synopsis": "StreamsPlayerCli.exe commands [--json] [--lang <tag>]",
       "args": [
-        { "name": "json", "kind": "bool", "required": false, "default": false, "description": "Print the manifest itself as JSON." }
+        { "name": "json", "kind": "bool", "required": false, "default": false, "description": "Print the manifest itself as JSON." },
+        { "name": "lang", "kind": "string", "required": false, "description": "BCP 47 language tag for remote command and argument titles (English when unsupported)." }
       ],
       "returns": [],
       "risk": "safe",
@@ -115,7 +116,7 @@
         { "code": 11, "meaning": "busy (a dialog is open or the app is closing)" }
       ],
       "examples": [
-        { "shell": "cmd", "line": "start /wait StreamsPlayer.exe show", "expect": "exit 0 (errorlevel 0)" }
+        { "shell": "cmd", "line": "start /wait StreamsPlayer.exe show", "expect": "exit 0 (errorlevel 0) when StreamsPlayer already runs; with none running this process is the player itself and ends when the player is closed" }
       ],
       "remote": { "confirm": "grant", "since": "1.1" },
       "since": "1.0"
@@ -156,11 +157,11 @@
       "summary": "Play a saved channel, a stream address or a StreamsPlayer broadcast resource file.",
       "synopsis": "StreamsPlayer.exe play (--id <guid> [--url <address> | --url-file <path>] | --url <address> | --url-file <path> | --file <path.spres>) [--background] [--json] [--result <path>]",
       "args": [
-        { "name": "id", "kind": "guid", "required": false, "description": "A saved channel's id. Exactly one target is required: --id (optionally with --url or --url-file), --url, --url-file, or --file." },
-        { "name": "url", "kind": "string", "required": false, "sensitive": true, "description": "A stream address (http, https or rtsp). With --id it is the fallback that finds the channel again after a catalog refresh replaced its row. May carry a credential; never logged or returned." },
+        { "name": "id", "kind": "guid", "required": false, "title": "Channel ID", "description": "A saved channel's id. Exactly one target is required: --id (optionally with --url or --url-file), --url, --url-file, or --file." },
+        { "name": "url", "kind": "string", "required": false, "sensitive": true, "title": "Stream address", "description": "A stream address (http, https or rtsp). With --id it is the fallback that finds the channel again after a catalog refresh replaced its row. May carry a credential; never logged or returned." },
         { "name": "url-file", "kind": "path", "required": false, "description": "A file whose one UTF-8 line is the stream address, for an address that carries a credential and must stay out of the command line and the shell history. Taken in place of --url; a relative path is taken from the caller's working folder." },
         { "name": "file", "kind": "path", "required": false, "description": "A .spres broadcast resource document: it is imported, then played." },
-        { "name": "background", "kind": "bool", "required": false, "default": false, "description": "Do not bring the window forward." },
+        { "name": "background", "kind": "bool", "required": false, "default": false, "title": "Keep in background", "description": "Do not bring the window forward." },
         { "name": "json", "kind": "bool", "required": false, "default": false, "description": "Print the response line itself." },
         { "name": "result", "kind": "path", "required": false, "description": "Where to write the response data as JSON." }
       ],
@@ -187,11 +188,11 @@
         { "code": 15, "meaning": "the stream's host could not be reached" }
       ],
       "examples": [
-        { "shell": "cmd", "line": "start /wait StreamsPlayer.exe play --url https://example.org/live.mp3 --background", "expect": "exit 0 once the radio is audible" },
-        { "shell": "powershell", "line": "(Start-Process .\\StreamsPlayer.exe -ArgumentList 'play','--id','<channel-guid>' -Wait -PassThru).ExitCode", "expect": "0 while the saved channel plays" },
-        { "shell": "powershell", "line": "(Start-Process .\\StreamsPlayer.exe -ArgumentList 'play','--url-file','.\\camera-address.txt' -Wait -PassThru).ExitCode", "expect": "0 once the stream of the address on the first line of the file plays; the address never appears on the command line or in the log" }
+        { "shell": "cmd", "line": "start /wait StreamsPlayer.exe play --url https://example.org/live.mp3 --background", "expect": "exit 0 once the radio is audible, when StreamsPlayer already runs; with none running this process is the player itself and ends when the player is closed" },
+        { "shell": "powershell", "line": "(Start-Process .\\StreamsPlayer.exe -ArgumentList 'play','--id','<channel-guid>' -Wait -PassThru).ExitCode", "expect": "0 while the saved channel plays, when StreamsPlayer already runs (see the first example for a cold start)" },
+        { "shell": "powershell", "line": "(Start-Process .\\StreamsPlayer.exe -ArgumentList 'play','--url-file','.\\camera-address.txt' -Wait -PassThru).ExitCode", "expect": "0 once the stream of the address on the first line of the file plays, when StreamsPlayer already runs; the address never appears on the command line or in the log" }
       ],
-      "remote": { "confirm": "grant", "since": "1.1" },
+      "remote": { "confirm": "grant", "since": "1.1", "title": "Play a stream" },
       "since": "1.0"
     },
     {
@@ -201,8 +202,8 @@
       "exe": "StreamsPlayerCli.exe",
       "synopsis": "StreamsPlayerCli.exe playback stop [--id <guid> | --all] [--result <path>]",
       "args": [
-        { "name": "id", "kind": "guid", "required": false, "description": "The channel to stop. Required (or --all) when more than one stream plays." },
-        { "name": "all", "kind": "bool", "required": false, "default": false, "description": "Stop every playing stream." },
+        { "name": "id", "kind": "guid", "required": false, "title": "Channel ID", "description": "The channel to stop. Required (or --all) when more than one stream plays." },
+        { "name": "all", "kind": "bool", "required": false, "default": false, "title": "Stop all", "description": "Stop every playing stream." },
         { "name": "result", "kind": "path", "required": false, "description": "Where to write the response data as JSON." }
       ],
       "returns": [
@@ -222,7 +223,7 @@
       "examples": [
         { "shell": "cmd", "line": "StreamsPlayerCli.exe playback stop --all", "expect": "exit 0 (errorlevel 0)" }
       ],
-      "remote": { "confirm": "grant", "since": "1.1" },
+      "remote": { "confirm": "grant", "since": "1.1", "title": "Stop playback" },
       "since": "1.0"
     },
     {
@@ -246,7 +247,7 @@
       "examples": [
         { "shell": "cmd", "line": "StreamsPlayerCli.exe playback pause", "expect": "exit 0 while a radio plays" }
       ],
-      "remote": { "confirm": "grant", "since": "1.1" },
+      "remote": { "confirm": "grant", "since": "1.1", "title": "Pause radio" },
       "since": "1.0"
     },
     {
@@ -276,7 +277,7 @@
       "examples": [
         { "shell": "cmd", "line": "StreamsPlayerCli.exe playback resume", "expect": "exit 0 once the radio is audible" }
       ],
-      "remote": { "confirm": "grant", "since": "1.1" },
+      "remote": { "confirm": "grant", "since": "1.1", "title": "Resume radio" },
       "since": "1.0"
     },
     {
@@ -316,9 +317,9 @@
       "exe": "StreamsPlayerCli.exe",
       "synopsis": "StreamsPlayerCli.exe volume set --level <0-100> [--target audio|video] [--muted <true|false>]",
       "args": [
-        { "name": "level", "kind": "int", "required": true, "description": "0 to 100." },
-        { "name": "target", "kind": "enum", "required": false, "default": "audio", "values": [ "audio", "video" ], "description": "Which volume: the radio's or the video players'." },
-        { "name": "muted", "kind": "bool", "required": false, "description": "Mute or unmute; accepted for video only." }
+        { "name": "level", "kind": "int", "required": true, "title": "Level", "description": "0 to 100." },
+        { "name": "target", "kind": "enum", "required": false, "default": "audio", "values": [ "audio", "video" ], "title": "Player", "description": "Which volume: the radio's or the video players'." },
+        { "name": "muted", "kind": "bool", "required": false, "title": "Mute", "description": "Mute or unmute; accepted for video only." }
       ],
       "returns": [
         { "name": "level", "kind": "int", "description": "the volume now in force" }
@@ -337,7 +338,7 @@
       "examples": [
         { "shell": "cmd", "line": "StreamsPlayerCli.exe volume set --level 30", "expect": "exit 0 (errorlevel 0)" }
       ],
-      "remote": { "confirm": "grant", "since": "1.1" },
+      "remote": { "confirm": "grant", "since": "1.1", "title": "Set player volume" },
       "since": "1.0"
     },
     {
@@ -444,7 +445,7 @@
         { "code": 14, "meaning": "the catalog could not be saved, or the file of --url-file cannot be read (reason io-error)" }
       ],
       "examples": [
-        { "shell": "powershell", "line": "Start-Process .\\StreamsPlayer.exe -ArgumentList 'channel','add','--url','https://example.org/live.mp3','--title','Example' -Wait", "expect": "exit 0; the channel is in My streams" }
+        { "shell": "powershell", "line": "Start-Process .\\StreamsPlayer.exe -ArgumentList 'channel','add','--url','https://example.org/live.mp3','--title','Example' -Wait", "expect": "exit 0 when StreamsPlayer already runs; the channel is in My streams. With none running the channel is added, and this process is the player itself and ends when the player is closed" }
       ],
       "since": "1.0"
     },
@@ -455,7 +456,7 @@
       "exe": "StreamsPlayerCli.exe",
       "synopsis": "StreamsPlayerCli.exe broadcast start --source <mic|system-audio|screen|camera> [--json] [--result <path>]",
       "args": [
-        { "name": "source", "kind": "enum", "required": true, "values": [ "mic", "system-audio", "screen", "camera" ], "description": "What to broadcast: the microphone, the sound this PC plays, the screen or the camera chosen in Settings." },
+        { "name": "source", "kind": "enum", "required": true, "values": [ "mic", "system-audio", "screen", "camera" ], "title": "Source", "description": "What to broadcast: the microphone, the sound this PC plays, the screen or the camera chosen in Settings." },
         { "name": "json", "kind": "bool", "required": false, "default": false, "description": "Print the response line itself." },
         { "name": "result", "kind": "path", "required": false, "description": "Where to write the response data as JSON." }
       ],
@@ -486,6 +487,7 @@
         { "shell": "cmd", "line": "StreamsPlayerCli.exe broadcast start --source mic", "expect": "exit 0 while broadcasting and the setting are allowed" },
         { "shell": "powershell", "line": "(StreamsPlayerCli.exe broadcast start --source screen --json | ConvertFrom-Json).data", "expect": "an object with source, already, lan and exchange" }
       ],
+      "remote": { "confirm": "grant", "since": "1.3", "title": "Start a broadcast" },
       "since": "1.2"
     },
     {
@@ -493,10 +495,11 @@
       "aliases": [],
       "summary": "Stop the live broadcast (all of them with --all); nothing broadcast is already the goal.",
       "exe": "StreamsPlayerCli.exe",
-      "synopsis": "StreamsPlayerCli.exe broadcast stop [--source <mic|system-audio|screen|camera> | --all] [--result <path>]",
+      "synopsis": "StreamsPlayerCli.exe broadcast stop [--source <mic|system-audio|screen|camera> | --id <id> | --all] [--result <path>]",
       "args": [
-        { "name": "source", "kind": "enum", "required": false, "values": [ "mic", "system-audio", "screen", "camera" ], "description": "The source to stop. Required (or --all) when more than one is broadcast." },
-        { "name": "all", "kind": "bool", "required": false, "default": false, "description": "Stop every broadcast, the ones still starting included." },
+        { "name": "source", "kind": "enum", "required": false, "values": [ "mic", "system-audio", "screen", "camera" ], "title": "Source", "description": "The source to stop. Required (or --id or --all) when more than one is broadcast." },
+        { "name": "id", "kind": "string", "required": false, "title": "Broadcast ID", "description": "The broadcast id returned by broadcast list. May not be combined with --source or --all." },
+        { "name": "all", "kind": "bool", "required": false, "default": false, "title": "Stop all", "description": "Stop every broadcast, the ones still starting included." },
         { "name": "result", "kind": "path", "required": false, "description": "Where to write the response data as JSON." }
       ],
       "returns": [
@@ -510,13 +513,1821 @@
       "idempotent": true,
       "exitCodes": [
         { "code": 0, "meaning": "stopped, or nothing was broadcast" },
-        { "code": 10, "meaning": "several sources are broadcast and neither --source nor --all was given, both were, or a value that is not a source" },
+        { "code": 10, "meaning": "several sources are broadcast and none of --source, --id or --all was given, more than one selector was given, or a value is not a source" },
         { "code": 11, "meaning": "busy (a modal dialog is open)" }
       ],
       "examples": [
         { "shell": "cmd", "line": "StreamsPlayerCli.exe broadcast stop --all", "expect": "exit 0 (errorlevel 0)" }
       ],
+      "remote": { "confirm": "grant", "since": "1.3" },
       "since": "1.2"
-    }
+    },
+  {
+    "name": "device status",
+    "aliases": [],
+    "summary": "Report this device's battery, uptime, idle time, screen and lock state, volume and keep-awake hold.",
+    "exe": "StreamsPlayerCli.exe",
+    "synopsis": "StreamsPlayerCli.exe device status [--json] [--result <path>]",
+    "args": [
+      {
+        "name": "json",
+        "kind": "bool",
+        "required": false,
+        "description": "Print the response line itself.",
+        "default": false
+      },
+      {
+        "name": "result",
+        "kind": "path",
+        "required": false,
+        "description": "Where to write the response data as JSON."
+      }
+    ],
+    "returns": [
+      {
+        "name": "batteryPercent",
+        "kind": "int",
+        "description": "the battery charge in percent, or null with no battery"
+      },
+      {
+        "name": "onExternalPower",
+        "kind": "bool",
+        "description": "whether the device runs on external power"
+      },
+      {
+        "name": "uptimeSeconds",
+        "kind": "int",
+        "description": "seconds since the device started"
+      },
+      {
+        "name": "idleSeconds",
+        "kind": "int",
+        "description": "seconds since the last input of any user of this session"
+      },
+      {
+        "name": "locked",
+        "kind": "bool",
+        "description": "whether the workstation is locked"
+      },
+      {
+        "name": "screenOn",
+        "kind": "bool",
+        "description": "whether the screen saver is off (the closest readable signal)"
+      },
+      {
+        "name": "volume",
+        "kind": "int",
+        "description": "the master volume in percent, when the audio endpoint answered"
+      },
+      {
+        "name": "muted",
+        "kind": "bool",
+        "description": "the master mute state, when the audio endpoint answered"
+      },
+      {
+        "name": "keepAwake",
+        "kind": "bool",
+        "description": "whether this program currently holds the device awake"
+      }
+    ],
+    "risk": "safe",
+    "coldStart": "refuse",
+    "wait": "done",
+    "timeoutMs": 5000,
+    "interactive": false,
+    "idempotent": true,
+    "exitCodes": [
+      {
+        "code": 0,
+        "meaning": "the state object"
+      },
+      {
+        "code": 1,
+        "meaning": "the audio endpoint answered nothing"
+      },
+      {
+        "code": 10,
+        "meaning": "an option is missing, doubled, or outside its bound"
+      },
+      {
+        "code": 11,
+        "meaning": "not running, or busy (a dialog is open or the app is closing)"
+      }
+    ],
+    "examples": [
+      {
+        "shell": "cmd",
+        "line": "StreamsPlayerCli.exe device status",
+        "expect": "exit 0 and the state object on standard output"
+      }
+    ],
+    "remote": {
+      "confirm": "grant",
+      "since": "1.4"
+    },
+    "since": "1.4"
+  },
+  {
+    "name": "device volume-get",
+    "aliases": [],
+    "summary": "Report the device's master volume and mute state.",
+    "exe": "StreamsPlayerCli.exe",
+    "synopsis": "StreamsPlayerCli.exe device volume-get [--stream master] [--json] [--result <path>]",
+    "args": [
+      {
+        "name": "json",
+        "kind": "bool",
+        "required": false,
+        "description": "Print the response line itself.",
+        "default": false
+      },
+      {
+        "name": "result",
+        "kind": "path",
+        "required": false,
+        "description": "Where to write the response data as JSON."
+      },
+      {
+        "name": "stream",
+        "kind": "enum",
+        "required": false,
+        "description": "The volume to read; Windows answers the master volume alone.",
+        "values": [
+          "master"
+        ]
+      }
+    ],
+    "returns": [
+      {
+        "name": "level",
+        "kind": "int",
+        "description": "the master volume in percent"
+      },
+      {
+        "name": "muted",
+        "kind": "bool",
+        "description": "the master mute state"
+      }
+    ],
+    "risk": "safe",
+    "coldStart": "refuse",
+    "wait": "done",
+    "timeoutMs": 5000,
+    "interactive": false,
+    "idempotent": true,
+    "exitCodes": [
+      {
+        "code": 0,
+        "meaning": "the volume object"
+      },
+      {
+        "code": 1,
+        "meaning": "the audio endpoint answered nothing"
+      },
+      {
+        "code": 10,
+        "meaning": "an option is missing, doubled, or outside its bound"
+      },
+      {
+        "code": 11,
+        "meaning": "not running, or busy (a dialog is open or the app is closing)"
+      }
+    ],
+    "examples": [
+      {
+        "shell": "cmd",
+        "line": "StreamsPlayerCli.exe device volume-get",
+        "expect": "exit 0 with level and muted"
+      }
+    ],
+    "remote": {
+      "confirm": "grant",
+      "since": "1.4"
+    },
+    "since": "1.4"
+  },
+  {
+    "name": "device volume-set",
+    "aliases": [],
+    "summary": "Set the device's master volume, change it by a delta, or mute and unmute it.",
+    "exe": "StreamsPlayerCli.exe",
+    "synopsis": "StreamsPlayerCli.exe device volume-set [--level <0-100>] [--delta <-100..100>] [--mute <true|false>] [--stream master]",
+    "args": [
+      {
+        "name": "json",
+        "kind": "bool",
+        "required": false,
+        "description": "Print the response line itself.",
+        "default": false
+      },
+      {
+        "name": "result",
+        "kind": "path",
+        "required": false,
+        "description": "Where to write the response data as JSON."
+      },
+      {
+        "name": "level",
+        "kind": "int",
+        "required": false,
+        "title": "Level",
+        "description": "The master volume in percent, 0 to 100."
+      },
+      {
+        "name": "delta",
+        "kind": "int",
+        "required": false,
+        "title": "Change by",
+        "description": "A relative change in percent, -100 to 100."
+      },
+      {
+        "name": "mute",
+        "kind": "bool",
+        "required": false,
+        "title": "Mute",
+        "description": "true mutes the master volume, false unmutes it."
+      },
+      {
+        "name": "stream",
+        "kind": "enum",
+        "required": false,
+        "title": "Audio stream",
+        "description": "The volume to set; Windows answers the master volume alone.",
+        "values": [
+          "master"
+        ]
+      }
+    ],
+    "returns": [
+      {
+        "name": "level",
+        "kind": "int",
+        "description": "the master volume now in force"
+      },
+      {
+        "name": "muted",
+        "kind": "bool",
+        "description": "the master mute now in force"
+      }
+    ],
+    "risk": "safe",
+    "coldStart": "refuse",
+    "wait": "done",
+    "timeoutMs": 5000,
+    "interactive": false,
+    "idempotent": true,
+    "exitCodes": [
+      {
+        "code": 0,
+        "meaning": "the volume now in force"
+      },
+      {
+        "code": 1,
+        "meaning": "the audio endpoint answered nothing"
+      },
+      {
+        "code": 10,
+        "meaning": "no option was given, or an option is outside its bound"
+      },
+      {
+        "code": 11,
+        "meaning": "not running, or busy (a dialog is open or the app is closing)"
+      }
+    ],
+    "examples": [
+      {
+        "shell": "cmd",
+        "line": "StreamsPlayerCli.exe device volume-set",
+        "expect": "exit 0 with the new level and mute"
+      }
+    ],
+    "remote": {
+      "confirm": "grant",
+      "since": "1.4"
+    },
+    "since": "1.4"
+  },
+  {
+    "name": "device media-control",
+    "aliases": [],
+    "summary": "Send one media transport key to the device: play-pause, next, previous or stop.",
+    "exe": "StreamsPlayerCli.exe",
+    "synopsis": "StreamsPlayerCli.exe device media-control [--action play-pause|next|previous|stop]",
+    "args": [
+      {
+        "name": "action",
+        "kind": "enum",
+        "required": false,
+        "title": "Action",
+        "description": "The transport key to send; play-pause when no action is given.",
+        "values": [
+          "play-pause",
+          "next",
+          "previous",
+          "stop"
+        ]
+      }
+    ],
+    "returns": [],
+    "risk": "safe",
+    "coldStart": "refuse",
+    "wait": "done",
+    "timeoutMs": 5000,
+    "interactive": false,
+    "idempotent": true,
+    "exitCodes": [
+      {
+        "code": 0,
+        "meaning": "the key was sent"
+      },
+      {
+        "code": 10,
+        "meaning": "an option is missing, doubled, or outside its bound"
+      },
+      {
+        "code": 11,
+        "meaning": "not running, or busy (a dialog is open or the app is closing)"
+      }
+    ],
+    "examples": [
+      {
+        "shell": "cmd",
+        "line": "StreamsPlayerCli.exe device media-control",
+        "expect": "exit 0 once the key was sent"
+      }
+    ],
+    "remote": {
+      "confirm": "grant",
+      "since": "1.4"
+    },
+    "since": "1.4"
+  },
+  {
+    "name": "device lock",
+    "aliases": [],
+    "summary": "Lock the device's screen.",
+    "exe": "StreamsPlayerCli.exe",
+    "synopsis": "StreamsPlayerCli.exe device lock",
+    "args": [],
+    "returns": [],
+    "risk": "device-power",
+    "coldStart": "refuse",
+    "wait": "done",
+    "timeoutMs": 60000,
+    "interactive": false,
+    "idempotent": true,
+    "exitCodes": [
+      {
+        "code": 0,
+        "meaning": "accepted: the countdown ran out and the OS took the request"
+      },
+      {
+        "code": 1,
+        "meaning": "the OS refused the action and nothing was forced, or the countdown could not be shown on the screen"
+      },
+      {
+        "code": 10,
+        "meaning": "an option is missing, doubled, or outside its bound"
+      },
+      {
+        "code": 11,
+        "meaning": "not running, or busy (a dialog is open or the app is closing)"
+      },
+      {
+        "code": 12,
+        "meaning": "this copy does not accept this command from this device (listening off, the device not allowed, or the class not granted)"
+      },
+      {
+        "code": 16,
+        "meaning": "the countdown was cancelled before the action ran - locally, by a person present, or by a device command"
+      }
+    ],
+    "examples": [
+      {
+        "shell": "cmd",
+        "line": "StreamsPlayerCli.exe device lock",
+        "expect": "exit 0 once the workstation lock was accepted"
+      }
+    ],
+    "remote": {
+      "confirm": "grant",
+      "since": "1.4"
+    },
+    "since": "1.4"
+  },
+  {
+    "name": "device screen-off",
+    "aliases": [],
+    "summary": "Turn the device's screens off.",
+    "exe": "StreamsPlayerCli.exe",
+    "synopsis": "StreamsPlayerCli.exe device screen-off",
+    "args": [],
+    "returns": [],
+    "risk": "device-power",
+    "coldStart": "refuse",
+    "wait": "done",
+    "timeoutMs": 60000,
+    "interactive": false,
+    "idempotent": true,
+    "exitCodes": [
+      {
+        "code": 0,
+        "meaning": "accepted: the countdown ran out and the OS took the request"
+      },
+      {
+        "code": 1,
+        "meaning": "the OS refused the action and nothing was forced, or the countdown could not be shown on the screen"
+      },
+      {
+        "code": 10,
+        "meaning": "an option is missing, doubled, or outside its bound"
+      },
+      {
+        "code": 11,
+        "meaning": "not running, or busy (a dialog is open or the app is closing)"
+      },
+      {
+        "code": 12,
+        "meaning": "this copy does not accept this command from this device (listening off, the device not allowed, or the class not granted)"
+      },
+      {
+        "code": 16,
+        "meaning": "the countdown was cancelled before the action ran - locally, by a person present, or by a device command"
+      }
+    ],
+    "examples": [
+      {
+        "shell": "cmd",
+        "line": "StreamsPlayerCli.exe device screen-off",
+        "expect": "exit 0 once the monitors were asked to power down"
+      }
+    ],
+    "remote": {
+      "confirm": "grant",
+      "since": "1.4"
+    },
+    "since": "1.4"
+  },
+  {
+    "name": "device keep-awake",
+    "aliases": [],
+    "summary": "Hold the device awake while this program runs, or lift the hold.",
+    "exe": "StreamsPlayerCli.exe",
+    "synopsis": "StreamsPlayerCli.exe device keep-awake [--enabled <true|false>] [--minutes <1-1440>]",
+    "args": [
+      {
+        "name": "json",
+        "kind": "bool",
+        "required": false,
+        "description": "Print the response line itself.",
+        "default": false
+      },
+      {
+        "name": "result",
+        "kind": "path",
+        "required": false,
+        "description": "Where to write the response data as JSON."
+      },
+      {
+        "name": "enabled",
+        "kind": "bool",
+        "required": false,
+        "title": "Keep awake",
+        "description": "true holds the device awake (the default), false lifts the hold."
+      },
+      {
+        "name": "minutes",
+        "kind": "int",
+        "required": false,
+        "title": "Minutes",
+        "description": "How long the hold lasts, 1 to 1440; without it the hold lasts while this program runs."
+      }
+    ],
+    "returns": [
+      {
+        "name": "keepAwake",
+        "kind": "bool",
+        "description": "whether the hold is in force now"
+      }
+    ],
+    "risk": "safe",
+    "coldStart": "refuse",
+    "wait": "done",
+    "timeoutMs": 5000,
+    "interactive": false,
+    "idempotent": true,
+    "exitCodes": [
+      {
+        "code": 0,
+        "meaning": "the hold now in force"
+      },
+      {
+        "code": 1,
+        "meaning": "the OS refused the execution-state change"
+      },
+      {
+        "code": 10,
+        "meaning": "an option is missing, doubled, or outside its bound"
+      },
+      {
+        "code": 11,
+        "meaning": "not running, or busy (a dialog is open or the app is closing)"
+      }
+    ],
+    "examples": [
+      {
+        "shell": "cmd",
+        "line": "StreamsPlayerCli.exe device keep-awake",
+        "expect": "exit 0 with keepAwake true"
+      }
+    ],
+    "remote": {
+      "confirm": "grant",
+      "since": "1.4"
+    },
+    "since": "1.4"
+  },
+  {
+    "name": "device brightness-set",
+    "aliases": [],
+    "summary": "Set the brightness of the device's monitors.",
+    "exe": "StreamsPlayerCli.exe",
+    "synopsis": "StreamsPlayerCli.exe device brightness-set --level <0-100>",
+    "args": [
+      {
+        "name": "json",
+        "kind": "bool",
+        "required": false,
+        "description": "Print the response line itself.",
+        "default": false
+      },
+      {
+        "name": "result",
+        "kind": "path",
+        "required": false,
+        "description": "Where to write the response data as JSON."
+      },
+      {
+        "name": "level",
+        "kind": "int",
+        "required": true,
+        "title": "Level",
+        "description": "The brightness in percent, 0 to 100."
+      }
+    ],
+    "returns": [
+      {
+        "name": "level",
+        "kind": "int",
+        "description": "the brightness that was asked for"
+      }
+    ],
+    "risk": "safe",
+    "coldStart": "refuse",
+    "wait": "done",
+    "timeoutMs": 20000,
+    "interactive": false,
+    "idempotent": true,
+    "exitCodes": [
+      {
+        "code": 0,
+        "meaning": "every monitor took the brightness command"
+      },
+      {
+        "code": 1,
+        "meaning": "no monitor of this device takes a brightness command"
+      },
+      {
+        "code": 10,
+        "meaning": "an option is missing, doubled, or outside its bound"
+      },
+      {
+        "code": 11,
+        "meaning": "not running, or busy (a dialog is open or the app is closing)"
+      }
+    ],
+    "examples": [
+      {
+        "shell": "cmd",
+        "line": "StreamsPlayerCli.exe device brightness-set",
+        "expect": "exit 0 when the monitors answered"
+      }
+    ],
+    "remote": {
+      "confirm": "grant",
+      "since": "1.4"
+    },
+    "since": "1.4"
+  },
+  {
+    "name": "device notify",
+    "aliases": [],
+    "summary": "Show a notification on the device.",
+    "exe": "StreamsPlayerCli.exe",
+    "synopsis": "StreamsPlayerCli.exe device notify [--title <text>] [--text <text>] [--sound <true|false>]",
+    "args": [
+      {
+        "name": "title",
+        "kind": "string",
+        "required": false,
+        "title": "Title",
+        "description": "The notification's title; the product's name when no title is given."
+      },
+      {
+        "name": "text",
+        "kind": "string",
+        "required": false,
+        "title": "Text",
+        "description": "The notification's body text."
+      },
+      {
+        "name": "sound",
+        "kind": "bool",
+        "required": false,
+        "title": "Play sound",
+        "description": "true plays the notification sound (the default)."
+      }
+    ],
+    "returns": [],
+    "risk": "safe",
+    "coldStart": "refuse",
+    "wait": "done",
+    "timeoutMs": 10000,
+    "interactive": false,
+    "idempotent": true,
+    "exitCodes": [
+      {
+        "code": 0,
+        "meaning": "the notification was shown"
+      },
+      {
+        "code": 1,
+        "meaning": "the device shows no notification for this program"
+      },
+      {
+        "code": 10,
+        "meaning": "an option is missing, doubled, or outside its bound"
+      },
+      {
+        "code": 11,
+        "meaning": "not running, or busy (a dialog is open or the app is closing)"
+      }
+    ],
+    "examples": [
+      {
+        "shell": "cmd",
+        "line": "StreamsPlayerCli.exe device notify",
+        "expect": "exit 0 once the notification was shown"
+      }
+    ],
+    "remote": {
+      "confirm": "grant",
+      "since": "1.4"
+    },
+    "since": "1.4"
+  },
+  {
+    "name": "device ring",
+    "aliases": [],
+    "summary": "Ring the device with an audible chime for a few seconds, or stop the chime.",
+    "exe": "StreamsPlayerCli.exe",
+    "synopsis": "StreamsPlayerCli.exe device ring [--seconds <5-60>] [--stop]",
+    "args": [
+      {
+        "name": "json",
+        "kind": "bool",
+        "required": false,
+        "description": "Print the response line itself.",
+        "default": false
+      },
+      {
+        "name": "result",
+        "kind": "path",
+        "required": false,
+        "description": "Where to write the response data as JSON."
+      },
+      {
+        "name": "seconds",
+        "kind": "int",
+        "required": false,
+        "title": "Seconds",
+        "description": "How long the chime lasts, 5 to 60 seconds (5 by default)."
+      },
+      {
+        "name": "stop",
+        "kind": "bool",
+        "required": false,
+        "title": "Stop ringing",
+        "description": "true stops the chime now."
+      }
+    ],
+    "returns": [
+      {
+        "name": "seconds",
+        "kind": "int",
+        "description": "how long the chime will last"
+      },
+      {
+        "name": "stopped",
+        "kind": "bool",
+        "description": "true when --stop ended a chime"
+      }
+    ],
+    "risk": "safe",
+    "coldStart": "refuse",
+    "wait": "done",
+    "timeoutMs": 10000,
+    "interactive": false,
+    "idempotent": true,
+    "exitCodes": [
+      {
+        "code": 0,
+        "meaning": "the device is chiming, or the chime was stopped"
+      },
+      {
+        "code": 10,
+        "meaning": "an option is missing, doubled, or outside its bound"
+      },
+      {
+        "code": 11,
+        "meaning": "not running, or busy (a dialog is open or the app is closing)"
+      }
+    ],
+    "examples": [
+      {
+        "shell": "cmd",
+        "line": "StreamsPlayerCli.exe device ring",
+        "expect": "exit 0 while the device chimes"
+      }
+    ],
+    "remote": {
+      "confirm": "grant",
+      "since": "1.4"
+    },
+    "since": "1.4"
+  },
+  {
+    "name": "device sleep",
+    "aliases": [],
+    "summary": "Suspend the device after a cancellable countdown.",
+    "exe": "StreamsPlayerCli.exe",
+    "synopsis": "StreamsPlayerCli.exe device sleep [--delay-seconds <0-600>]",
+    "args": [
+      {
+        "name": "delay-seconds",
+        "kind": "int",
+        "required": false,
+        "title": "In, seconds",
+        "description": "The delay before the countdown's final 15 seconds, 0 to 600; the countdown always runs."
+      }
+    ],
+    "returns": [],
+    "risk": "device-power",
+    "coldStart": "refuse",
+    "wait": "accepted",
+    "timeoutMs": 600000,
+    "interactive": false,
+    "idempotent": false,
+    "exitCodes": [
+      {
+        "code": 0,
+        "meaning": "accepted: the countdown ran out and the OS took the request"
+      },
+      {
+        "code": 1,
+        "meaning": "the OS refused the action and nothing was forced, or the countdown could not be shown on the screen"
+      },
+      {
+        "code": 10,
+        "meaning": "an option is missing, doubled, or outside its bound"
+      },
+      {
+        "code": 11,
+        "meaning": "not running, or busy (a dialog is open or the app is closing)"
+      },
+      {
+        "code": 12,
+        "meaning": "this copy does not accept this command from this device (listening off, the device not allowed, or the class not granted)"
+      },
+      {
+        "code": 16,
+        "meaning": "the countdown was cancelled before the action ran - locally, by a person present, or by a device command"
+      }
+    ],
+    "examples": [
+      {
+        "shell": "cmd",
+        "line": "StreamsPlayerCli.exe device sleep",
+        "expect": "exit 0 (accepted) once the countdown ran out and the OS took the suspend"
+      }
+    ],
+    "remote": {
+      "confirm": "grant",
+      "since": "1.4"
+    },
+    "since": "1.4"
+  },
+  {
+    "name": "device hibernate",
+    "aliases": [],
+    "summary": "Hibernate the device after a cancellable countdown.",
+    "exe": "StreamsPlayerCli.exe",
+    "synopsis": "StreamsPlayerCli.exe device hibernate [--delay-seconds <0-600>]",
+    "args": [
+      {
+        "name": "delay-seconds",
+        "kind": "int",
+        "required": false,
+        "title": "In, seconds",
+        "description": "The delay before the countdown's final 15 seconds, 0 to 600; the countdown always runs."
+      }
+    ],
+    "returns": [],
+    "risk": "device-power",
+    "coldStart": "refuse",
+    "wait": "accepted",
+    "timeoutMs": 600000,
+    "interactive": false,
+    "idempotent": false,
+    "exitCodes": [
+      {
+        "code": 0,
+        "meaning": "accepted: the countdown ran out and the OS took the request"
+      },
+      {
+        "code": 1,
+        "meaning": "the OS refused the action and nothing was forced, or the countdown could not be shown on the screen"
+      },
+      {
+        "code": 10,
+        "meaning": "an option is missing, doubled, or outside its bound"
+      },
+      {
+        "code": 11,
+        "meaning": "not running, or busy (a dialog is open or the app is closing)"
+      },
+      {
+        "code": 12,
+        "meaning": "this copy does not accept this command from this device (listening off, the device not allowed, or the class not granted)"
+      },
+      {
+        "code": 16,
+        "meaning": "the countdown was cancelled before the action ran - locally, by a person present, or by a device command"
+      }
+    ],
+    "examples": [
+      {
+        "shell": "cmd",
+        "line": "StreamsPlayerCli.exe device hibernate",
+        "expect": "exit 0 (accepted) once the countdown ran out and the OS took the hibernate"
+      }
+    ],
+    "remote": {
+      "confirm": "grant",
+      "since": "1.4"
+    },
+    "since": "1.4"
+  },
+  {
+    "name": "device power-cancel",
+    "aliases": [],
+    "summary": "Cancel another device's pending power countdown.",
+    "exe": "StreamsPlayerCli.exe",
+    "synopsis": "StreamsPlayerCli.exe device power-cancel",
+    "args": [
+      {
+        "name": "json",
+        "kind": "bool",
+        "required": false,
+        "description": "Print the response line itself.",
+        "default": false
+      },
+      {
+        "name": "result",
+        "kind": "path",
+        "required": false,
+        "description": "Where to write the response data as JSON."
+      }
+    ],
+    "returns": [
+      {
+        "name": "cancelled",
+        "kind": "bool",
+        "description": "true when a pending power action was stopped, false when none stood"
+      }
+    ],
+    "risk": "safe",
+    "coldStart": "refuse",
+    "wait": "done",
+    "timeoutMs": 10000,
+    "interactive": false,
+    "idempotent": true,
+    "exitCodes": [
+      {
+        "code": 0,
+        "meaning": "a cancel was applied; the data member says whether anything stood"
+      },
+      {
+        "code": 11,
+        "meaning": "not running, or busy (a dialog is open or the app is closing)"
+      }
+    ],
+    "examples": [
+      {
+        "shell": "cmd",
+        "line": "StreamsPlayerCli.exe device power-cancel",
+        "expect": "exit 0 with cancelled true or false"
+      }
+    ],
+    "remote": {
+      "confirm": "grant",
+      "since": "1.4"
+    },
+    "since": "1.4"
+  },
+  {
+    "name": "device restart",
+    "aliases": [],
+    "summary": "Restart the device after a cancellable countdown, never forcing applications closed.",
+    "exe": "StreamsPlayerCli.exe",
+    "synopsis": "StreamsPlayerCli.exe device restart [--delay-seconds <0-600>]",
+    "args": [
+      {
+        "name": "delay-seconds",
+        "kind": "int",
+        "required": false,
+        "title": "In, seconds",
+        "description": "The delay before the countdown's final 15 seconds, 0 to 600; the countdown always runs."
+      }
+    ],
+    "returns": [],
+    "risk": "device-power",
+    "coldStart": "refuse",
+    "wait": "accepted",
+    "timeoutMs": 600000,
+    "interactive": false,
+    "idempotent": false,
+    "exitCodes": [
+      {
+        "code": 0,
+        "meaning": "accepted: the countdown ran out and the OS took the request"
+      },
+      {
+        "code": 1,
+        "meaning": "the OS refused the action and nothing was forced, or the countdown could not be shown on the screen"
+      },
+      {
+        "code": 10,
+        "meaning": "an option is missing, doubled, or outside its bound"
+      },
+      {
+        "code": 11,
+        "meaning": "not running, or busy (a dialog is open or the app is closing)"
+      },
+      {
+        "code": 12,
+        "meaning": "this copy does not accept this command from this device (listening off, the device not allowed, or the class not granted)"
+      },
+      {
+        "code": 16,
+        "meaning": "the countdown was cancelled before the action ran - locally, by a person present, or by a device command"
+      }
+    ],
+    "examples": [
+      {
+        "shell": "cmd",
+        "line": "StreamsPlayerCli.exe device restart",
+        "expect": "exit 0 (accepted) when Windows took the restart; exit 1 when an application vetoed it"
+      }
+    ],
+    "remote": {
+      "confirm": "grant",
+      "since": "1.4"
+    },
+    "since": "1.4"
+  },
+  {
+    "name": "device shutdown",
+    "aliases": [],
+    "summary": "Shut down the device after a cancellable countdown, never forcing applications closed.",
+    "exe": "StreamsPlayerCli.exe",
+    "synopsis": "StreamsPlayerCli.exe device shutdown [--delay-seconds <0-600>]",
+    "args": [
+      {
+        "name": "delay-seconds",
+        "kind": "int",
+        "required": false,
+        "title": "In, seconds",
+        "description": "The delay before the countdown's final 15 seconds, 0 to 600; the countdown always runs."
+      }
+    ],
+    "returns": [],
+    "risk": "device-power",
+    "coldStart": "refuse",
+    "wait": "accepted",
+    "timeoutMs": 600000,
+    "interactive": false,
+    "idempotent": false,
+    "exitCodes": [
+      {
+        "code": 0,
+        "meaning": "accepted: the countdown ran out and the OS took the request"
+      },
+      {
+        "code": 1,
+        "meaning": "the OS refused the action and nothing was forced, or the countdown could not be shown on the screen"
+      },
+      {
+        "code": 10,
+        "meaning": "an option is missing, doubled, or outside its bound"
+      },
+      {
+        "code": 11,
+        "meaning": "not running, or busy (a dialog is open or the app is closing)"
+      },
+      {
+        "code": 12,
+        "meaning": "this copy does not accept this command from this device (listening off, the device not allowed, or the class not granted)"
+      },
+      {
+        "code": 16,
+        "meaning": "the countdown was cancelled before the action ran - locally, by a person present, or by a device command"
+      }
+    ],
+    "examples": [
+      {
+        "shell": "cmd",
+        "line": "StreamsPlayerCli.exe device shutdown",
+        "expect": "exit 0 (accepted) when Windows took the shutdown; exit 1 when an application vetoed it"
+      }
+    ],
+    "remote": {
+      "confirm": "grant",
+      "since": "1.4"
+    },
+    "since": "1.4"
+  },
+  {
+    "name": "open file",
+    "aliases": [],
+    "summary": "Open a broadcast resource file that is on this PC and play it.",
+    "exe": "StreamsPlayerCli.exe",
+    "synopsis": "StreamsPlayerCli.exe open file --path <path.spres> [--background] [--json] [--result <path>]",
+    "args": [
+      {
+        "name": "path",
+        "kind": "path",
+        "required": true,
+        "remoteData": true,
+        "title": "File on that device",
+        "description": "A .spres broadcast resource document on this PC: it is imported, then played. Another device names it by its full path on a drive of this PC - never a network share, a device or stream name or a link."
+      },
+      {
+        "name": "background",
+        "kind": "bool",
+        "required": false,
+        "title": "Keep in background",
+        "description": "Do not bring the window forward.",
+        "default": false
+      },
+      {
+        "name": "json",
+        "kind": "bool",
+        "required": false,
+        "description": "Print the response line itself.",
+        "default": false
+      },
+      {
+        "name": "result",
+        "kind": "path",
+        "required": false,
+        "description": "Where to write the response data as JSON."
+      }
+    ],
+    "returns": [
+      {
+        "name": "channelId",
+        "kind": "guid",
+        "description": "the channel the file made or updated, which now plays"
+      },
+      {
+        "name": "title",
+        "kind": "string",
+        "description": "its title"
+      },
+      {
+        "name": "kind",
+        "kind": "enum",
+        "description": "audio or video"
+      },
+      {
+        "name": "state",
+        "kind": "enum",
+        "description": "playing"
+      }
+    ],
+    "risk": "reads-user-data",
+    "coldStart": "refuse",
+    "wait": "done",
+    "timeoutMs": 30000,
+    "interactive": false,
+    "idempotent": true,
+    "exitCodes": [
+      {
+        "code": 0,
+        "meaning": "playing: the first sound or picture arrived, or the stream already played"
+      },
+      {
+        "code": 1,
+        "meaning": "the stream did not open (reason stream-failed)"
+      },
+      {
+        "code": 2,
+        "meaning": "no sound or picture within the bound; the app may still be trying"
+      },
+      {
+        "code": 10,
+        "meaning": "no --path, not a .spres file, a path another device may not name, or an unreadable or invalid document"
+      },
+      {
+        "code": 11,
+        "meaning": "not running, or busy (a dialog is open or the app is closing)"
+      },
+      {
+        "code": 12,
+        "meaning": "the setting of rule 13 is off, the broadcast needs a link password that is not stored on this PC, or this device may not ask it"
+      },
+      {
+        "code": 15,
+        "meaning": "the stream's host could not be reached"
+      }
+    ],
+    "examples": [
+      {
+        "shell": "cmd",
+        "line": "StreamsPlayerCli.exe open file --path C:\\Streams\\studio.spres",
+        "expect": "exit 0 once the broadcast of the file plays; exit 12 while the setting of rule 13 is off"
+      }
+    ],
+    "remote": {
+      "confirm": "grant",
+      "since": "1.5",
+      "title": "Open a broadcast file"
+    },
+    "since": "1.5"
+  },
+  {
+    "name": "playback toggle",
+    "aliases": [],
+    "summary": "Play or pause: pause the playing radio, or resume the paused one.",
+    "exe": "StreamsPlayerCli.exe",
+    "synopsis": "StreamsPlayerCli.exe playback toggle [--json] [--result <path>]",
+    "args": [
+      {
+        "name": "json",
+        "kind": "bool",
+        "required": false,
+        "description": "Print the response line itself.",
+        "default": false
+      },
+      {
+        "name": "result",
+        "kind": "path",
+        "required": false,
+        "description": "Where to write the response data as JSON."
+      }
+    ],
+    "returns": [
+      {
+        "name": "channelId",
+        "kind": "guid",
+        "description": "the radio that was paused or plays again"
+      },
+      {
+        "name": "kind",
+        "kind": "enum",
+        "description": "audio"
+      },
+      {
+        "name": "state",
+        "kind": "enum",
+        "description": "paused or playing"
+      }
+    ],
+    "risk": "safe",
+    "coldStart": "refuse",
+    "wait": "done",
+    "timeoutMs": 30000,
+    "interactive": false,
+    "idempotent": false,
+    "exitCodes": [
+      {
+        "code": 0,
+        "meaning": "paused, or playing again with the first sound"
+      },
+      {
+        "code": 1,
+        "meaning": "the stream did not open again (reason stream-failed)"
+      },
+      {
+        "code": 2,
+        "meaning": "no sound within the bound; the app may still be trying"
+      },
+      {
+        "code": 10,
+        "meaning": "an option is unknown or doubled"
+      },
+      {
+        "code": 11,
+        "meaning": "not running, busy, or no radio is playing or paused (reason target-missing)"
+      },
+      {
+        "code": 12,
+        "meaning": "the broadcast needs a link password that is not stored on this PC, or this device may not ask it"
+      },
+      {
+        "code": 15,
+        "meaning": "the stream's host could not be reached"
+      }
+    ],
+    "examples": [
+      {
+        "shell": "cmd",
+        "line": "StreamsPlayerCli.exe playback toggle",
+        "expect": "exit 0 after the radio paused or played again"
+      }
+    ],
+    "remote": {
+      "confirm": "grant",
+      "since": "1.5",
+      "title": "Play or pause radio"
+    },
+    "since": "1.5"
+  },
+  {
+    "name": "playback next",
+    "aliases": [],
+    "summary": "Play the next station of the list the radio was started from.",
+    "exe": "StreamsPlayerCli.exe",
+    "synopsis": "StreamsPlayerCli.exe playback next [--json] [--result <path>]",
+    "args": [
+      {
+        "name": "json",
+        "kind": "bool",
+        "required": false,
+        "description": "Print the response line itself.",
+        "default": false
+      },
+      {
+        "name": "result",
+        "kind": "path",
+        "required": false,
+        "description": "Where to write the response data as JSON."
+      }
+    ],
+    "returns": [
+      {
+        "name": "channelId",
+        "kind": "guid",
+        "description": "the station that now plays"
+      },
+      {
+        "name": "kind",
+        "kind": "enum",
+        "description": "audio"
+      },
+      {
+        "name": "state",
+        "kind": "enum",
+        "description": "playing"
+      }
+    ],
+    "risk": "safe",
+    "coldStart": "refuse",
+    "wait": "done",
+    "timeoutMs": 30000,
+    "interactive": false,
+    "idempotent": false,
+    "exitCodes": [
+      {
+        "code": 0,
+        "meaning": "the next station plays"
+      },
+      {
+        "code": 1,
+        "meaning": "the station did not open (reason stream-failed)"
+      },
+      {
+        "code": 2,
+        "meaning": "no sound within the bound; the app may still be trying"
+      },
+      {
+        "code": 10,
+        "meaning": "an option is unknown or doubled"
+      },
+      {
+        "code": 11,
+        "meaning": "not running, busy, no radio is playing or paused, or the list has no next station (reason target-missing)"
+      },
+      {
+        "code": 12,
+        "meaning": "the broadcast needs a link password that is not stored on this PC, or this device may not ask it"
+      },
+      {
+        "code": 15,
+        "meaning": "the stream's host could not be reached"
+      }
+    ],
+    "examples": [
+      {
+        "shell": "cmd",
+        "line": "StreamsPlayerCli.exe playback next",
+        "expect": "exit 0 once the next station is audible; exit 11 at the end of the list"
+      }
+    ],
+    "remote": {
+      "confirm": "grant",
+      "since": "1.5",
+      "title": "Play next station"
+    },
+    "since": "1.5"
+  },
+  {
+    "name": "playback previous",
+    "aliases": [],
+    "summary": "Play the previous station of the list the radio was started from.",
+    "exe": "StreamsPlayerCli.exe",
+    "synopsis": "StreamsPlayerCli.exe playback previous [--json] [--result <path>]",
+    "args": [
+      {
+        "name": "json",
+        "kind": "bool",
+        "required": false,
+        "description": "Print the response line itself.",
+        "default": false
+      },
+      {
+        "name": "result",
+        "kind": "path",
+        "required": false,
+        "description": "Where to write the response data as JSON."
+      }
+    ],
+    "returns": [
+      {
+        "name": "channelId",
+        "kind": "guid",
+        "description": "the station that now plays"
+      },
+      {
+        "name": "kind",
+        "kind": "enum",
+        "description": "audio"
+      },
+      {
+        "name": "state",
+        "kind": "enum",
+        "description": "playing"
+      }
+    ],
+    "risk": "safe",
+    "coldStart": "refuse",
+    "wait": "done",
+    "timeoutMs": 30000,
+    "interactive": false,
+    "idempotent": false,
+    "exitCodes": [
+      {
+        "code": 0,
+        "meaning": "the previous station plays"
+      },
+      {
+        "code": 1,
+        "meaning": "the station did not open (reason stream-failed)"
+      },
+      {
+        "code": 2,
+        "meaning": "no sound within the bound; the app may still be trying"
+      },
+      {
+        "code": 10,
+        "meaning": "an option is unknown or doubled"
+      },
+      {
+        "code": 11,
+        "meaning": "not running, busy, no radio is playing or paused, or the list has no previous station (reason target-missing)"
+      },
+      {
+        "code": 12,
+        "meaning": "the broadcast needs a link password that is not stored on this PC, or this device may not ask it"
+      },
+      {
+        "code": 15,
+        "meaning": "the stream's host could not be reached"
+      }
+    ],
+    "examples": [
+      {
+        "shell": "cmd",
+        "line": "StreamsPlayerCli.exe playback previous",
+        "expect": "exit 0 once the previous station is audible; exit 11 at the start of the list"
+      }
+    ],
+    "remote": {
+      "confirm": "grant",
+      "since": "1.5",
+      "title": "Play previous station"
+    },
+    "since": "1.5"
+  },
+  {
+    "name": "window set",
+    "aliases": [],
+    "summary": "Minimize, maximize or restore the player's window, or one video window with --id.",
+    "exe": "StreamsPlayerCli.exe",
+    "synopsis": "StreamsPlayerCli.exe window set --state <normal|minimized|maximized> [--id <guid>] [--json] [--result <path>]",
+    "args": [
+      {
+        "name": "state",
+        "kind": "enum",
+        "required": true,
+        "title": "Window state",
+        "values": [ "normal", "minimized", "maximized" ],
+        "description": "The state the window takes."
+      },
+      {
+        "name": "id",
+        "kind": "guid",
+        "required": false,
+        "title": "Window ID",
+        "description": "The channel of a video window. Without it the player's own window: the compact radio panel while the catalog is collapsed into it."
+      },
+      {
+        "name": "json",
+        "kind": "bool",
+        "required": false,
+        "description": "Print the response line itself.",
+        "default": false
+      },
+      {
+        "name": "result",
+        "kind": "path",
+        "required": false,
+        "description": "Where to write the response data as JSON."
+      }
+    ],
+    "returns": [
+      {
+        "name": "state",
+        "kind": "enum",
+        "description": "the state that was set"
+      }
+    ],
+    "risk": "safe",
+    "coldStart": "refuse",
+    "wait": "done",
+    "timeoutMs": 5000,
+    "interactive": false,
+    "idempotent": true,
+    "exitCodes": [
+      {
+        "code": 0,
+        "meaning": "the window is in the state"
+      },
+      {
+        "code": 10,
+        "meaning": "no --state, or an option outside its bound"
+      },
+      {
+        "code": 11,
+        "meaning": "not running, busy, or no video window plays the channel of --id (reason target-missing)"
+      },
+      {
+        "code": 12,
+        "meaning": "this device may not ask it"
+      }
+    ],
+    "examples": [
+      {
+        "shell": "cmd",
+        "line": "StreamsPlayerCli.exe window set --state minimized",
+        "expect": "exit 0 once the player's window is minimized"
+      }
+    ],
+    "remote": {
+      "confirm": "grant",
+      "since": "1.5",
+      "title": "Change window state"
+    },
+    "since": "1.5"
+  },
+  {
+    "name": "window full-screen",
+    "aliases": [],
+    "summary": "Put a video window into full screen, or take it out.",
+    "exe": "StreamsPlayerCli.exe",
+    "synopsis": "StreamsPlayerCli.exe window full-screen --enabled <true|false> [--id <guid>] [--json] [--result <path>]",
+    "args": [
+      {
+        "name": "enabled",
+        "kind": "bool",
+        "required": true,
+        "title": "Full screen",
+        "description": "true for full screen, false to leave it."
+      },
+      {
+        "name": "id",
+        "kind": "guid",
+        "required": false,
+        "title": "Window ID",
+        "description": "The channel of the video window. Required when several video windows are open."
+      },
+      {
+        "name": "json",
+        "kind": "bool",
+        "required": false,
+        "description": "Print the response line itself.",
+        "default": false
+      },
+      {
+        "name": "result",
+        "kind": "path",
+        "required": false,
+        "description": "Where to write the response data as JSON."
+      }
+    ],
+    "returns": [
+      {
+        "name": "fullScreen",
+        "kind": "bool",
+        "description": "whether the window is in full screen now"
+      }
+    ],
+    "risk": "safe",
+    "coldStart": "refuse",
+    "wait": "done",
+    "timeoutMs": 5000,
+    "interactive": false,
+    "idempotent": true,
+    "exitCodes": [
+      {
+        "code": 0,
+        "meaning": "the window is in the asked state"
+      },
+      {
+        "code": 10,
+        "meaning": "no --enabled, or several video windows are open and no --id names one"
+      },
+      {
+        "code": 11,
+        "meaning": "not running, busy, or no video window is open (reason target-missing)"
+      },
+      {
+        "code": 12,
+        "meaning": "this device may not ask it"
+      }
+    ],
+    "examples": [
+      {
+        "shell": "cmd",
+        "line": "StreamsPlayerCli.exe window full-screen --enabled true",
+        "expect": "exit 0 once the only video window fills its screen; exit 11 with none open"
+      }
+    ],
+    "remote": {
+      "confirm": "grant",
+      "since": "1.5",
+      "title": "Toggle full screen"
+    },
+    "since": "1.5"
+  },
+  {
+    "name": "device screenshot",
+    "aliases": [],
+    "summary": "Take a picture of this PC's whole screen and save it as a PNG file on this PC.",
+    "exe": "StreamsPlayerCli.exe",
+    "synopsis": "StreamsPlayerCli.exe device screenshot [--json] [--result <path>]",
+    "args": [
+      {
+        "name": "json",
+        "kind": "bool",
+        "required": false,
+        "description": "Print the response line itself.",
+        "default": false
+      },
+      {
+        "name": "result",
+        "kind": "path",
+        "required": false,
+        "description": "Where to write the response data as JSON."
+      }
+    ],
+    "returns": [
+      {
+        "name": "path",
+        "kind": "path",
+        "description": "the full path of the PNG on this PC: the Screenshots folder in Pictures or the folder chosen in Settings, and Downloads when that takes no file. The picture itself is never in the answer."
+      }
+    ],
+    "risk": "reads-user-data",
+    "coldStart": "refuse",
+    "wait": "done",
+    "timeoutMs": 30000,
+    "interactive": false,
+    "idempotent": false,
+    "exitCodes": [
+      {
+        "code": 0,
+        "meaning": "the picture was saved"
+      },
+      {
+        "code": 1,
+        "meaning": "the screen could not be captured, for example while the PC is locked; nothing was saved"
+      },
+      {
+        "code": 10,
+        "meaning": "an option is unknown or doubled"
+      },
+      {
+        "code": 11,
+        "meaning": "not running, or busy (a dialog is open or the app is closing)"
+      },
+      {
+        "code": 12,
+        "meaning": "the setting of rule 13 is off, or this device may not ask it"
+      },
+      {
+        "code": 14,
+        "meaning": "no folder took the file"
+      }
+    ],
+    "examples": [
+      {
+        "shell": "cmd",
+        "line": "StreamsPlayerCli.exe device screenshot --result screenshot.json",
+        "expect": "exit 0 and the path of the PNG in the result file; exit 12 while the setting of rule 13 is off"
+      }
+    ],
+    "remote": {
+      "confirm": "grant",
+      "since": "1.5"
+    },
+    "since": "1.5"
+  },
+  {
+    "name": "device exec",
+    "aliases": [],
+    "summary": "Run one terminal command on this PC for another device, as this user and never elevated; the command text is kept in this PC's log.",
+    "exe": "StreamsPlayerCli.exe",
+    "synopsis": "StreamsPlayerCli.exe device exec --command <text> [--timeout <10-600>] [--json] [--result <path>]",
+    "args": [
+      {
+        "name": "command",
+        "kind": "string",
+        "required": true,
+        "title": "Command",
+        "description": "The text of one command for cmd.exe, at most 8192 bytes of UTF-8, with no line break. It is kept whole in this PC's log of requests from other devices."
+      },
+      {
+        "name": "timeout",
+        "kind": "int",
+        "required": false,
+        "default": 120,
+        "title": "Time limit, seconds",
+        "description": "How many seconds the command may run, 10 to 600; its processes are ended after that."
+      },
+      {
+        "name": "json",
+        "kind": "bool",
+        "required": false,
+        "description": "Print the response line itself.",
+        "default": false
+      },
+      {
+        "name": "result",
+        "kind": "path",
+        "required": false,
+        "description": "Where to write the response data as JSON."
+      }
+    ],
+    "returns": [
+      {
+        "name": "exit",
+        "kind": "int",
+        "description": "the exit code of the command shell"
+      },
+      {
+        "name": "output",
+        "kind": "string",
+        "description": "standard output and standard error together, cut to the size of the answer, which then says truncated"
+      }
+    ],
+    "risk": "runs-code",
+    "coldStart": "refuse",
+    "wait": "done",
+    "timeoutMs": 600000,
+    "interactive": false,
+    "idempotent": false,
+    "exitCodes": [
+      {
+        "code": 0,
+        "meaning": "the command ran to its end; its own exit code is the member exit"
+      },
+      {
+        "code": 1,
+        "meaning": "Windows did not start the command shell"
+      },
+      {
+        "code": 2,
+        "meaning": "the command outlived --timeout and was stopped"
+      },
+      {
+        "code": 10,
+        "meaning": "no --command, longer than 8192 bytes or holding a line break, or --timeout outside 10 to 600"
+      },
+      {
+        "code": 11,
+        "meaning": "not running, or busy (a dialog is open or the app is closing)"
+      },
+      {
+        "code": 12,
+        "meaning": "this device may not ask it, permission was withdrawn while it ran, this copy runs as administrator, or the caller is on this PC (reason remote-only)"
+      }
+    ],
+    "examples": [
+      {
+        "shell": "cmd",
+        "line": "StreamsPlayerCli.exe device exec --command \"echo ok\"",
+        "expect": "exit 12 from this PC (reason remote-only, or switch-off while the setting of rule 13 is off): another device of the account asks it"
+      }
+    ],
+    "remote": {
+      "confirm": "grant",
+      "since": "1.5"
+    },
+    "since": "1.5"
+  },
+  {
+    "name": "exchange status",
+    "aliases": [],
+    "summary": "Check whether this device is connected to the exchange server and what is turned on.",
+    "exe": "StreamsPlayerCli.exe",
+    "synopsis": "StreamsPlayerCli.exe exchange status [--json] [--result <path>]",
+    "args": [
+      { "name": "json", "kind": "bool", "required": false, "default": false, "description": "Print the response line itself." },
+      { "name": "result", "kind": "path", "required": false, "description": "Where to write the response data as JSON." }
+    ],
+    "returns": [
+      { "name": "connected", "kind": "bool", "description": "whether the exchange session is currently online" },
+      { "name": "server", "kind": "string", "description": "the configured host:port, or null when no exchange account is configured" },
+      { "name": "since", "kind": "string", "description": "UTC RFC 3339 timestamp when the current session came online, or null when offline" },
+      { "name": "functions", "kind": "array", "description": "enabled exchange functions on this device (receive, broadcast, remote-control, cast)" }
+    ],
+    "risk": "safe",
+    "coldStart": "refuse",
+    "wait": "done",
+    "timeoutMs": 5000,
+    "interactive": false,
+    "idempotent": true,
+    "exitCodes": [
+      { "code": 0, "meaning": "reported" },
+      { "code": 11, "meaning": "not running, or busy (a dialog is open or the app is closing)" }
+    ],
+    "examples": [
+      { "shell": "powershell", "line": "(StreamsPlayerCli.exe exchange status --json | ConvertFrom-Json).data", "expect": "an object with connected, server, since and functions" }
+    ],
+    "remote": { "confirm": "grant", "since": "1.6" },
+    "since": "1.6"
+  },
+  {
+    "name": "broadcast list",
+    "aliases": [],
+    "summary": "Show live broadcasts running on this device.",
+    "exe": "StreamsPlayerCli.exe",
+    "synopsis": "StreamsPlayerCli.exe broadcast list [--json] [--result <path>]",
+    "args": [
+      { "name": "json", "kind": "bool", "required": false, "default": false, "description": "Print the response line itself." },
+      { "name": "result", "kind": "path", "required": false, "description": "Where to write the response data as JSON." }
+    ],
+    "returns": [
+      { "name": "broadcasts", "kind": "array", "description": "one object per active or starting broadcast: id, source, title, state (live or starting), startedAt, lan, exchange and receivers" }
+    ],
+    "risk": "safe",
+    "coldStart": "refuse",
+    "wait": "done",
+    "timeoutMs": 5000,
+    "interactive": false,
+    "idempotent": true,
+    "exitCodes": [
+      { "code": 0, "meaning": "listed (an empty list when nothing is broadcast)" },
+      { "code": 11, "meaning": "not running, or busy (a dialog is open or the app is closing)" }
+    ],
+    "examples": [
+      { "shell": "powershell", "line": "(StreamsPlayerCli.exe broadcast list --json | ConvertFrom-Json).data.broadcasts", "expect": "one object per active or starting broadcast" }
+    ],
+    "remote": { "confirm": "grant", "since": "1.6" },
+    "since": "1.6"
+  }
+
   ]
 }

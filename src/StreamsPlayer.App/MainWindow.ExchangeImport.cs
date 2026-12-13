@@ -80,7 +80,7 @@ public partial class MainWindow
             return;
         }
         if (result.Data is { } data)
-            OpenSettings(SettingsWindow.ExchangePageIndex, data);
+            OpenSettings(KitSettingsShell.ExchangePageIndex, data);
         else
             MessageBox.Show(this, LocalizationService.Get(result.MessageKey!), LocalizationService.Get("ExchangeTitle"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);

@@ -12,16 +12,12 @@
 function Assert-ListingCsvDialect {
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory)] [AllowEmptyString()] [string] $Content,
-        # The writer is asked to emit the export's own BOM (a no-change round trip). The BOM then comes from the encoder,
-        # never from the text, so a U+FEFF at the start of the text is refused with or without this switch.
-        [switch] $WithBom
+        [Parameter(Mandatory)] [AllowEmptyString()] [string] $Content
     )
 
     $why = 'WINDOWS-STORE rule 8: UTF-8 without a BOM, CRLF as the only line break, inside a quoted cell as much as between records, no trailing newline'
     if ($Content.Length -gt 0 -and $Content[0] -eq [char] 0xFEFF) {
-        $asked = if ($WithBom) { 'the encoder already writes the one the export carried' } else { 'none was asked for' }
-        throw "Refusing to write the listing CSV: the text starts with a BOM ($asked). $why."
+        throw "Refusing to write the listing CSV: the text starts with a BOM (none was asked for). $why."
     }
 
     $inQuotes = $false

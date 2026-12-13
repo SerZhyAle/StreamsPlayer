@@ -33,10 +33,10 @@ public partial class MainWindow
                         // SP-0263 (S8-1): Settings is owned by the catalog, which is hidden in compact mode - a modal over
                         // it would render behind the topmost panel - so it waits for the next expand, as every other
                         // question raised after an await does; and a Settings window already open is not stacked on.
-                        return !_busy && !Application.Current.Windows.OfType<SettingsWindow>().Any()
+                        return !_busy && !KitSettingsShell.IsOpen
                             ? WhenCatalogShownAsync(() =>
                             {
-                                OpenSettings(SettingsWindow.ExchangePageIndex);
+                                OpenSettings(KitSettingsShell.ExchangePageIndex);
                                 return Task.CompletedTask;
                             })
                             : Task.CompletedTask;

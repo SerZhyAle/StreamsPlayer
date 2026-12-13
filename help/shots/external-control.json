@@ -1,5 +1,5 @@
 {
-  "version": "26.1127.1125",
+  "version": "26.1213.0121",
   "shots": [
     {
       "locale": "en",
@@ -10,40 +10,40 @@
         {
           "id": "remote-listening",
           "x": 30,
-          "y": 104,
+          "y": 314.84000000000003,
           "width": 672,
           "height": 51.96
         },
         {
           "id": "remote-consent",
           "x": 18,
-          "y": 193.92000000000002,
+          "y": 117,
           "width": 684,
-          "height": 145.84
+          "height": 149.84
         },
         {
           "id": "remote-controllers",
           "x": 18,
-          "y": 347.76,
+          "y": 404.76,
           "width": 684,
           "height": 71
         },
         {
           "id": "remote-commands",
           "x": 18,
-          "y": 426.76,
+          "y": 483.76,
           "width": 684,
           "height": 32
         },
         {
           "id": "remote-log",
           "x": 18,
-          "y": 466.76,
+          "y": 523.76,
           "width": 684,
-          "height": 89.96000000000001
+          "height": 93.96000000000001
         }
       ],
-      "sha256": "D965835AE9BF868291B59B78FF7F8E90753F80939551936BACAAA1A135FE3F89"
+      "sha256": "EBE8E31EFB93074F4733738902BDADF4D627DBCEBC6D31C7E520F875DD0ECBE6"
     },
     {
       "locale": "en",
@@ -54,40 +54,40 @@
         {
           "id": "remote-listening",
           "x": 30,
-          "y": 104,
+          "y": 314.84000000000003,
           "width": 672,
           "height": 51.96
         },
         {
           "id": "remote-consent",
           "x": 18,
-          "y": 193.92000000000002,
+          "y": 117,
           "width": 684,
-          "height": 145.84
+          "height": 149.84
         },
         {
           "id": "remote-controllers",
           "x": 18,
-          "y": 347.76,
+          "y": 404.76,
           "width": 684,
           "height": 71
         },
         {
           "id": "remote-commands",
           "x": 18,
-          "y": 426.76,
+          "y": 483.76,
           "width": 684,
           "height": 32
         },
         {
           "id": "remote-log",
           "x": 18,
-          "y": 466.76,
+          "y": 523.76,
           "width": 684,
-          "height": 89.96000000000001
+          "height": 93.96000000000001
         }
       ],
-      "sha256": "B745B5156084E02A06382CC70A2110A4517EB1408F969C3C24584C48257D9255"
+      "sha256": "64A20FB43526CEF9183DD176DBE54983A8772ED5D7D172B6173091BCE8A34827"
     },
     {
       "locale": "ru",
@@ -98,40 +98,40 @@
         {
           "id": "remote-listening",
           "x": 30,
-          "y": 104,
+          "y": 314.84000000000003,
           "width": 672,
           "height": 51.96
         },
         {
           "id": "remote-consent",
           "x": 18,
-          "y": 193.92000000000002,
+          "y": 117,
           "width": 684,
-          "height": 145.84
+          "height": 149.84
         },
         {
           "id": "remote-controllers",
           "x": 18,
-          "y": 347.76,
+          "y": 404.76,
           "width": 684,
           "height": 71
         },
         {
           "id": "remote-commands",
           "x": 18,
-          "y": 426.76,
+          "y": 483.76,
           "width": 684,
           "height": 32
         },
         {
           "id": "remote-log",
           "x": 18,
-          "y": 466.76,
+          "y": 523.76,
           "width": 684,
-          "height": 89.96000000000001
+          "height": 93.96000000000001
         }
       ],
-      "sha256": "419AE830D5746944FFB57FEF5FA38BCFF39730EDEDE6D85AED98C3E3EC007494"
+      "sha256": "BAD4E9389097CB7EAD14DD52709961585531CFBAD2BD5CCA0A4031173C64F794"
     },
     {
       "locale": "ru",
@@ -142,40 +142,40 @@
         {
           "id": "remote-listening",
           "x": 30,
-          "y": 104,
+          "y": 314.84000000000003,
           "width": 672,
           "height": 51.96
         },
         {
           "id": "remote-consent",
           "x": 18,
-          "y": 193.92000000000002,
+          "y": 117,
           "width": 684,
-          "height": 145.84
+          "height": 149.84
         },
         {
           "id": "remote-controllers",
           "x": 18,
-          "y": 347.76,
+          "y": 404.76,
           "width": 684,
           "height": 71
         },
         {
           "id": "remote-commands",
           "x": 18,
-          "y": 426.76,
+          "y": 483.76,
           "width": 684,
           "height": 32
         },
         {
           "id": "remote-log",
           "x": 18,
-          "y": 466.76,
+          "y": 523.76,
           "width": 684,
-          "height": 89.96000000000001
+          "height": 93.96000000000001
         }
       ],
-      "sha256": "75C1BDBBC27B1DD2E281FDAC609EB006E5712D386FFB6A809DB0471E37A91B47"
+      "sha256": "54F4F5AD84C3627295747B1AB9322F25B0A1E1BCAFE1267197169F7F4BF976F4"
     },
     {
       "locale": "uk",
@@ -186,40 +186,40 @@
         {
           "id": "remote-listening",
           "x": 30,
-          "y": 104,
+          "y": 314.84000000000003,
           "width": 672,
           "height": 51.96
         },
         {
           "id": "remote-consent",
           "x": 18,
-          "y": 193.92000000000002,
+          "y": 117,
           "width": 684,
-          "height": 145.84
+          "height": 149.84
         },
         {
           "id": "remote-controllers",
           "x": 18,
-          "y": 347.76,
+          "y": 404.76,
           "width": 684,
           "height": 71
         },
         {
           "id": "remote-commands",
           "x": 18,
-          "y": 426.76,
+          "y": 483.76,
           "width": 684,
           "height": 32
         },
         {
           "id": "remote-log",
           "x": 18,
-          "y": 466.76,
+          "y": 523.76,
           "width": 684,
-          "height": 89.96000000000001
+          "height": 93.96000000000001
         }
       ],
-      "sha256": "B62836FFB62E817D44F664B59EE0F3085E697FAC6B6840F71F29387598515FA9"
+      "sha256": "42E5BA750000C0877F7C77A6BD2436E0081B2855A10BEA02C3700B8CE30BFD34"
     },
     {
       "locale": "uk",
@@ -230,41 +230,41 @@
         {
           "id": "remote-listening",
           "x": 30,
-          "y": 104,
+          "y": 314.84000000000003,
           "width": 672,
           "height": 51.96
         },
         {
           "id": "remote-consent",
           "x": 18,
-          "y": 193.92000000000002,
+          "y": 117,
           "width": 684,
-          "height": 145.84
+          "height": 149.84
         },
         {
           "id": "remote-controllers",
           "x": 18,
-          "y": 347.76,
+          "y": 404.76,
           "width": 684,
           "height": 71
         },
         {
           "id": "remote-commands",
           "x": 18,
-          "y": 426.76,
+          "y": 483.76,
           "width": 684,
           "height": 32
         },
         {
           "id": "remote-log",
           "x": 18,
-          "y": 466.76,
+          "y": 523.76,
           "width": 684,
-          "height": 89.96000000000001
+          "height": 93.96000000000001
         }
       ],
-      "sha256": "5625FB45CF36E46EC2BE1BBCAFAD08304DA655648450CA19DF0650D86C336F9E"
+      "sha256": "69607EA6AB9F9115B05EE3A11A2A210D3A2D443394E3A129B4145B933F4F1BAF"
     }
   ],
-  "date": "2026-11-27"
+  "date": "2026-12-13"
 }

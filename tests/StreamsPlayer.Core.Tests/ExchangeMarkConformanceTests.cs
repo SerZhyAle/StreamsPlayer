@@ -115,7 +115,7 @@ public sealed class ExchangeMarkConformanceTests
         // R7 (message boxes), R8, R9, R12, R16, R17 and R19 carry none, so no other source may mention the control.
         var expected = new[]
         {
-            "BroadcastsWindow.xaml", "ExchangeMarkIcon.cs", "ExchangePasswordWindow.xaml", "SettingsWindow.Exchange.cs", "SettingsWindow.xaml"
+            "BroadcastsWindow.xaml", "ExchangeMarkIcon.cs", "ExchangePasswordWindow.xaml", "KitSettingsExchangePage.Groups.cs", "KitSettingsExchangePage.cs"
         };
         var holders = Directory.GetFiles(AppSourceFile.Directory)
             .Where(path => path.EndsWith(".cs", StringComparison.Ordinal) || path.EndsWith(".xaml", StringComparison.Ordinal))
@@ -143,8 +143,8 @@ public sealed class ExchangeMarkConformanceTests
         Assert.Equal(5, star.Count(character => character == 'Z'));
         Assert.DoesNotContain("A", star, StringComparison.Ordinal);
         Assert.Contains("A", bays, StringComparison.Ordinal);
-        var settings = File.ReadAllText(Path.Combine(AppSourceFile.Directory, "SettingsWindow.xaml"));
-        Assert.Contains("Icon.feature.server-relay", settings, StringComparison.Ordinal);
+        var broadcastPage = File.ReadAllText(Path.Combine(AppSourceFile.Directory, "KitSettingsBroadcastPage.cs"));
+        Assert.Contains("Icon.feature.server-relay", broadcastPage, StringComparison.Ordinal);
         // SP-0252: the status row moved from the main window's header into the broadcast window, whose first line it leads.
         var broadcast = File.ReadAllText(Path.Combine(AppSourceFile.Directory, "BroadcastWindow.xaml"));
         Assert.Contains("Icon.source.exchange-server", broadcast, StringComparison.Ordinal);

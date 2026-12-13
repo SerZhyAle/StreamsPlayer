@@ -81,6 +81,31 @@ try {
     }
     $run++
     if (@(Remove-StaleTestResults -Scratch (Join-Path $fixture 'absent')).Count -ne 0) { $failures++; Write-Host 'FAIL: a missing scratch folder removed something' }
+    # STRWIN-0330 (CHECK-VERDICT 0.14 A.5): a partial multi-project suite names the groups that ran.
+    $groupDir = Join-Path $fixture 'groups'
+    New-Item -ItemType Directory -Path $groupDir -Force | Out-Null
+    $okTrx = '<TestRun xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010"><ResultSummary outcome="Completed"><Counters total="2" executed="2" passed="2" failed="0"/></ResultSummary></TestRun>'
+    [System.IO.File]::WriteAllText((Join-Path $groupDir 'GroupA.trx'), $okTrx)
+    [System.IO.File]::WriteAllText((Join-Path $groupDir 'GroupB.trx'), $okTrx)
+    [System.IO.File]::WriteAllText((Join-Path $groupDir 'GroupC.trx'), $okTrx)
+    $allGroups = @('GroupA', 'GroupB', 'GroupC')
+    $full = Get-TestResultSummary -Directory $groupDir -ExpectedFiles 3 -RunnerExitCode 0 -ExpectedGroups $allGroups
+    $run++
+    if ($full.ExitCode -ne 0 -or $full.Partial -or (($full.RanGroups -join ',') -cne 'GroupA,GroupB,GroupC')) {
+        $failures++; Write-Host "FAIL: full groups => $($full | ConvertTo-Json -Compress)"
+    }
+    Remove-Item -LiteralPath (Join-Path $groupDir 'GroupC.trx')
+    $part = Get-TestResultSummary -Directory $groupDir -ExpectedFiles 3 -RunnerExitCode 0 -ExpectedGroups $allGroups
+    $run++
+    if ($part.ExitCode -ne 2 -or $part.Verdict -cne $words[2] -or -not $part.Partial -or (($part.RanGroups -join ',') -cne 'GroupA,GroupB')) {
+        $failures++; Write-Host "FAIL: partial groups => $($part | ConvertTo-Json -Compress)"
+    }
+    Remove-Item -LiteralPath (Join-Path $groupDir 'GroupA.trx'), (Join-Path $groupDir 'GroupB.trx')
+    $none = Get-TestResultSummary -Directory $groupDir -ExpectedFiles 3 -RunnerExitCode 0 -ExpectedGroups $allGroups
+    $run++
+    if ($none.ExitCode -ne 2 -or $none.Verdict -cne $words[2] -or -not $none.Partial -or @($none.RanGroups).Count -ne 0) {
+        $failures++; Write-Host "FAIL: empty groups => $($none | ConvertTo-Json -Compress)"
+    }
     $verdict = if ($failures) { 'FAIL' } else { 'PASS' }
     Write-Host "test-result-summary: $verdict run=$run skipped=0"
     $exitCode = if ($failures) { 1 } else { 0 }

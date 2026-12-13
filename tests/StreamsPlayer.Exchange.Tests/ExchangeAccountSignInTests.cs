@@ -592,19 +592,15 @@ public sealed partial class ExchangeLoopRecoveryTests
     }
 
     [Fact]
-    public async Task GuestEntries_AreBounded_AndADeviceThatCannotBeKeptIsRevoked()
+    public async Task GuestEntries_AreBoundedAtLeast16_AndRefusedBeforeEnroll()
     {
+        // DEVICE-EXCHANGE 1.19 item GH and 1.26 item GW: the bound is at least 16 entries and adding another
+        // entry at the bound is refused before any connection, password send, server-side enroll, or write.
+        Assert.True(ExchangeEntryLimits.MaximumGuestEntries >= 16);
         using var certificate = Certificate();
         using var scope = new TestDirectory();
-        var revoked = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var server = new ScriptedServer(certificate, async (_, tls, token) =>
-        {
-            using var enrollment = await ExchangeProtocol.ReadAsync(tls, false, token);
-            await EnrolledAs(tls, "guest", token);
-            using var frame = await ExchangeProtocol.ReadAsync(tls, true, token);
-            Assert.Equal("revoke", ExchangeProtocol.String(frame.RootElement, "type"));
-            revoked.SetResult(ExchangeProtocol.String(frame.RootElement, "deviceId")!);
-        });
+        await using var server = new ScriptedServer(certificate, (_, _, _) =>
+            throw new InvalidOperationException("Enroll must not connect to the server once the entry bound is reached."));
         var guests = new ExchangeGuestEntries(scope.Path);
         for (var index = 0; index < ExchangeEntryLimits.MaximumGuestEntries; index++)
         {
@@ -613,13 +609,15 @@ public sealed partial class ExchangeLoopRecoveryTests
         }
 
         var service = new ExchangeSourceService(scope.Path);
-        var freshId = service.Account.DeviceId;
         try
         {
+            Assert.True(service.IsEntryBoundReached("localhost", server.Port, "guest-login"));
+            Assert.False(service.IsEntryBoundReached("host0.test", 22022, "guest-0"));
+
             await service.EnrollAsync("localhost", server.Port, "guest-login", false, "Passw0rdTest".ToCharArray(),
                 ExchangeProtocol.Fingerprint(certificate.RawData));
             Assert.Equal("ExchangeGuestLimit", service.EnrollmentOutcomeKey);
-            Assert.Equal(freshId, await revoked.Task.WaitAsync(TimeSpan.FromSeconds(30)));
+            Assert.Equal(0, server.Connections);
             Assert.Equal(ExchangeEntryLimits.MaximumGuestEntries, service.Guests.Entries.Count);
             Assert.Null(service.Guests.Find("localhost", server.Port, "guest-login"));
         }
@@ -629,6 +627,79 @@ public sealed partial class ExchangeLoopRecoveryTests
         }
 
         server.ThrowIfScriptFailed();
+    }
+
+    [Fact]
+    public async Task GuestEntries_ReEnrollingExistingGuestAtBound_Succeeds()
+    {
+        using var certificate = Certificate();
+        using var scope = new TestDirectory();
+        await using var server = new ScriptedServer(certificate, async (_, tls, token) =>
+        {
+            using var enrollment = await ExchangeProtocol.ReadAsync(tls, false, token);
+            await EnrolledAs(tls, "guest", token);
+            try
+            {
+                using var frame = await ExchangeProtocol.ReadAsync(tls, true, token);
+            }
+            catch (EndOfStreamException)
+            {
+            }
+        });
+        var guests = new ExchangeGuestEntries(scope.Path);
+        var existingId = ExchangeProtocol.NewDeviceId();
+        guests.Upsert(new ExchangeAccount(existingId, "localhost", server.Port, "guest-0",
+            new string('g', 43), ExchangeProtocol.Fingerprint(certificate.RawData), true, false, null, true));
+        for (var index = 1; index < ExchangeEntryLimits.MaximumGuestEntries; index++)
+        {
+            guests.Upsert(new ExchangeAccount(ExchangeProtocol.NewDeviceId(), "host" + index + ".test", 22022, "guest-" + index,
+                new string('g', 43), ExchangeProtocol.Fingerprint([1]), true, false, null, true));
+        }
+
+        var service = new ExchangeSourceService(scope.Path);
+        try
+        {
+            await service.EnrollAsync("localhost", server.Port, "guest-0", false, "Passw0rdTest".ToCharArray(),
+                ExchangeProtocol.Fingerprint(certificate.RawData));
+            Assert.Null(service.EnrollmentOutcomeKey);
+            Assert.Equal("ExchangeGuestSignedIn", service.GuestOutcomeKey);
+            Assert.Equal(1, server.Connections);
+            Assert.Equal(ExchangeEntryLimits.MaximumGuestEntries, service.Guests.Entries.Count);
+            Assert.Equal(existingId, service.Guests.Find("localhost", server.Port, "guest-0")?.DeviceId);
+        }
+        finally
+        {
+            await service.StopAsync();
+        }
+
+        server.ThrowIfScriptFailed();
+    }
+
+    [Fact]
+    public void GuestEntries_LoadNeverTrimsEntriesAboveBound()
+    {
+        // DEVICE-EXCHANGE 1.19 item GH (and 9.3): a file holding more entries than the bound is never trimmed on load;
+        // only adding a new entry is refused, while updating or removing existing entries keeps the rest intact.
+        using var scope = new TestDirectory();
+        var count = ExchangeEntryLimits.MaximumGuestEntries + 2;
+        var seeded = Enumerable.Range(0, count).Select(index => new ExchangeAccount(
+            ExchangeProtocol.NewDeviceId(), "host" + index + ".test", 22022, "guest-" + index,
+            new string('g', 43), ExchangeProtocol.Fingerprint([1]), true, false, null, true)).ToArray();
+        var clear = JsonSerializer.SerializeToUtf8Bytes(new { Entries = seeded }, ExchangeProtocol.JsonOptions);
+        var protectedBytes = ProtectedData.Protect(clear, null, DataProtectionScope.CurrentUser);
+        File.WriteAllBytes(Path.Combine(scope.Path, "exchange-guests.bin"), protectedBytes);
+
+        var loaded = new ExchangeGuestEntries(scope.Path);
+        Assert.Equal(count, loaded.Entries.Count);
+        Assert.True(loaded.IsFull);
+        Assert.Throws<InvalidOperationException>(() => loaded.Upsert(new ExchangeAccount(
+            ExchangeProtocol.NewDeviceId(), "extra.test", 22022, "guest-extra",
+            new string('g', 43), ExchangeProtocol.Fingerprint([1]), true, false, null, true)));
+
+        loaded.Upsert(seeded[0] with { Token = NewToken });
+        var reloaded = new ExchangeGuestEntries(scope.Path);
+        Assert.Equal(count, reloaded.Entries.Count);
+        Assert.Equal(NewToken, reloaded.Find(seeded[0].Host, seeded[0].Port, seeded[0].Login)?.Token);
     }
 
     [Fact]

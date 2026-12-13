@@ -18,7 +18,8 @@ public sealed class CaptureFileNameTests
         { CaptureKind.StreamVideo, "BBC News", ".ts", "stream_video_260926_143015_BBC News.ts" },
         { CaptureKind.StreamVideo, "BBC News", null, "stream_video_260926_143015_BBC News.mp4" },
         { CaptureKind.StreamAudio, "Radio Paradise", ".aac", "stream_audio_260926_143015_Radio Paradise.aac" },
-        { CaptureKind.VideoFrame, null, null, "video_frame_260926_143015.jpg" }
+        { CaptureKind.VideoFrame, null, null, "video_frame_260926_143015.jpg" },
+        { CaptureKind.Screenshot, null, null, "screenshot_260926_143015.png" }
     };
 
     [Theory]

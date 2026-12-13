@@ -78,7 +78,12 @@ internal sealed partial class ExchangeSourceService
                 HandleCommandRequest(root, session);
                 return false;
             case ExchangeCommandFrames.ResultType:
-                // STRWIN-0303: this product is a target only and never awaits a command's answer.
+                // STRWIN-0341: as a target this product never awaits one; as a controller it matches the
+                // request it sent (item GC) - one with no request waiting is dropped with no answer.
+                HandleCommandResult(root);
+                return false;
+            case ExchangeBroadcastKeyframeHint.EnvelopeType:
+                HandleBroadcastKeyframeHintFrame(root);
                 return false;
             case "refused":
                 return HandleRefusedFrame(root);
@@ -155,6 +160,14 @@ internal sealed partial class ExchangeSourceService
         if (ExchangeCastResult.TryParse(root) is { } castResult)
         {
             CastResult?.Invoke(castResult);
+        }
+    }
+
+    private void HandleBroadcastKeyframeHintFrame(JsonElement root)
+    {
+        if (ExchangeBroadcastKeyframeHint.TryParse(root) is { } broadcastId)
+        {
+            BroadcastKeyframeHintReceived?.Invoke(broadcastId);
         }
     }
 

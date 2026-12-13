@@ -50,15 +50,51 @@ secrets/
 .vscode/
 .idea/
 
-# Generated spec-command wrappers (SP-0257). The sza plugin's register-spec-commands.ps1 writes these eight
-# forwarders into .claude/commands on each machine (forwards_to marker). They are per-install output, not product
-# documents: a registry entry for a file a clean checkout lacks fails the documentation gate, and build-local's
-# `git add --all` would otherwise commit them.
-/.claude/commands/sa.md
-/.claude/commands/sd.md
-/.claude/commands/sn.md
-/.claude/commands/sq.md
-/.claude/commands/spec-all.md
-/.claude/commands/spec-draft.md
-/.claude/commands/spec-next.md
-/.claude/commands/spec-quiz.md
+# Local-only workflow, agent, contract, registry and release-ledger files (REPO-LAYOUT 0.12 rule 8, RELEASE-LEDGER 0.3).
+# Public clones omit these; agents keep them on disk locally without tracking them in the public repository.
+/CLAUDE.md
+/AGENTS.md
+/GEMINI.md
+/.claude/
+/.agents/
+/.codex/
+/.gemini/
+/memory/
+/tasks/
+/docs/specifications/
+/DEV/
+/dev/
+/logs/
+/DOWNLOADS/
+/.secrets/
+/test_media/
+/spec-catalog*.jsonl
+/RELEASE_QUEUE*.md
+/RELEASE_READY.md
+/.sza-canon.json
+/.sza-profile.json
+/docs/contracts/
+/DOCUMENT_REGISTRY.jsonl
+/docs/DOCUMENT_REGISTRY.jsonl
+/docs/releases/
+/r[0-3smw].ps1
+/r[0-3smw].cmd
+/tools/harness.ps1
+
+# Local Store originals and maintainer audit material.
+/assets/store/
+/docs/agent/
+/docs/audits/
+/tools/audit/*.ps1
+/tools/r0.ps1
+
+# Retired release records. Current and future versions remain available to release CI.
+/release-verdicts/26.1001.0140.*
+/release-verdicts/26.1002.2330.*
+/release-verdicts/26.1003.0030.*
+/release-verdicts/26.1010.0106.*
+/release-verdicts/26.1025.1927.*
+/release-verdicts/26.1112.1622.*
+/release-verdicts/26.1117.1644.*
+/release-verdicts/26.1117.1838.*
+/release-verdicts/26.1127.1125.*

@@ -56,8 +56,10 @@ public partial class App
     {
         var starting = Enum.GetValues<BroadcastSource>().Where(Broadcast.IsStarting).ToArray();
         var running = Broadcast.Running;
+        var runningIds = Broadcast.RunningIds();
         var plan = AppBroadcastCommands.PlanStop(requestId, AppBroadcastCommands.SourceOf(parse.Options),
-            AppPlaybackCommands.IsTrue(parse.Options, "all"), [.. running.Union(starting)]);
+            AppBroadcastCommands.IdOf(parse.Options), AppPlaybackCommands.IsTrue(parse.Options, "all"),
+            [.. running.Union(starting)], runningIds);
         if (plan.Refusal is { } refusal)
         {
             return refusal;
@@ -82,6 +84,22 @@ public partial class App
         }
 
         return AppBroadcastCommands.Stopped(requestId, plan.Targets.Count);
+    }
+
+    private AppCommandResponse BroadcastListForCommand(string requestId) =>
+        AppBroadcastCommands.List(requestId, Broadcast.ActiveSnapshot());
+
+    private AppCommandResponse ExchangeStatusForCommand(string requestId)
+    {
+        var connected = Exchange.StatusKey == "ExchangeOnline";
+        var server = AppExchangeCommands.FormatServer(Exchange.Account.Host, Exchange.Account.Port);
+        var functions = AppExchangeCommands.EnabledFunctions(
+            Exchange.IsActive,
+            Exchange.Account.Guest,
+            Broadcast.Settings.Allowed,
+            RemoteTarget?.Settings.Listening == true,
+            Exchange.CanCast);
+        return AppExchangeCommands.Status(requestId, connected, server, Exchange.ConnectedSince, functions);
     }
 
     private AppCommandResponse Live(string requestId, BroadcastSource source, bool already)

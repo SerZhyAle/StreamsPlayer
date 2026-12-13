@@ -6,7 +6,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <title>Help - STREAMS Player settings</title>
-<link rel="icon" type="image/png" sizes="48x48" href="../product-48.png">
+<link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png">
 <script>
 (function () {
   try {
@@ -17,7 +17,11 @@
 })();
 </script>
 <link rel="stylesheet" href="../sza-kit.css">
+<link rel="stylesheet" href="../uikit/tokens.css">
+<link rel="stylesheet" href="../uikit/glyphs.css">
+<link rel="stylesheet" href="../uikit/sza-uikit.css">
 <link rel="stylesheet" href="../help.css">
+<script src="../uikit/sza-uikit.js" defer></script>
 </head>
 <body class="help">
 <main class="container">
@@ -40,7 +44,7 @@
   <p>The language of the interface, the colour theme, the size of the interface and how you point at it, the size of the channel tiles and the animated background. The search box and the Help button in the page header belong to every page.</p>
   <div class="elements">
     <details class="el" id="e-language">
-      <summary><span><span class="name">Language</span><span class="one">Chooses the language of the whole interface; it changes at once.</span></span></summary>
+      <summary><svg xmlns="http://www.w3.org/2000/svg" class="glyph" data-glyph="app.language" width="20" height="20" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M9 2a7 7 0 1 1 0 14a7 7 0 1 1 0-14zM9 4a5 5 0 1 0 0 10a5 5 0 1 0 0-10zM9 2a3 7 0 1 1 0 14a3 7 0 1 1 0-14zM9 4a1.25 5 0 1 0 0 10a1.25 5 0 1 0 0-10zM2 8h14v2H2zM16 14h6c.55 0 1 .45 1 1v5c0 .55-.45 1-1 1h-4l-2 2v-2c-.55 0-1-.45-1-1v-5c0-.55.45-1 1-1z" fill="currentColor"/></svg><span><span class="name">Language</span><span class="one">Chooses the language of the whole interface; it changes at once.</span></span></summary>
       <div class="full">
         <p>Switches the language of the application's windows, menus and messages. Each language is listed under its own name, and the change applies as soon as you pick one - there is nothing to restart.</p>
         <p>Under the list the window says that interface translations are machine-produced and have not been proofread by native speakers; the ten languages other than English, Russian and Ukrainian are machine-translated.</p>
@@ -51,7 +55,7 @@
       </div>
     </details>
     <details class="el" id="e-theme">
-      <summary><span><span class="name">Colour theme</span><span class="one">Light, dark, or follow the Windows appearance setting.</span></span></summary>
+      <summary><svg xmlns="http://www.w3.org/2000/svg" class="glyph" data-glyph="app.theme" width="20" height="20" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 22c5.52 0 10-4.48 10-10S17.52 2 12 2 2 6.48 2 12s4.48 10 10 10zm1-17.93c3.94.49 7 3.85 7 7.93s-3.05 7.44-7 7.93V4.07z" fill="currentColor"/></svg><span><span class="name">Colour theme</span><span class="one">Light, dark, or follow the Windows appearance setting.</span></span></summary>
       <div class="full">
         <p>Sets the colours of the application. <b>Follow system</b> uses the Windows appearance setting; <b>Light</b> and <b>Dark</b> stay as you chose them.</p>
         <dl class="facts">
@@ -101,10 +105,10 @@
       </div>
     </details>
     <details class="el" id="e-accepts-restricted-commands">
-      <summary><span><span class="name">Let other programs ask STREAMS Player to work with my files, screen, clipboard or the network</span><span class="one">Decides whether other programs may ask the app to read or write your data, beyond controlling it.</span></span></summary>
+      <summary><span><span class="name">Let other programs ask STREAMS Player to work with my files, screen, clipboard or the network</span><span class="one">Decides whether other programs may ask the app to read, write or send your data off this PC, beyond controlling it.</span></span></summary>
       <div class="full">
-        <p>Scripts, scheduled tasks and other programs can give the app commands on its command line, such as <b>StreamsPlayer.exe status</b>; <b>StreamsPlayer.exe commands</b> lists them. Showing and closing the app, playing, pausing, resuming and stopping streams, setting the volume, adding a stream and asking whether it is running always work. This switch decides the rest: commands that read your data, such as listing what is playing now, or write it, such as recording into a folder the caller names.</p>
-        <p>It is off until you turn it on, and only you can change it, here - no command can. While it is off, such a command is refused with a message that names this setting.</p>
+        <p>Scripts, scheduled tasks and other programs can give the app commands on its command line, such as <b>StreamsPlayerCli.exe status</b>; <b>StreamsPlayerCli.exe commands</b> lists them. Showing and closing the app, playing, pausing, resuming and stopping streams, setting the volume, adding a stream, stopping a broadcast and asking whether it is running always work. This switch decides the rest: commands that read your data, such as listing what is playing now, write it, such as recording into a folder the caller names, or send it off this PC, such as starting a broadcast of the microphone, system sound, screen or camera.</p>
+        <p>It is off until you turn it on, and only you can change it, here - no command can. While it is off, such a command is refused with a message that names this setting. Starting a broadcast also requires <a href="#e-broadcast-allow">Allow this PC to broadcast</a> on the Broadcasting page.</p>
         <dl class="facts">
           <dt>Why</dt><dd>Turn it on when a script of yours needs one of those commands.</dd>
           <dt>Next</dt><dd>The next command is answered by the new value.</dd>
@@ -117,7 +121,7 @@
         <p>Type a few letters of a setting's name or of its description. Each result names the setting and the page and group it lives in; choosing one switches to that page, opens the group, scrolls to the setting and puts the cursor in it. Searching never changes a value.</p>
         <p>The search covers the main settings of every page. A few controls, such as the broadcasting options, are not in it and are found on their page.</p>
         <dl class="facts">
-          <dt>Shortcut</dt><dd><kbd>Enter</kbd> opens the first result, <kbd>Down</kbd> moves into the list of results, and <kbd>Esc</kbd> clears the search; with nothing typed, <kbd>Esc</kbd> closes Settings.</dd>
+          <dt>Shortcut</dt><dd><kbd>Ctrl</kbd> + <kbd>F</kbd> focuses the search box and selects its text. <kbd>Enter</kbd> opens the first result, <kbd>Down</kbd> moves into the list of results, and <kbd>Esc</kbd> clears the search; with nothing typed, <kbd>Esc</kbd> closes Settings.</dd>
         </dl>
       </div>
     </details>
@@ -166,6 +170,15 @@
         </dl>
       </div>
     </details>
+    <details class="el" id="e-stream-preferences">
+      <summary><svg xmlns="http://www.w3.org/2000/svg" class="glyph" data-glyph="action.filter" width="20" height="20" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M4.25,5.61C6.27,8.2 10,13 10,13v6c0,0.55 0.45,1 1,1h2c0.55,0 1,-0.45 1,-1v-6s3.72,-4.8 5.74,-7.39c0.51,-0.66 0.04,-1.61 -0.79,-1.61H5.04c-0.83,0 -1.3,0.95 -0.79,1.61z" fill="currentColor"/></svg><span><span class="name">Preferred topics..</span><span class="one">Chooses the music genres and topics that appear first when sorting by preferences.</span></span></summary>
+      <div class="full">
+        <p>Opens the <b>Stream preferences</b> dialog where you can tick preferred music genres and other topics. When you save your choices, the main list switches to sorting by preferences so matching channels appear first.</p>
+        <dl class="facts">
+          <dt>Next</dt><dd>Your choices are saved immediately and the main list reorders at once.</dd>
+        </dl>
+      </div>
+    </details>
     <details class="el" id="e-import-catalog">
       <summary><svg xmlns="http://www.w3.org/2000/svg" class="glyph" data-glyph="action.import" width="20" height="20" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M19,9h-4V3H9v6H5l7,7 7,-7zM5,18v2h14v-2H5z" fill="currentColor"/></svg><span><span class="name">Import catalog archive…</span><span class="one">Adds the channels of a stream-catalog.zip archive you already have on this computer.</span></span></summary>
       <div class="full">
@@ -210,6 +223,18 @@
         <dl class="facts">
           <dt>Next</dt><dd>The channel list shrinks at once, and the main window says how many channels were removed.</dd>
           <dt>Undo</dt><dd>The question defaults to No. The deletion cannot be undone; to get the channels back, import the archive again.</dd>
+        </dl>
+      </div>
+    </details>
+    <details class="el" id="e-clear-broadcast-database">
+      <summary><svg xmlns="http://www.w3.org/2000/svg" class="glyph" data-glyph="action.delete" width="20" height="20" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M6,19c0,1.1 0.9,2 2,2h8c1.1,0 2,-0.9 2,-2L18,7H6v12ZM19,4h-3.5l-1,-1h-5l-1,1H5v2h14V4Z" fill="currentColor"/></svg><span><span class="name">Clear broadcast database</span><span class="one">Deletes every channel, collection, listening history entry, and hidden channel while keeping application settings.</span></span></summary>
+      <div class="full">
+        <p>Clears the entire broadcast database: downloaded catalog channels, imported catalog channels, M3U/file-imported channels, and channels you added yourself, together with all collections, listening history, hidden channels, and catalog icon atlases.</p>
+        <p>Application settings (language, theme, playback backend, capture folders, exchange and remote-control settings) stay untouched. If the database is already empty, the app says so; otherwise it asks first, showing the counts.</p>
+        <dl class="facts">
+          <dt>Why</dt><dd>For a full reset of your broadcast library without losing your application preferences.</dd>
+          <dt>Next</dt><dd>The channel list, collections, and history clear at once, and the main window reports how many channels were removed.</dd>
+          <dt>Undo</dt><dd>The question defaults to No. Clearing the database cannot be undone; export your channels first if you want a backup.</dd>
         </dl>
       </div>
     </details>
@@ -322,7 +347,7 @@
     <details class="el" id="e-video-engine">
       <summary><span><span class="name">Video and RTSP playback engine</span><span class="one">Chooses the engine that plays video and RTSP: VLC, or FlyleafLib as a fallback.</span></span></summary>
       <div class="full">
-        <p><b>VLC (default)</b> is the proven engine. <b>FlyleafLib (experimental)</b> is worth trying only when one particular video or RTSP stream misbehaves under VLC. The choice applies to the next player you open.</p>
+        <p><b>VLC (default)</b> is the proven engine. <b>FlyleafLib</b> is worth trying only when one particular video or RTSP stream misbehaves under VLC. The choice applies to the next player you open.</p>
         <p>FlyleafLib needs extra components that do not ship with the app. If you choose it without them, the app explains and asks whether to go on; <b>Cancel</b> returns the choice to VLC, while OK keeps it and players keep opening on VLC until the components are downloaded. The line under the list says whether they are installed.</p>
         <dl class="facts">
           <dt>Undo</dt><dd>Choose VLC again.</dd>
@@ -383,7 +408,7 @@
   </section>
   <section id="files">
   <h3>Files</h3>
-  <p>The folders for saved video frames, video recordings and radio recordings.</p>
+  <p>The folders for saved video frames, video recordings, radio recordings and screenshots.</p>
   <div class="elements">
     <details class="el" id="e-frames-folder">
       <summary><span><span class="name">Frames folder</span><span class="one">Where saved video frames and log archives go.</span></span></summary>
@@ -413,6 +438,16 @@
         <dl class="facts">
           <dt>Next</dt><dd>A folder you choose is used at once.</dd>
           <dt>Undo</dt><dd><b>Use the default folder</b> goes back to the default; recordings already saved stay where they are.</dd>
+        </dl>
+      </div>
+    </details>
+    <details class="el" id="e-screenshot-folder">
+      <summary><span><span class="name">Screenshots folder</span><span class="one">Where screenshots taken by a command go.</span></span></summary>
+      <div class="full">
+        <p>Works like <a href="#e-frames-folder">Frames folder</a>. With no folder chosen, screenshots go to the Screenshots folder in Pictures. A screenshot is taken only when a command asks for one, from the command line of this PC or from another device you allowed in External control. If no chosen or default folder takes the file, it goes to Downloads.</p>
+        <dl class="facts">
+          <dt>Next</dt><dd>A folder you choose is used at once.</dd>
+          <dt>Undo</dt><dd><b>Use the default folder</b> goes back to the default; screenshots already saved stay where they are.</dd>
         </dl>
       </div>
     </details>
@@ -475,9 +510,9 @@
       </div>
     </details>
     <details class="el" id="e-exchange-details">
-      <summary><span><span class="name">Details: server address and port</span><span class="one">A collapsed block holding the server's address and port.</span></span></summary>
+      <summary><span><span class="name">Connection details</span><span class="one">A collapsed block holding connection details and verification codes.</span></span></summary>
       <div class="full">
-        <p>It is closed by default because a connection string fills it in for you. Open it to type the server by hand or to check what a string put there; the certificate fingerprint a string named is shown here too. If you press <b>Sign in</b> with the address or port missing, the block opens by itself.</p>
+        <p>It is closed by default because a connection string fills it in for you. Open it to enter a server by hand or inspect what a string filled in; any imported or pending server check codes and failure codes are shown here too. If you press <b>Sign in</b> with the server details missing, the block opens by itself.</p>
         <p>A signed-out message gives the next step. Open Details to see its failure code.</p>
       </div>
     </details>
@@ -507,7 +542,7 @@
       </div>
     </details>
     <details class="el" id="e-exchange-method">
-      <summary><span><span class="name">Pairing code</span><span class="one">Chooses whether the box beside it takes a password or a pairing code.</span></span></summary>
+      <summary><span><span class="name">Sign-in method</span><span class="one">Chooses whether the box beside it takes a password or a pairing code.</span></span></summary>
       <div class="full">
         <p>The list has two choices, <b>Password</b> and <b>Pairing code</b>. Pick <b>Pairing code</b> when what you have is a pairing code instead of a password; <b>Sign in</b> then sends it as one.</p>
       </div>
@@ -578,17 +613,17 @@
       </div>
     </details>
     <details class="el" id="e-exchange-trust">
-      <summary><svg xmlns="http://www.w3.org/2000/svg" class="glyph" data-glyph="action.confirm" width="20" height="20" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M9,16.17L4.83,12l-1.42,1.41L9,19 21,7l-1.41,-1.41z" fill="currentColor"/></svg><span><span class="name">Replace certificate pin</span><span class="one">Accepts a changed server certificate after you have compared the fingerprints.</span></span></summary>
+      <summary><svg xmlns="http://www.w3.org/2000/svg" class="glyph" data-glyph="action.confirm" width="20" height="20" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M9,16.17L4.83,12l-1.42,1.41L9,19 21,7l-1.41,-1.41z" fill="currentColor"/></svg><span><span class="name">Trust new server</span><span class="one">Confirms a changed server identity after you review the details.</span></span></summary>
       <div class="full">
-        <p>Shown only while this PC is signed in and the server presents a certificate different from the one remembered. The button asks whether to trust the new certificate, showing the previous fingerprint beside the new one; the question defaults to No.</p>
-        <p>The line under the buttons shows the same two fingerprints while the choice is open. A changed certificate may be a routine renewal or a different server answering, so compare them with the ones you were given.</p>
+        <p>Shown only while this PC is signed in and the server does not match the one remembered before. Pressing the button asks whether to continue, with the previous and new verification check codes available under Details; the question defaults to No.</p>
+        <p>The same check codes are also shown inside <a href="#e-exchange-details">Connection details</a> while the choice is open. A change may be a routine server reinstall or a different server answering, so check with whoever runs the server before accepting.</p>
         <dl class="facts">
-          <dt>Undo</dt><dd>Declining keeps the remembered certificate and changes nothing. Accepting replaces it with the new one.</dd>
+          <dt>Undo</dt><dd>Declining keeps the previous server trust and changes nothing. Accepting replaces it with the new one.</dd>
         </dl>
       </div>
     </details>
     <details class="el" id="e-remote-entry">
-      <summary><span><span class="name">Open External control</span><span class="one">Opens the window where you choose devices, answer requests and read the log.</span></span></summary>
+      <summary><svg xmlns="http://www.w3.org/2000/svg" class="glyph" data-glyph="nav.open-external" width="20" height="20" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M19,19H5V5h7V3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2v-7h-2v7zM14,3v2h3.59l-9.83,9.83 1.41,1.41L19,6.41V10h2V3h-7z" fill="currentColor"/></svg><span><span class="name">Open External control</span><span class="one">Opens the window where you choose devices, answer requests and read the log.</span></span></summary>
       <div class="full">
         <p>Turn listening on here to open External control at the device list. You can open it with listening off or before you sign in.</p>
       </div>
@@ -652,7 +687,7 @@
   <p>Allow broadcasting from this PC and set its network access, quality and link password. Starting, watching, sharing and stopping a source happens in the Broadcast window, which the button on this page opens. The page shows no per-source controls and no result of a start: the window shows each source's state and, for a refused start, the reason.</p>
   <div class="elements">
     <details class="el" id="e-broadcast-guide">
-      <summary><span><span class="name">Media exchange</span><span class="one">Opens the live-broadcast page of the media-exchange guide in your browser.</span></span></summary>
+      <summary><svg xmlns="http://www.w3.org/2000/svg" class="glyph" data-glyph="nav.open-external" width="20" height="20" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M19,19H5V5h7V3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2v-7h-2v7zM14,3v2h3.59l-9.83,9.83 1.41,1.41L19,6.41V10h2V3h-7z" fill="currentColor"/></svg><span><span class="name">Media exchange</span><span class="one">Opens the live-broadcast page of the media-exchange guide in your browser.</span></span></summary>
       <div class="full">
         <p>Opens the guide's page about live broadcasts, in Russian or Ukrainian when the interface is in one of them and in English otherwise. The About page has a link to the guide's start page under the same name.</p>
       </div>
@@ -765,56 +800,56 @@
   <p>The app's name, version, author and licence, links to the instructions, the source code, the website, the privacy policy and the media-exchange guide, and the command that prepares a log archive for the author. If Windows cannot open a link, a message says so.</p>
   <div class="elements">
     <details class="el" id="e-licence">
-      <summary><span><span class="name">MIT Licence</span><span class="one">Opens the licence text in your browser.</span></span></summary>
+      <summary><svg xmlns="http://www.w3.org/2000/svg" class="glyph" data-glyph="nav.open-external" width="20" height="20" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M19,19H5V5h7V3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2v-7h-2v7zM14,3v2h3.59l-9.83,9.83 1.41,1.41L19,6.41V10h2V3h-7z" fill="currentColor"/></svg><span><span class="name">MIT Licence</span><span class="one">Opens the licence text in your browser.</span></span></summary>
       <div class="full">
         <p>The row names the licence the app is released under; the button opens its text on GitHub.</p>
       </div>
     </details>
     <details class="el" id="e-instructions">
-      <summary><span><span class="name">Instructions</span><span class="one">Opens the instructions (README) on GitHub in your interface language.</span></span></summary>
+      <summary><svg xmlns="http://www.w3.org/2000/svg" class="glyph" data-glyph="nav.open-external" width="20" height="20" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M19,19H5V5h7V3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2v-7h-2v7zM14,3v2h3.59l-9.83,9.83 1.41,1.41L19,6.41V10h2V3h-7z" fill="currentColor"/></svg><span><span class="name">Instructions</span><span class="one">Opens the instructions (README) on GitHub in your interface language.</span></span></summary>
       <div class="full">
         <p>Opens the README on GitHub: the Russian one when the interface is Russian, the Ukrainian one when it is Ukrainian, and the English one for every other language.</p>
       </div>
     </details>
     <details class="el" id="e-source-code">
-      <summary><span><span class="name">Source code</span><span class="one">Opens the project's source code on GitHub.</span></span></summary>
+      <summary><svg xmlns="http://www.w3.org/2000/svg" class="glyph" data-glyph="nav.open-external" width="20" height="20" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M19,19H5V5h7V3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2v-7h-2v7zM14,3v2h3.59l-9.83,9.83 1.41,1.41L19,6.41V10h2V3h-7z" fill="currentColor"/></svg><span><span class="name">Source code</span><span class="one">Opens the project's source code on GitHub.</span></span></summary>
       <div class="full">
         <p>Opens the repository of the app on GitHub in your web browser.</p>
       </div>
     </details>
     <details class="el" id="e-website">
-      <summary><span><span class="name">Website</span><span class="one">Opens the app's website.</span></span></summary>
+      <summary><svg xmlns="http://www.w3.org/2000/svg" class="glyph" data-glyph="nav.open-external" width="20" height="20" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M19,19H5V5h7V3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2v-7h-2v7zM14,3v2h3.59l-9.83,9.83 1.41,1.41L19,6.41V10h2V3h-7z" fill="currentColor"/></svg><span><span class="name">Website</span><span class="one">Opens the app's website.</span></span></summary>
       <div class="full">
         <p>Opens the product website in your web browser.</p>
       </div>
     </details>
     <details class="el" id="e-privacy-policy">
-      <summary><span><span class="name">Privacy</span><span class="one">Opens the privacy policy on the app's website.</span></span></summary>
+      <summary><svg xmlns="http://www.w3.org/2000/svg" class="glyph" data-glyph="nav.open-external" width="20" height="20" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M19,19H5V5h7V3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2v-7h-2v7zM14,3v2h3.59l-9.83,9.83 1.41,1.41L19,6.41V10h2V3h-7z" fill="currentColor"/></svg><span><span class="name">Privacy</span><span class="one">Opens the privacy policy on the app's website.</span></span></summary>
       <div class="full">
         <p>Opens the privacy page of the product website in your web browser.</p>
       </div>
     </details>
     <details class="el" id="e-media-exchange">
-      <summary><span><span class="name">Media exchange</span><span class="one">Opens the start page of the media-exchange guide.</span></span></summary>
+      <summary><svg xmlns="http://www.w3.org/2000/svg" class="glyph" data-glyph="nav.open-external" width="20" height="20" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M19,19H5V5h7V3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2v-7h-2v7zM14,3v2h3.59l-9.83,9.83 1.41,1.41L19,6.41V10h2V3h-7z" fill="currentColor"/></svg><span><span class="name">Media exchange</span><span class="one">Opens the start page of the media-exchange guide.</span></span></summary>
       <div class="full">
         <p>Opens the guide to exchanging media between your devices, hosted on the Fast Media Sorter site, in Russian or Ukrainian when the interface is in one of them and in English otherwise.</p>
       </div>
     </details>
     <details class="el" id="e-author-page">
-      <summary><span><span class="name">Author page</span><span class="one">Opens the author's profile on GitHub.</span></span></summary>
+      <summary><svg xmlns="http://www.w3.org/2000/svg" class="glyph" data-glyph="nav.open-external" width="20" height="20" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M19,19H5V5h7V3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2v-7h-2v7zM14,3v2h3.59l-9.83,9.83 1.41,1.41L19,6.41V10h2V3h-7z" fill="currentColor"/></svg><span><span class="name">Author page</span><span class="one">Opens the author's website (https://sza.od.ua).</span></span></summary>
       <div class="full">
-        <p>Opens the GitHub profile of SerZhyAle, the author of the app, in your web browser.</p>
+        <p>Opens the website of Serhii Zhyhunenko (https://sza.od.ua), the author of the app, in your web browser.</p>
       </div>
     </details>
     <details class="el" id="e-send-logs">
-      <summary><svg xmlns="http://www.w3.org/2000/svg" class="glyph" data-glyph="action.email" width="20" height="20" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M20,4H4c-1.1,0 -1.99,0.9 -1.99,2L2,18c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V6c0,-1.1 -0.9,-2 -2,-2zM20,8l-8,5 -8,-5V6l8,5 8,-5v2z" fill="currentColor"/></svg><span><span class="name">Send logs to the author</span><span class="one">Packs the diagnostic logs into an archive and opens your mail program with a message to the author.</span></span></summary>
+      <summary><svg xmlns="http://www.w3.org/2000/svg" class="glyph" data-glyph="action.email" width="20" height="20" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M20,4H4c-1.1,0 -1.99,0.9 -1.99,2L2,18c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V6c0,-1.1 -0.9,-2 -2,-2zM20,8l-8,5 -8,-5V6l8,5 8,-5v2z" fill="currentColor"/></svg><span><span class="name">Send logs to the author</span><span class="one">Packs the redacted diagnostic logs into a temporary archive, lets you review it, and then hands it to your mail program.</span></span></summary>
       <div class="full">
-        <p>The archive holds the diagnostic logs of the last ten sessions plus a short summary of your app version, Windows version and settings. The logs name the streams that were played. It is saved in the frames folder you set on the Files page, or in Downloads when none is set.</p>
-        <p>Nothing is sent automatically. Your mail program opens with the message prepared, a window shows where the archive is, and you attach the archive and press Send yourself. If Windows has no mail program, a message gives the archive's path so you can send it by hand.</p>
+        <p>The archive holds the redacted diagnostic logs of the last ten sessions plus a short count-only summary of your app version, Windows version and settings. Passwords, tokens, private keys and your Windows user folder are removed before you see the review window; the logs still name the streams that were played.</p>
+        <p>No mail program opens until you review the archive filename, byte size, entry statuses and redacted preview and confirm. After confirmation, the app tries your native mail composer with the archive attached. If that is unavailable, it saves the archive to your frames folder (or Downloads), copies it to the clipboard, reveals it in its folder, and opens a prepared message only when Windows has a registered mail handler.</p>
         <dl class="facts">
           <dt>Why</dt><dd>For a problem that is hard to describe: the logs show what the app was doing.</dd>
-          <dt>Next</dt><dd>The archive is created, then your mail program opens with the message prepared.</dd>
-          <dt>Undo</dt><dd>Nothing leaves your computer until you send the message yourself; the archive stays in its folder and can be deleted.</dd>
+          <dt>Next</dt><dd>A review window opens first so you can inspect the redacted archive before continuing to mail.</dd>
+          <dt>Undo</dt><dd>Cancelling the review or the mail composer discards the temporary archive without touching previously saved files; nothing leaves your computer until you send the message yourself.</dd>
         </dl>
       </div>
     </details>
@@ -828,7 +863,11 @@
     <li><a href="first-run.html"><b>Where should the channel list come from?</b><span class="pill">Window</span><small>The question about the channel list asked on the first start; the built-in list here is the same answer.</small></a></li>
     <li><a href="broadcasts.html"><b>My broadcasts</b><span class="pill">Window</span><small>The live broadcasts list, which opens after a successful sign-in here.</small></a></li>
     <li><a href="exchange-diagnosis.html"><b>Connection check</b><span class="pill">Window</span><small>The window that Check the connection opens.</small></a></li>
-    <li><a href="https://serzhyale.github.io/StreamsPlayer/index.html#use"><b>How to use</b><span class="pill gold">Site</span><small>The whole task, from the first start to your own playlists.</small></a></li>
+    <li><a href="https://serzhyale.github.io/StreamsPlayer/guide.html#first-run"><b>First run</b><span class="pill gold">Guide</span><small>First-run catalog copy and manual catalog refresh.</small></a></li>
+    <li><a href="https://serzhyale.github.io/StreamsPlayer/guide.html#play"><b>Pick, play or receive a broadcast</b><span class="pill gold">Guide</span><small>Playback options and resuming on startup.</small></a></li>
+    <li><a href="https://serzhyale.github.io/StreamsPlayer/guide.html#command-line"><b>The command line</b><span class="pill gold">Guide</span><small>The risk switch for external commands from other programs.</small></a></li>
+    <li><a href="https://serzhyale.github.io/StreamsPlayer/guide.html#exchange"><b>Exchange media between your devices</b><span class="pill gold">Guide</span><small>Connecting your devices through an exchange server.</small></a></li>
+    <li><a href="https://serzhyale.github.io/StreamsPlayer/guide.html#logs"><b>Report a problem with the logs</b><span class="pill gold">Guide</span><small>Packing and sending redacted diagnostic logs.</small></a></li>
     <li><a href="https://serzhyale.github.io/StreamsPlayer/support.html"><b>Support</b><span class="pill gold">Site</span><small>How to report a problem and what to send.</small></a></li>
     <li><a href="https://serzhyale.github.io/StreamsPlayer/privacy.html"><b>Privacy</b><span class="pill gold">Site</span><small>What stays on your computer and what goes over the network.</small></a></li>
     <li><a href="https://serzhyale.github.io/FastMediaSorter_mob_v2/docs/media-exchange-portal/account-deletion.html"><b>How to delete an account</b><span class="pill gold">Guide</span><small>Where an account is deleted; this program offers no way to.</small></a></li>

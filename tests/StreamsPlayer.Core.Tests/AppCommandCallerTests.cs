@@ -184,6 +184,7 @@ public sealed class AppCommandCallerTests
         var list = AppCommandCaller.CommandList(manifest, "Tool.exe");
 
         Assert.All(manifest.Commands, command => Assert.Contains(command.Summary, list, StringComparison.Ordinal));
+        Assert.Contains(AppCommandMessages.AuthorLine, list, StringComparison.Ordinal);
         Assert.EndsWith("Run \"Tool.exe commands --json\" for the manifest itself.", list, StringComparison.Ordinal);
     }
 

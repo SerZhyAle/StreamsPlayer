@@ -375,6 +375,99 @@ public partial class MainWindow
                 AppPlaybackMessages.NoRadioToResume);
     }
 
+    /// <summary>Whether a verb that opens or steps a stream has to wait: the same guard <c>play</c> starts with.</summary>
+    private bool IsNotReadyToPlayForCommand => !_preferencesLoaded || _busy || _catalogStateUnreadable || _shuttingDown;
+
+    /// <summary>
+    /// STRWIN-0342, <c>playback toggle</c>: the transport button - pauses the radio that plays, or restarts the paused one
+    /// at the live edge and waits for its first sound.
+    /// </summary>
+    internal async Task<AppCommandResponse> ToggleForCommandAsync(
+        string requestId, AppCommandEntry entry, CancellationToken cancellationToken)
+    {
+        if (IsNotReadyToPlayForCommand)
+        {
+            return AppCommandResponse.Busy(requestId, AppCommandMessages.Busy);
+        }
+
+        if (_playingAudio is { } playing)
+        {
+            var channelId = playing.Channel.Id;
+            PauseAudio();
+            return AppPlaybackCommands.PausedByToggle(requestId, channelId);
+        }
+
+        return PausedAudioChannel is { } paused
+            ? AppPlaybackCommands.Resumed(await PlayAndWaitAsync(requestId, entry, paused, background: true, cancellationToken))
+            : AppCommandResponse.Failed(requestId, AppCommandReason.TargetMissing, AppCommandExit.NotReady,
+                AppPlaybackMessages.NothingToToggle);
+    }
+
+    /// <summary>
+    /// STRWIN-0342, <c>playback next|previous</c>: the station the compact panel's arrows and the media keys would go to,
+    /// opened through the command's own quiet play, so it never meets a dialog, and waited for. The answer names no
+    /// title: the caller named no channel.
+    /// </summary>
+    internal async Task<AppCommandResponse> StepForCommandAsync(
+        string requestId, AppCommandEntry entry, bool forward, CancellationToken cancellationToken)
+    {
+        if (IsNotReadyToPlayForCommand)
+        {
+            return AppCommandResponse.Busy(requestId, AppCommandMessages.Busy);
+        }
+
+        if (_audioNavOrder.Count == 0 || (_playingAudio is null && _audioPausedChannelId is null))
+        {
+            return AppCommandResponse.Failed(requestId, AppCommandReason.TargetMissing, AppCommandExit.NotReady,
+                AppPlaybackMessages.NoStationList);
+        }
+
+        var current = CurrentAudioNavIndex();
+        var hidden = BuildHiddenIdentitySet();
+        var target = forward
+            ? LivePlaybackNavigation.NextAvailable(current, _audioNavOrder.Count, index => IsAudioNavEntryAvailable(index, hidden))
+            : LivePlaybackNavigation.PreviousAvailable(current, index => IsAudioNavEntryAvailable(index, hidden));
+        if (target is not int step || ChannelById(_audioNavOrder[step]) is not { } channel)
+        {
+            return AppCommandResponse.Failed(requestId, AppCommandReason.TargetMissing, AppCommandExit.NotReady,
+                forward ? AppPlaybackMessages.NoNextStation : AppPlaybackMessages.NoPreviousStation);
+        }
+
+        return AppPlaybackCommands.Resumed(await PlayAndWaitAsync(requestId, entry, channel, background: true, cancellationToken));
+    }
+
+    /// <summary>
+    /// STRWIN-0342, <c>open file</c>: the <c>.spres</c> document at <c>--path</c>, imported and played as <c>play --file</c>
+    /// does. A path another device named is used exactly as sent and held to <see cref="RemoteResourcePath"/>: its
+    /// spelling was judged before anybody was asked, and where it lies is judged here, on the disk.
+    /// </summary>
+    internal async Task<AppCommandResponse> OpenFileForCommandAsync(
+        string requestId, AppCommandParse parse, AppCommandRequest request, bool remote, CancellationToken cancellationToken)
+    {
+        if (IsNotReadyToPlayForCommand)
+        {
+            return AppCommandResponse.Busy(requestId, AppCommandMessages.Busy);
+        }
+
+        var named = parse.Value(AppPlaybackCommands.OpenFileOption)!;
+        if (remote && await Task.Run(() => RemoteResourcePath.Problem(named) ?? RemoteResourcePath.LocationProblem(named)) is { } unsafePath)
+        {
+            _log.Event("REFUSE", "op=open_file", "reason=path");
+            return AppCommandResponse.Refused(requestId, AppCommandReason.BadArgument, AppCommandExit.Usage, unsafePath);
+        }
+
+        var launch = AppPlaybackCommands.ToLaunchRequest(
+            new Dictionary<string, IReadOnlyList<string>> { ["file"] = [named] }, remote ? null : request.WorkingDir);
+        var (channel, refusal) = await ImportFileForCommandAsync(requestId, launch.File!);
+        if (channel is null)
+        {
+            return refusal ?? AppCommandResponse.Failed(requestId, AppCommandReason.Error, AppCommandExit.Failed, AppCommandMessages.Failed);
+        }
+
+        return await PlayAndWaitAsync(requestId, parse.Entry!, channel, AppPlaybackCommands.IsTrue(parse.Options, "background"),
+            cancellationToken);
+    }
+
     /// <summary><c>playback status</c>: what is open, with no address in it.</summary>
     internal AppCommandResponse StatusForCommand(string requestId)
     {

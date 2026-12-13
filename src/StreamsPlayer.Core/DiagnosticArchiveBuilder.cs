@@ -84,6 +84,105 @@ public static class DiagnosticArchiveBuilder
         }
     }
 
+    /// <summary>
+    /// Builds a staged diagnostic archive and its entry inventory for pre-send review
+    /// (DIAGNOSTIC-REPORT 0.16 invariant 1). Unlike <see cref="Build"/>, an individual log that cannot be
+    /// opened is recorded as <see cref="DiagnosticArchiveEntryStatus.Unreadable"/> so the remaining logs and
+    /// environment summary can still be inspected and sent.
+    /// </summary>
+    public static DiagnosticArchivePackage BuildForReview(
+        string stateDirectory,
+        string stagingDirectory,
+        string summaryText,
+        DateTimeOffset utcNow,
+        DiagnosticPathRedactor? paths = null)
+    {
+        paths ??= DiagnosticPathRedactor.ForCurrentUser(stateDirectory);
+        Directory.CreateDirectory(stagingDirectory);
+        var temporaryPath = Path.Combine(stagingDirectory, $".{ArchivePrefix}{Guid.NewGuid():N}.tmp");
+        var entries = new List<DiagnosticArchiveEntryInfo>();
+        try
+        {
+            using (var stream = new FileStream(
+                       temporaryPath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None,
+                       bufferSize: 4096, FileOptions.WriteThrough))
+            using (var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: false))
+            {
+                foreach (var log in DiagnosticLogFiles.ExistingLogs(stateDirectory))
+                {
+                    entries.Add(TryAddLogForReview(archive, log, paths));
+                }
+
+                AddText(archive, SummaryEntryName, summaryText);
+                entries.Add(new DiagnosticArchiveEntryInfo(
+                    SummaryEntryName,
+                    LogEncoding.GetByteCount(summaryText),
+                    DiagnosticArchiveEntryStatus.Included));
+            }
+
+            var archivePath = MoveToUniqueArchivePath(temporaryPath, stagingDirectory, utcNow);
+            return new DiagnosticArchivePackage(
+                archivePath,
+                Path.GetFileName(archivePath),
+                new FileInfo(archivePath).Length,
+                entries);
+        }
+        catch
+        {
+            TryDeleteTemporaryFile(temporaryPath);
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Copies a reviewed temporary archive into the user's persistent output folder under a unique name
+    /// without touching existing saved files, then removes the temporary copy.
+    /// </summary>
+    public static string PromoteToOutputFolder(
+        string stagedArchivePath,
+        string outputDirectory,
+        DateTimeOffset utcNow)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(stagedArchivePath);
+        ArgumentException.ThrowIfNullOrWhiteSpace(outputDirectory);
+        Directory.CreateDirectory(outputDirectory);
+        var tempCopy = Path.Combine(outputDirectory, $".{ArchivePrefix}{Guid.NewGuid():N}.tmp");
+        try
+        {
+            File.Copy(stagedArchivePath, tempCopy, overwrite: false);
+            var destination = MoveToUniqueArchivePath(tempCopy, outputDirectory, utcNow);
+            TryDiscardTemporaryArchive(stagedArchivePath);
+            return destination;
+        }
+        catch
+        {
+            TryDeleteTemporaryFile(tempCopy);
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Discards a temporary staged archive on review or composer cancellation (DIAGNOSTIC-REPORT 0.16 invariant 4).
+    /// Returns true when the file was removed or was already absent.
+    /// </summary>
+    public static bool TryDiscardTemporaryArchive(string? archivePath)
+    {
+        if (string.IsNullOrWhiteSpace(archivePath) || !File.Exists(archivePath))
+        {
+            return true;
+        }
+
+        try
+        {
+            File.Delete(archivePath);
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     private static string MoveToUniqueArchivePath(string temporaryPath, string outputDirectory, DateTimeOffset utcNow)
     {
         var stem = $"{ArchivePrefix}{utcNow.ToUniversalTime().ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)}";
@@ -144,6 +243,57 @@ public static class DiagnosticArchiveBuilder
         var marker = LogEncoding.GetBytes("[Diag] LOG OMITTED | reason=oversized_untrusted | source_bytes=" +
             sourceBytes.ToString(CultureInfo.InvariantCulture) + "\r\n");
         entry.Write(marker, 0, marker.Length);
+    }
+
+    private static DiagnosticArchiveEntryInfo TryAddLogForReview(
+        ZipArchive archive,
+        string path,
+        DiagnosticPathRedactor paths)
+    {
+        var name = Path.GetFileName(path);
+        byte[] rawBytes;
+        long sourceBytes;
+        try
+        {
+            using var source = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            sourceBytes = source.Length;
+            if (sourceBytes > MaxLogBytes)
+            {
+                var marker = LogEncoding.GetBytes("[Diag] LOG OMITTED | reason=oversized_untrusted | source_bytes=" +
+                    sourceBytes.ToString(CultureInfo.InvariantCulture) + "\r\n");
+                using var omittedEntry = archive.CreateEntry(name, CompressionLevel.Optimal).Open();
+                omittedEntry.Write(marker, 0, marker.Length);
+                return new DiagnosticArchiveEntryInfo(name, marker.Length, DiagnosticArchiveEntryStatus.Omitted, "oversized_untrusted");
+            }
+
+            rawBytes = ReadAt(source, 0, sourceBytes);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return new DiagnosticArchiveEntryInfo(name, 0, DiagnosticArchiveEntryStatus.Unreadable, exception.GetType().Name);
+        }
+
+        var redacted = RedactLog(
+            rawBytes,
+            text => paths.Redact(ExchangeDiagnosticRedactor.Redact(CatalogUrlIdentity.RedactText(DiagnosticValueRedactor.Redact(text)))));
+        using (var entry = archive.CreateEntry(name, CompressionLevel.Optimal).Open())
+        {
+            entry.Write(redacted, 0, redacted.Length);
+        }
+
+        var redactedText = LogEncoding.GetString(redacted);
+        if (redactedText.StartsWith("[Diag] LOG OMITTED |", StringComparison.Ordinal))
+        {
+            return new DiagnosticArchiveEntryInfo(name, redacted.Length, DiagnosticArchiveEntryStatus.Omitted, "redaction_timeout");
+        }
+
+        if (redactedText.Contains("[Diag] LOG COMPACTED |", StringComparison.Ordinal) ||
+            redactedText.Contains("[Diag] LOG TRUNCATED |", StringComparison.Ordinal))
+        {
+            return new DiagnosticArchiveEntryInfo(name, redacted.Length, DiagnosticArchiveEntryStatus.Truncated, "compacted");
+        }
+
+        return new DiagnosticArchiveEntryInfo(name, redacted.Length, DiagnosticArchiveEntryStatus.Included);
     }
 
     /// <summary>

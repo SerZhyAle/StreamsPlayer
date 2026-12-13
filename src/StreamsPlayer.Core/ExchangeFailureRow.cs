@@ -113,6 +113,13 @@ public static class ExchangeFailureRows
     public static readonly ExchangeFailureRow CertificateChanged = new("certificate-changed", ExchangeFailureKind.Local,
         ExchangeDiagnosisStep.Certificate, false, "ExchangeCertificateChanged");
 
+    /// <summary>
+    /// DEVICE-EXCHANGE 1.34 item HQ: a connection string's <c>fp</c> is not the leaf's and no entry of that server is
+    /// held. Nothing is pinned and no trust action stands beside it; <see cref="CertificateChanged"/> stays for a held entry.
+    /// </summary>
+    public static readonly ExchangeFailureRow CertificateNotNamed = new("certificate-not-named", ExchangeFailureKind.Local,
+        ExchangeDiagnosisStep.Invitation, false, "ExchangeCertificateNotNamed");
+
     public static readonly ExchangeFailureRow EmptyCredential = new("empty-credential", ExchangeFailureKind.Local,
         null, false, "ExchangeEmptyCredential");
 
@@ -124,7 +131,7 @@ public static class ExchangeFailureRows
     {
         BadCredentials, BadCredentialsCode, DeviceRevoked, SignedOut, VersionUnsupported, TlsRequired, IdCollision,
         Capacity, PortUnavailable, Unavailable, RateLimited, PasswordPolicy, LimitReached, NotPermitted, Refused,
-        CastDeclined, CastTimeout, CastUnsupported, Unreachable, Unanswered, TlsFailed, CertificateChanged,
+        CastDeclined, CastTimeout, CastUnsupported, Unreachable, Unanswered, TlsFailed, CertificateChanged, CertificateNotNamed,
         EmptyCredential, FormatUnsupported, NotFound, InvalidPayload, AppIdMismatch, VersionIncompatible, Ended
     });
 

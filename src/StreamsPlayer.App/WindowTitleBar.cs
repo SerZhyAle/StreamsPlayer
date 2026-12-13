@@ -38,9 +38,11 @@ internal static class WindowTitleBar
         window.Closed += (_, _) => ThemeService.PaletteChanged -= Apply;
     }
 
-    private static void ApplyTo(Window window)
+    private static void ApplyTo(Window window) =>
+        ApplyToHandle(new WindowInteropHelper(window).Handle);
+
+    internal static void ApplyToHandle(IntPtr handle)
     {
-        var handle = new WindowInteropHelper(window).Handle;
         if (handle == IntPtr.Zero)
         {
             return;

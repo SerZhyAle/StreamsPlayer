@@ -78,7 +78,9 @@ public static class ExchangeProtocol
         // SP-0260 / items EN to ER (1.12): snake case on the wire, as the amendment keeps them.
         "settings_save_standard", "settings_saved", "settings_get_standard", "settings_standard_payload",
         // STRWIN-0303 / items GC to GF (1.18): a command to this program from another device of the account.
-        ExchangeCommandFrames.RequestType, ExchangeCommandFrames.ResultType
+        ExchangeCommandFrames.RequestType, ExchangeCommandFrames.ResultType,
+        // STRWIN-0372 / LIVE-BROADCAST 1.11 item AC & DEVICE-EXCHANGE 1.34 item HR: relay listener keyframe hint.
+        ExchangeBroadcastKeyframeHint.EnvelopeType
     };
     public static JsonSerializerOptions JsonOptions { get; } = new(JsonSerializerDefaults.Web);
 

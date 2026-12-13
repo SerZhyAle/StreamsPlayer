@@ -24,6 +24,7 @@ internal sealed partial class ExchangeSourceService
 
     internal ExchangeAccount Account { get; private set; } = new(ExchangeProtocol.NewDeviceId());
     internal string StatusKey { get; private set; } = "ExchangeOff";
+    internal DateTimeOffset? ConnectedSince { get; private set; }
 
     /// <summary>
     /// True only while the Settings page has the account both registered (it holds a sign-in) and switched on.
@@ -140,8 +141,10 @@ internal sealed partial class ExchangeSourceService
         {
             if (requiredPin is not null)
             {
-                ReportOutcome("ExchangeStringCertificateMismatch");
-                throw;
+                var row = HoldsEntryForServer(host, port)
+                    ? ExchangeFailureRows.CertificateChanged : ExchangeFailureRows.CertificateNotNamed;
+                ReportOutcome(row.MessageKey);
+                throw new ExchangeCertificateException(exception.Previous, exception.Presented, row);
             }
             // The status line describes the account's own connection, so a probe of another server only
             // returns its fingerprint to the enrollment that asked; it records nothing about the account.
@@ -296,6 +299,7 @@ internal sealed partial class ExchangeSourceService
 
     private void ClearDirectory()
     {
+        ConnectedSince = null;
         _directoryFresh = false;
         ExchangeBroadcastKeys.OwnKeyListed = false;
         Directory = null;
@@ -370,6 +374,10 @@ internal sealed partial class ExchangeSourceService
         }
     }
 
+    internal bool HoldsEntryForServer(string host, int port) =>
+        IsAccountEndpoint(host, port)
+        || Guests.Entries.Any(entry => ExchangeAccountIdentity.SameEndpoint(host, port, entry.Host, entry.Port));
+
     private bool IsAccountEndpoint(string host, int port) =>
         Account.Host.Length > 0 && ExchangeAccountIdentity.SameEndpoint(host, port, Account.Host, Account.Port);
 
@@ -398,6 +406,11 @@ internal sealed partial class ExchangeSourceService
 
     private void SetStatus(string key)
     {
+        if (key != "ExchangeOnline")
+        {
+            ConnectedSince = null;
+        }
+
         StatusKey = key;
         Changed?.Invoke();
     }

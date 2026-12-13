@@ -12,12 +12,15 @@
     src/StreamsPlayer.App/Localization.<locale>.xaml    the UI strings (rule 13: one string source)
     help/templates/help.css                  the help layer over the kit (copied from the contract's reference)
     docs/assets/sza-kit.css                  the vendored kit, copied beside the pages byte for byte
+    docs/assets/uikit/*                      the vendored Sza.UiKit.Web 0.1.0 runtime files (PAGE-STYLE 3.15), copied byte for byte
 
     Writes (never hand-edit; the gate reads them as render targets):
     docs/help/<locale>/<help-id>.html and index.html for each authored locale
     docs/help/help.css, docs/help/sza-kit.css
+    docs/help/uikit/tokens.css, glyphs.css, sza-uikit.css, sza-uikit.js
     docs/help/mark-24.png, docs/help/mark-48.png    the exchange mark an entry draws (EXCHANGE-MARK, SP-0234)
-    docs/help/product-48.png, product-96.png         the product picture beside each title and the page icon, copies
+    docs/help/product-48.png, product-96.png         the product picture beside each title, copies
+    docs/help/favicon-32.png                         the page icon, a copy of docs/assets/favicon-32.png
                                                      of the help.head renditions of assets/identity (STRWIN-0300)
 
     An entry about a control that draws an ICON-SET glyph shows it beside its name (CONTEXT-HELP 0.6 item R): read
@@ -226,10 +229,14 @@ function New-Head([string] $Locale, [string] $Title) {
         '<meta name="referrer" content="no-referrer">'
         '<meta name="robots" content="noindex">'
         "<title>$(Format-Text $Title)</title>"
-        '<link rel="icon" type="image/png" sizes="48x48" href="../product-48.png">'
+        '<link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png">'
         $themeScript.TrimEnd()
         '<link rel="stylesheet" href="../sza-kit.css">'
+        '<link rel="stylesheet" href="../uikit/tokens.css">'
+        '<link rel="stylesheet" href="../uikit/glyphs.css">'
+        '<link rel="stylesheet" href="../uikit/sza-uikit.css">'
         '<link rel="stylesheet" href="../help.css">'
+        '<script src="../uikit/sza-uikit.js" defer></script>'
         '</head>'
         '<body class="help">'
         '<main class="container">'
@@ -299,6 +306,21 @@ function Format-Entry([object] $Item, [object] $Chrome, [hashtable] $Dictionary,
     $parts.Add('      </div>')
     $parts.Add('    </details>')
     return $parts -join "`n"
+}
+
+function Get-SiteLinkFile([string] $SiteKey, [string] $Where) {
+    switch ($SiteKey) {
+        'guide' { return 'guide.html' }
+        'guide-first-run' { return 'guide.html#first-run' }
+        'guide-find' { return 'guide.html#find' }
+        'guide-play' { return 'guide.html#play' }
+        'guide-command-line' { return 'guide.html#command-line' }
+        'guide-exchange' { return 'guide.html#exchange' }
+        'guide-logs' { return 'guide.html#logs' }
+        'support' { return 'support.html' }
+        'privacy' { return 'privacy.html' }
+        default { throw "$Where links the site page '$SiteKey', which the generator does not know" }
+    }
 }
 
 function New-Page([string] $Locale, [object] $Surface, [object] $Copy, [object] $Chrome, [hashtable] $Dictionary) {
@@ -377,8 +399,9 @@ function New-Page([string] $Locale, [object] $Surface, [object] $Copy, [object] 
             $label = Format-Text (Get-Name $target $Dictionary "$page related '$($link.help)'")
             $lines.Add("    <li><a href=`"$($link.help).html`"><b>$label</b><span class=`"pill`">$(Format-Text $Chrome.pillWindow)</span><small>$note</small></a></li>")
         } elseif (Has $link 'site') {
-            $siteFile = switch ($link.site) { 'use' { 'index.html#use' } 'support' { 'support.html' } 'privacy' { 'privacy.html' } default { throw "$page links the site page '$($link.site)', which the generator does not know" } }
-            $lines.Add("    <li><a href=`"$(Get-SiteAddress $Locale $siteFile)`"><b>$(Format-Text $Chrome.site.($link.site))</b><span class=`"pill gold`">$(Format-Text $Chrome.pillSite)</span><small>$note</small></a></li>")
+            $siteFile = Get-SiteLinkFile ([string] $link.site) $page
+            $pill = if ($link.site -like 'guide*') { $Chrome.pillGuide } else { $Chrome.pillSite }
+            $lines.Add("    <li><a href=`"$(Get-SiteAddress $Locale $siteFile)`"><b>$(Format-Text $Chrome.site.($link.site))</b><span class=`"pill gold`">$(Format-Text $pill)</span><small>$note</small></a></li>")
         } elseif (Has $link 'portal') {
             # SP-0221 requirement 10: the shared media-exchange portal's page that says where an account is
             # deleted. One target, per language like the rest of the portal; the address is the same one
@@ -422,8 +445,9 @@ function New-Index([string] $Locale, [object] $Chrome, [hashtable] $Dictionary, 
     $lines.Add("  <h2>$(Format-Text $Chrome.relatedHeading)</h2>")
     $lines.Add('  <ul class="related">')
     foreach ($link in @($Chrome.indexRelated)) {
-        $siteFile = switch ($link.site) { 'use' { 'index.html#use' } 'support' { 'support.html' } 'privacy' { 'privacy.html' } default { throw "index links the site page '$($link.site)', which the generator does not know" } }
-        $lines.Add("    <li><a href=`"$(Get-SiteAddress $Locale $siteFile)`"><b>$(Format-Text $Chrome.site.($link.site))</b><span class=`"pill gold`">$(Format-Text $Chrome.pillSite)</span><small>$(Format-Text ([string] $link.note))</small></a></li>")
+        $siteFile = Get-SiteLinkFile ([string] $link.site) 'index'
+        $pill = if ($link.site -like 'guide*') { $Chrome.pillGuide } else { $Chrome.pillSite }
+        $lines.Add("    <li><a href=`"$(Get-SiteAddress $Locale $siteFile)`"><b>$(Format-Text $Chrome.site.($link.site))</b><span class=`"pill gold`">$(Format-Text $pill)</span><small>$(Format-Text ([string] $link.note))</small></a></li>")
     }
     $lines.Add('  </ul>')
     $lines.Add('')
@@ -455,6 +479,13 @@ $generatedBytes = [ordered]@{}
 foreach ($path in $generated.Keys) { $generatedBytes[$path] = $utf8.GetBytes(([string]$generated[$path]).Replace("`r`n", "`n")) }
 $generatedBytes['help.css'] = [System.IO.File]::ReadAllBytes((Join-Path $source 'templates/help.css'))
 $generatedBytes['sza-kit.css'] = [System.IO.File]::ReadAllBytes((Join-Path $root 'docs/assets/sza-kit.css'))
+# STRWIN-0350 (PAGE-STYLE 3.15): the vendored Sza.UiKit.Web 0.1.0 runtime assets, copied byte for byte so
+# offline help stays self-contained under file:// with zero network requests.
+foreach ($uikitFile in 'tokens.css', 'glyphs.css', 'sza-uikit.css', 'sza-uikit.js') {
+    $uikitSource = Join-Path $root "docs/assets/uikit/$uikitFile"
+    if (-not (Test-Path -LiteralPath $uikitSource -PathType Leaf)) { Stop-Unverified "missing $uikitSource" }
+    $generatedBytes["uikit/$uikitFile"] = [System.IO.File]::ReadAllBytes($uikitSource)
+}
 # EXCHANGE-MARK rule 6 (SP-0234): the two frames an entry's mark draws are copies of the vendored PNGs, byte for byte
 # and under the names the contract gives them, so the contract's finder sees them.
 foreach ($frame in 'mark-24.png', 'mark-48.png') {
@@ -464,6 +495,8 @@ foreach ($frame in 'mark-24.png', 'mark-48.png') {
 foreach ($size in 48, 96) {
     $generatedBytes["product-$size.png"] = [System.IO.File]::ReadAllBytes((Join-Path $root "assets/identity/out/help-head-$size.png"))
 }
+# CONTEXT-HELP 0.6 item Q (STRWIN-0332): the page icon is the product's favicon rendition, not the help-head picture.
+$generatedBytes['favicon-32.png'] = [System.IO.File]::ReadAllBytes((Join-Path $root 'docs/assets/favicon-32.png'))
 
 # ---------------------------------------------------------------------------------------- translation freshness
 

@@ -135,7 +135,7 @@ public partial class MainWindow
 
     private async Task DownloadTvScheduleAsync(Window owner)
     {
-        var address = (owner as SettingsWindow)?.TvScheduleAddress;
+        var address = KitSettingsSession.ForWindow(owner)?.TrimmedTvScheduleAddress;
         if (!TvScheduleService.TryParseSource(address, out var source))
         {
             MessageBox.Show(owner, LocalizationService.Get("TvScheduleInvalidAddress"),
@@ -157,7 +157,7 @@ public partial class MainWindow
         // rule 3). Left open, the modal Settings window would sit over that button for the whole transfer.
         // SP-0161 / SP-0188: through CloseForRunningAction, so the close is the action's own and the running flag
         // lets it through; every dialog this action shows later is owned by the main window.
-        (owner as SettingsWindow)?.CloseForRunningAction();
+        KitSettingsSession.ForWindow(owner)?.CloseForRunningAction();
         await RunTvScheduleDownloadAsync(source);
     }
 

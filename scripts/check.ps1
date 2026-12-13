@@ -61,8 +61,8 @@
 
     Exit codes (CHECK-VERDICT): 0 passed, 1 a check failed, 2 a check could not verify. A child that answers 4
     ("not looked at yet": a lock another run holds) is read as 2, and an exit nothing above anticipated (dotnet
-    missing from PATH, ..) as 2 as well. A failed restore or build stops the run (nothing after it can be
-    judged); every later check runs even when an earlier one fails, and the last line names the configuration it judged
+    missing from PATH, ..) as 2 as well. A failed or missing restore or build records FAIL/COULD NOT VERIFY and still
+    runs every remaining check (CHECK-VERDICT rule 9), and the last line names the configuration it judged
     (BUILD-EVIDENCE rule 1) and all of the children:
         check: PASS (<configuration>, <n> checks, <m> skipped)
         check: FAIL (<configuration>, <names>[; <m> skipped])
@@ -76,78 +76,129 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
+$pwsh = (Get-Process -Id $PID).Path
 Push-Location $root
 try {
-    dotnet restore StreamsPlayer.sln
-    if ($LASTEXITCODE -ne 0) { Write-Host "check: restore failed (exit $LASTEXITCODE)"; Write-Host "check: FAIL ($Configuration, restore)"; exit 1 }
-    dotnet build StreamsPlayer.sln -c $Configuration --no-restore
-    if ($LASTEXITCODE -ne 0) { Write-Host "check: build failed (exit $LASTEXITCODE)"; Write-Host "check: FAIL ($Configuration, build)"; exit 1 }
-
     $results = [ordered]@{}
-    pwsh -NoProfile -File (Join-Path $root 'scripts/test.ps1') -Configuration $Configuration -NoBuild
-    $results['tests'] = $LASTEXITCODE
-    pwsh -NoProfile -File (Join-Path $root 'scripts/Test-TestResultSummary.ps1')
+    $dotnetCmd = Get-Command dotnet -ErrorAction SilentlyContinue
+    $buildOk = $false
+    if ($null -eq $dotnetCmd) {
+        Write-Host 'check: restore: COULD NOT VERIFY (dotnet not found on PATH)'
+        $results['restore'] = 2
+        Write-Host 'check: build: COULD NOT VERIFY (dotnet not found on PATH)'
+        $results['build'] = 2
+    }
+    else {
+        & $dotnetCmd.Source restore StreamsPlayer.sln
+        $restoreExit = $LASTEXITCODE
+        if ($restoreExit -ne 0) {
+            Write-Host "check: restore failed (exit $restoreExit)"
+            $results['restore'] = $restoreExit
+            Write-Host 'check: build: COULD NOT VERIFY (restore failed)'
+            $results['build'] = 2
+        }
+        else {
+            & $dotnetCmd.Source build StreamsPlayer.sln -c $Configuration --no-restore
+            $buildExit = $LASTEXITCODE
+            if ($buildExit -ne 0) {
+                Write-Host "check: build failed (exit $buildExit)"
+                $results['build'] = $buildExit
+            }
+            else {
+                $buildOk = $true
+            }
+        }
+    }
+
+    if ($buildOk) {
+        & $pwsh -NoProfile -File (Join-Path $root 'scripts/test.ps1') -Configuration $Configuration -NoBuild
+        $results['tests'] = $LASTEXITCODE
+    }
+    else {
+        Write-Host 'check: tests: COULD NOT VERIFY (build did not succeed)'
+        $results['tests'] = 2
+    }
+    $skipped = [System.Collections.Generic.List[string]]::new()
+    & $pwsh -NoProfile -File (Join-Path $root 'scripts/Test-TestResultSummary.ps1')
     $results['test-results-test'] = $LASTEXITCODE
-    pwsh -NoProfile -File (Join-Path $root 'scripts/check-docs.ps1')
-    $results['docs-quality'] = $LASTEXITCODE
-    pwsh -NoProfile -File (Join-Path $root 'tools/Build-CliDoc.ps1') -Check
+    & $pwsh -NoProfile -File (Join-Path $root 'scripts/check-docs.ps1')
+    # The local-only inputs may be absent on a runner and nowhere else: a maintainer's run without them has not judged
+    # the candidate, so there it stays "could not verify" and never becomes a PASS with a skip.
+    if ($LASTEXITCODE -eq 2 -and $env:GITHUB_ACTIONS -eq 'true' -and -not (Test-Path -LiteralPath (Join-Path $root 'DOCUMENT_REGISTRY.jsonl') -PathType Leaf)) {
+        Write-Host 'check: docs-quality skipped - DOCUMENT_REGISTRY.jsonl is local-only'
+        $skipped.Add('docs-quality')
+    }
+    else { $results['docs-quality'] = $LASTEXITCODE }
+    & $pwsh -NoProfile -File (Join-Path $root 'tools/Build-CliDoc.ps1') -Check
     $results['cli-docs'] = $LASTEXITCODE
-    pwsh -NoProfile -File (Join-Path $root 'tools/Test-CliDoc.ps1')
+    & $pwsh -NoProfile -File (Join-Path $root 'tools/Test-CliDoc.ps1')
     $results['cli-docs-test'] = $LASTEXITCODE
-    pwsh -NoProfile -File (Join-Path $root 'tools/site/build-site.ps1') -Check
+    & $pwsh -NoProfile -File (Join-Path $root 'tools/site/build-site.ps1') -Check
     $results['site-sync'] = $LASTEXITCODE
-    pwsh -NoProfile -File (Join-Path $root 'tools/help/build-help.ps1') -Check
+    & $pwsh -NoProfile -File (Join-Path $root 'tools/help/build-help.ps1') -Check
     $results['help-build'] = $LASTEXITCODE
-    pwsh -NoProfile -File (Join-Path $root 'scripts/check-help.ps1')
+    & $pwsh -NoProfile -File (Join-Path $root 'scripts/check-help.ps1')
     $results['help'] = $LASTEXITCODE
-    pwsh -NoProfile -File (Join-Path $root 'tools/site/Test-HeldAddresses.ps1')
+    & $pwsh -NoProfile -File (Join-Path $root 'tools/site/Test-HeldAddresses.ps1')
     $results['held-addresses-test'] = $LASTEXITCODE
-    pwsh -NoProfile -File (Join-Path $root 'tools/site/Test-SiteFacts.ps1')
+    & $pwsh -NoProfile -File (Join-Path $root 'tools/site/Test-SiteFacts.ps1')
     $results['site-facts-test'] = $LASTEXITCODE
-    pwsh -NoProfile -File (Join-Path $root 'tools/site/Test-SiteDiscovery.ps1')
+    & $pwsh -NoProfile -File (Join-Path $root 'tools/site/Test-SiteDiscovery.ps1')
     $results['site-discovery-test'] = $LASTEXITCODE
-    pwsh -NoProfile -File (Join-Path $root 'tools/site/Test-ReleaseNotes.ps1')
+    & $pwsh -NoProfile -File (Join-Path $root 'tools/site/Test-ReleaseNotes.ps1')
     $results['release-notes-test'] = $LASTEXITCODE
-    pwsh -NoProfile -File (Join-Path $root 'msix/Test-AssertMsixPackage.ps1')
+    & $pwsh -NoProfile -File (Join-Path $root 'msix/Test-AssertMsixPackage.ps1')
     $results['msix-gate'] = $LASTEXITCODE
-    pwsh -NoProfile -File (Join-Path $root 'msix/Test-MsixIdentity.ps1')
+    & $pwsh -NoProfile -File (Join-Path $root 'msix/Test-MsixIdentity.ps1')
     $results['msix-identity'] = $LASTEXITCODE
-    pwsh -NoProfile -File (Join-Path $root 'scripts/Test-StorePreflightCall.ps1')
+    & $pwsh -NoProfile -File (Join-Path $root 'scripts/Test-StorePreflightCall.ps1')
     $results['store-preflight-call-test'] = $LASTEXITCODE
-    pwsh -NoProfile -File (Join-Path $root 'scripts/Test-ReleaseLedger.ps1')
+    & $pwsh -NoProfile -File (Join-Path $root 'scripts/Test-ReleaseLedger.ps1')
     $results['release-ledger-test'] = $LASTEXITCODE
-    pwsh -NoProfile -File (Join-Path $root 'msix/Test-AppxManifest.ps1') -Configuration $Configuration
+    & $pwsh -NoProfile -File (Join-Path $root 'msix/Test-AppxManifest.ps1') -Configuration $Configuration
     $results['msix-manifest'] = $LASTEXITCODE
-    pwsh -NoProfile -File (Join-Path $root 'tools/store/Test-StoreListing.ps1')
+    & $pwsh -NoProfile -File (Join-Path $root 'tools/store/Test-StoreListing.ps1')
     $results['store-listing-test'] = $LASTEXITCODE
-    pwsh -NoProfile -File (Join-Path $root 'scripts/Test-ExistingReleaseState.ps1')
+    & $pwsh -NoProfile -File (Join-Path $root 'scripts/Test-ExistingReleaseState.ps1')
     $results['existing-release-test'] = $LASTEXITCODE
-    pwsh -NoProfile -File (Join-Path $root 'tools/audit/Test-AuditVerdictGate.ps1')
-    $results['audit-verdict-test'] = $LASTEXITCODE
-    pwsh -NoProfile -File (Join-Path $root 'tools/audit/Test-AuditTools.ps1')
-    $results['audit-tools-test'] = $LASTEXITCODE
+    # The module is tracked for the release gate. Only the maintainer's campaign bundle carries .ps1 files.
+    if (Get-ChildItem -LiteralPath (Join-Path $root 'tools/audit') -Filter '*.ps1' -File | Select-Object -First 1) {
+        & $pwsh -NoProfile -File (Join-Path $root 'tools/audit/Test-AuditVerdictGate.ps1')
+        $results['audit-verdict-test'] = $LASTEXITCODE
+        & $pwsh -NoProfile -File (Join-Path $root 'tools/audit/Test-AuditTools.ps1')
+        $results['audit-tools-test'] = $LASTEXITCODE
+    }
+    elseif ($env:GITHUB_ACTIONS -eq 'true') {
+        Write-Host 'check: audit-verdict-test and audit-tools-test skipped - audit campaign scripts are local-only'
+        $skipped.Add('audit-verdict-test')
+        $skipped.Add('audit-tools-test')
+    }
+    else {
+        Write-Host 'check: audit-verdict-test and audit-tools-test: COULD NOT VERIFY (tools/audit holds no campaign script)'
+        $results['audit-verdict-test'] = 2
+        $results['audit-tools-test'] = 2
+    }
     # -Offline on purpose: the freshness comparison needs the network, and this gate stays offline and
     # deterministic so CI can run it. The release checklist runs the full -Check with the comparison.
-    pwsh -NoProfile -File (Join-Path $root 'tools/build-catalog-snapshot.ps1') -Check -Offline
+    & $pwsh -NoProfile -File (Join-Path $root 'tools/build-catalog-snapshot.ps1') -Check -Offline
     $results['snapshot-check'] = $LASTEXITCODE
-    pwsh -NoProfile -File (Join-Path $root 'scripts/Test-SmokeVerdictGate.ps1')
+    & $pwsh -NoProfile -File (Join-Path $root 'scripts/Test-SmokeVerdictGate.ps1')
     $results['smoke-verdict-test'] = $LASTEXITCODE
-    pwsh -NoProfile -File (Join-Path $root 'tools/Test-CatalogSnapshot.ps1')
+    & $pwsh -NoProfile -File (Join-Path $root 'tools/Test-CatalogSnapshot.ps1')
     $results['snapshot-tool-test'] = $LASTEXITCODE
-    pwsh -NoProfile -File (Join-Path $root 'scripts/Test-CheckVerdictScripts.ps1')
+    & $pwsh -NoProfile -File (Join-Path $root 'scripts/Test-CheckVerdictScripts.ps1')
     $results['check-verdict-scripts-test'] = $LASTEXITCODE
-    pwsh -NoProfile -File (Join-Path $root 'scripts/Test-MeasureCaptureTimes.ps1')
+    & $pwsh -NoProfile -File (Join-Path $root 'scripts/Test-MeasureCaptureTimes.ps1')
     $results['measure-capture-times-test'] = $LASTEXITCODE
-    pwsh -NoProfile -File (Join-Path $root 'scripts/Test-ReleaseVersion.ps1')
+    & $pwsh -NoProfile -File (Join-Path $root 'scripts/Test-ReleaseVersion.ps1')
     $results['release-version-test'] = $LASTEXITCODE
-    pwsh -NoProfile -File (Join-Path $root 'scripts/Test-ReleaseArtifactVersion.ps1')
+    & $pwsh -NoProfile -File (Join-Path $root 'scripts/Test-ReleaseArtifactVersion.ps1')
     $results['release-artifact-version-test'] = $LASTEXITCODE
     # Run once the files exist (SP-0039 6.4). A folder holding only some of the three is a defect and is judged, so the
     # gate keys on "any demo file", not on all of them; the check itself answers 1 for a file of the set that is absent.
-    $skipped = [System.Collections.Generic.List[string]]::new()
     $demoDir = Join-Path $root 'docs/assets/demo'
     if ((Test-Path -LiteralPath $demoDir -PathType Container) -and @(Get-ChildItem -LiteralPath $demoDir -File -Filter 'streamsplayer-demo*').Count -gt 0) {
-        pwsh -NoProfile -File (Join-Path $root 'tools/site/make-demo.ps1') -Check
+        & $pwsh -NoProfile -File (Join-Path $root 'tools/site/make-demo.ps1') -Check
         $results['demo-check'] = $LASTEXITCODE
     }
     else { Write-Host 'check: demo-check skipped - docs/assets/demo holds no demo file yet (SP-0039)'; $skipped.Add('demo-check') }

@@ -1,10 +1,11 @@
 namespace StreamsPlayer.Core;
 
 /// <summary>
-/// SP-0030 & SP-0098: explicit, user-confirmed removal of catalog rows:
+/// SP-0030, SP-0098 &amp; STRWIN-0348: explicit, user-confirmed removal of catalog rows:
 /// - <see cref="RemoveDownloaded"/> removes only <see cref="SourceOrigin.Catalog"/> rows that are not user-authored.
 /// - <see cref="RemoveImportedBank"/> removes only <see cref="SourceOrigin.LocalCatalog"/> rows that are not user-authored.
-/// User-authored content (pinned channels, collection memberships, listening history) is preserved.
+/// - <see cref="ClearBroadcastDatabase"/> deletes every channel (all origins, including user-authored), collections,
+///   listening history, hidden catalog URLs, and catalog atlases/dates while keeping application settings.
 /// </summary>
 public static class CatalogPurge
 {
@@ -86,5 +87,55 @@ public static class CatalogPurge
         }
 
         return new CatalogPurgeResult(newState, removedIds);
+    }
+
+    /// <summary>
+    /// STRWIN-0348: reports whether the broadcast database holds any channels, collections,
+    /// listening history, hidden catalog URLs, or catalog atlases/dates to clear.
+    /// </summary>
+    public static bool HasBroadcastDatabaseContent(CatalogState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        return state.Channels.Count > 0 ||
+            state.Collections.Count > 0 ||
+            state.ListeningHistory.Count > 0 ||
+            state.HiddenCatalogUrls.Count > 0 ||
+            state.AtlasFileName is not null ||
+            state.SnapshotAtlasFileName is not null ||
+            state.ImportedAtlasFileName is not null ||
+            state.LastCatalogRefreshAt is not null ||
+            state.AppliedSnapshotDate is not null;
+    }
+
+    /// <summary>
+    /// STRWIN-0348: explicit, user-confirmed full clear of the broadcast database - removes every
+    /// channel (downloaded, imported catalog, M3U/file-imported, and manually added), all collections,
+    /// listening history, hidden catalog URLs, resume channel ids, and catalog atlases/dates while
+    /// preserving all application preferences.
+    /// </summary>
+    public static CatalogPurgeResult ClearBroadcastDatabase(CatalogState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        if (!HasBroadcastDatabaseContent(state))
+        {
+            return new CatalogPurgeResult(state, []);
+        }
+
+        var removedIds = state.Channels.Select(channel => channel.Id).ToList();
+        var cleared = state with
+        {
+            Channels = [],
+            Collections = [],
+            ListeningHistory = [],
+            HiddenCatalogUrls = [],
+            AtlasFileName = null,
+            SnapshotAtlasFileName = null,
+            ImportedAtlasFileName = null,
+            LastCatalogRefreshAt = null,
+            AppliedSnapshotDate = null,
+            ResumeChannelIds = []
+        };
+
+        return new CatalogPurgeResult(cleared, removedIds);
     }
 }

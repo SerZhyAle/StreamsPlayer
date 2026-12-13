@@ -59,7 +59,7 @@ public static class AppPlaybackMessages
         "These arguments do not start a stream; use --url <address>, --id <channel id> [--url <address>] or a .spres file, " +
         "or run \"StreamsPlayer.exe commands\" for the commands.";
 
-    public const string FileUnreadable = "The .spres document could not be read; check the path of --file.";
+    public const string FileUnreadable = "The .spres document could not be read; check the path you gave.";
 
     public const string FileInvalid = "The .spres document is not a valid StreamsPlayer broadcast resource.";
 
@@ -104,6 +104,17 @@ public static class AppPlaybackMessages
     public const string AlreadyPaused = "The radio was already paused.";
 
     public const string WasNotPaused = "The radio was not paused.";
+
+    public const string NothingToToggle = "No radio is playing or paused; video windows have no pause.";
+
+    public const string NoStationList = "No radio station is playing or paused, so there is no list to step through.";
+
+    public const string NoNextStation = "There is no next station in the list the radio was started from.";
+
+    public const string NoPreviousStation = "There is no previous station in the list the radio was started from.";
+
+    /// <summary>STRWIN-0342: <c>open file</c> takes a broadcast resource document and nothing else.</summary>
+    public const string OpenFileNotSpres = "The file of --path must be a .spres document.";
 }
 
 /// <summary>
@@ -119,6 +130,20 @@ public static class AppPlaybackCommands
     public const string ResumeVerb = "playback resume";
     public const string StatusVerb = "playback status";
     public const string VolumeVerb = "volume set";
+
+    /// <summary>STRWIN-0342: play-pause - the radio's transport button.</summary>
+    public const string ToggleVerb = "playback toggle";
+
+    /// <summary>STRWIN-0342: the next station of the list the radio was started from.</summary>
+    public const string NextVerb = "playback next";
+
+    /// <summary>STRWIN-0342: the previous station of that list.</summary>
+    public const string PreviousVerb = "playback previous";
+
+    /// <summary>STRWIN-0342: opens a broadcast resource file that is on this PC; another device may name its path.</summary>
+    public const string OpenFileVerb = "open file";
+
+    public const string OpenFileOption = "path";
 
     private const int MaximumTitleLength = 200;
 
@@ -217,8 +242,23 @@ public static class AppPlaybackCommands
             PlayVerb => CheckPlay(options),
             StopVerb => CheckStop(options),
             VolumeVerb => CheckVolume(options),
+            OpenFileVerb => CheckOpenFile(options),
             _ => null
         };
+
+    private static Violation? CheckOpenFile(IReadOnlyDictionary<string, IReadOnlyList<string>> options) =>
+        Last(options, OpenFileOption) is { } path && path.Trim().EndsWith(RemoteResourcePath.Extension, StringComparison.OrdinalIgnoreCase)
+            ? null
+            : Bad(AppPlaybackMessages.OpenFileNotSpres);
+
+    /// <summary>The answer of a <c>playback toggle</c> that paused the radio.</summary>
+    public static AppCommandResponse PausedByToggle(string requestId, Guid channelId) =>
+        AppCommandResponse.Done(requestId, AppPlaybackMessages.Paused, new JsonObject
+        {
+            ["channelId"] = channelId.ToString("D"),
+            ["kind"] = AppPlaybackSession.AudioKind,
+            ["state"] = AppPlaybackState.Paused
+        });
 
     /// <summary>The streams <c>playback stop</c> acts on (rule 4: more than one and no choice is refused, never guessed).</summary>
     public static AppStopPlan PlanStop(

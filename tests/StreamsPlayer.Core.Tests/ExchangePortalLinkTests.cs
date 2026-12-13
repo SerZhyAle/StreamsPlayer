@@ -23,7 +23,7 @@ public sealed class ExchangePortalLinkTests
     {
         var markup = Source(window + ".xaml");
         var link = Regex.Match(markup.Text,
-            @"<Button\b[^>]*Content=""\{DynamicResource MediaExchange\}""[^>]*Click=""ExchangeHelp_Click""|<Button\b[^>]*Click=""ExchangeHelp_Click""[^>]*Content=""\{DynamicResource MediaExchange\}""",
+            @"<local:LinkButton\b[^>]*Content=""\{DynamicResource MediaExchange\}""[^>]*Click=""ExchangeHelp_Click""|<local:LinkButton\b[^>]*Click=""ExchangeHelp_Click""[^>]*Content=""\{DynamicResource MediaExchange\}""",
             RegexOptions.Singleline);
         Assert.True(link.Success, $"{window}.xaml has no MediaExchange link wired to ExchangeHelp_Click.");
 
@@ -36,14 +36,14 @@ public sealed class ExchangePortalLinkTests
     [Fact]
     public void TheSettingsExchangeAndBroadcastingPagesLinkToTheirPortalPages()
     {
-        var markup = Source("SettingsWindow.xaml").Text;
-        // Text, not Masked: the routing keys are string literals, which masking blanks.
-        var code = Source("SettingsWindow.xaml.cs").Text;
-        foreach (var tag in new[] { "MediaExchange", "ExchangeAccount", "ExchangeBroadcasts" })
-        {
-            Assert.Contains($"Tag=\"{tag}\"", markup, StringComparison.Ordinal);
-            Assert.Matches(@"""" + tag + @"""\s*=>\s*ProductInfo\.ExchangePortalUrl\(currentLanguage", code);
-        }
+        var about = Source("KitSettingsAboutPage.cs").Text;
+        var exchangeGroups = Source("KitSettingsExchangePage.Groups.cs").Text;
+        var broadcast = Source("KitSettingsBroadcastPage.cs").Text;
+
+        Assert.Contains("ProductInfo.ExchangePortalUrl(LocalizationService.CurrentLanguage)", about, StringComparison.Ordinal);
+        Assert.Contains("ProductInfo.ExchangePortalUrl(LocalizationService.CurrentLanguage, ExchangePortalPage.Account)", exchangeGroups, StringComparison.Ordinal);
+        Assert.Contains("ProductInfo.ExchangePortalUrl(LocalizationService.CurrentLanguage, ExchangePortalPage.AccountDeletion)", exchangeGroups, StringComparison.Ordinal);
+        Assert.Contains("ProductInfo.ExchangePortalUrl(LocalizationService.CurrentLanguage, ExchangePortalPage.Broadcasts)", broadcast, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -39,6 +39,7 @@ public static class CaptureFolderChoices
             CaptureKind.VideoFrame => state.FrameFolder,
             CaptureKind.StreamVideo => state.VideoRecordingFolder,
             CaptureKind.StreamAudio => state.AudioRecordingFolder,
+            CaptureKind.Screenshot => state.ScreenshotFolder,
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
         });
     }

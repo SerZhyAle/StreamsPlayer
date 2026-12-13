@@ -14,7 +14,8 @@
         column that is not there means that language's copy is dropped silently, so a shipped
         language with no column fails the run instead of being skipped.
       - The import is all-or-nothing: one bad cell rejects the whole file.
-      - New import files use UTF-8 without BOM. A no-change round trip preserves the export's BOM.
+      - Every run writes UTF-8 without BOM (WINDOWS-STORE rule 8, item C). A no-change round trip
+        compares after normalising a leading BOM and record breaks.
       - A listing needs both a description and at least one screenshot to leave Incomplete; a
         text-only language sits at Incomplete with no error shown anywhere.
       - A relative image path works only through Upload folder, never in a flat CSV upload, so the
@@ -41,7 +42,8 @@ param(
     [string] $Out,
     [string] $DeckDirectory,
     [string] $SearchTermsFile,
-    # Write the export back with nothing filled in. The output must be byte-identical to the input.
+    # Write the export back with nothing filled in. The output must match the input after normalising
+    # a leading BOM and record breaks.
     [switch] $FillNothing,
     # Replace copy that is already in the export instead of leaving it. Needed whenever a claim
     # changes: a listing that already says "English and Russian interface" will never be corrected by
@@ -161,8 +163,7 @@ function Write-ListingCsv {
     param(
         [Parameter(Mandatory)] [string] $Path,
         [Parameter(Mandatory)] [string[]] $Header,
-        [Parameter(Mandatory)] [System.Collections.IEnumerable] $Rows,
-        [switch] $WithBom
+        [Parameter(Mandatory)] [System.Collections.IEnumerable] $Rows
     )
 
     $lines = [System.Collections.Generic.List[string]]::new()
@@ -172,15 +173,25 @@ function Write-ListingCsv {
         $lines.Add((($row | ForEach-Object { & $quote $_ }) -join ','))
     }
 
-    # New imports use the accepted no-BOM dialect; a no-change run keeps the export's dialect.
+    # WINDOWS-STORE rule 8 and 0.6 item C: every run writes UTF-8 without a BOM, CRLF, no trailing newline.
     $content = $lines -join "`r`n"
     # WINDOWS-STORE rule 8 and rung 2: nothing is written, not even the folder, until the finished text passes.
-    Assert-ListingCsvDialect -Content $content -WithBom:$WithBom
+    Assert-ListingCsvDialect -Content $content
     $directory = [System.IO.Path]::GetDirectoryName($Path)
     if ($directory -and -not (Test-Path -LiteralPath $directory)) {
         New-Item -ItemType Directory -Path $directory -Force | Out-Null
     }
-    [System.IO.File]::WriteAllText($Path, $content, (New-Object System.Text.UTF8Encoding([bool] $WithBom)))
+    [System.IO.File]::WriteAllText($Path, $content, (New-Object System.Text.UTF8Encoding($false)))
+}
+
+function Get-NormalizedListingBytes {
+    param([Parameter(Mandatory)] [byte[]] $Bytes)
+
+    $preamble = [System.Text.Encoding]::UTF8.GetPreamble()
+    $offset = if ($Bytes.Length -ge 3 -and $Bytes[0] -eq $preamble[0] -and $Bytes[1] -eq $preamble[1] -and $Bytes[2] -eq $preamble[2]) { 3 } else { 0 }
+    $text = [System.Text.Encoding]::UTF8.GetString($Bytes, $offset, $Bytes.Length - $offset)
+    $normalized = $text.Replace("`r`n", "`n").Replace("`r", "`n")
+    return [System.Text.Encoding]::UTF8.GetBytes($normalized)
 }
 
 # ------------------------------------------------------------------------------------- the deck
@@ -244,17 +255,17 @@ $languageColumns = @($header | Select-Object -Skip ($defaultIndex + 1))
 Write-Host ("Export: {0} rows, {1} fixed columns, {2} language column(s): {3}" -f
     $rows.Count, ($defaultIndex + 1), $languageColumns.Count, ($languageColumns -join ', '))
 if ($exportCsv.HasBom) {
-    Write-Host '  The export carries a BOM; a no-change run preserves it, new imports use no BOM.'
+    Write-Host '  The export carries a BOM; every run writes UTF-8 without BOM (WINDOWS-STORE rule 8).'
 }
 
 if ($FillNothing) {
     $target = if ($PSBoundParameters.ContainsKey('Out')) { $Out } else { Join-Path $root 'msix/dist/store-listing-roundtrip.csv' }
-    Write-ListingCsv -Path $target -Header $header -Rows $rows -WithBom:$exportCsv.HasBom
-    $before = [System.IO.File]::ReadAllBytes($Export)
-    $after = [System.IO.File]::ReadAllBytes($target)
+    Write-ListingCsv -Path $target -Header $header -Rows $rows
+    $before = Get-NormalizedListingBytes -Bytes ([System.IO.File]::ReadAllBytes($Export))
+    $after = Get-NormalizedListingBytes -Bytes ([System.IO.File]::ReadAllBytes($target))
     $identical = [System.Linq.Enumerable]::SequenceEqual([byte[]] $before, [byte[]] $after)
     if ($identical) {
-        Write-Host ("Round trip is byte-identical: {0} bytes, {1} rows, nothing filled." -f $after.Length, $rows.Count) -ForegroundColor Green
+        Write-Host ("Round trip matches after BOM/line-break normalisation: {0} bytes, {1} rows, nothing filled." -f $after.Length, $rows.Count) -ForegroundColor Green
         exit 0
     }
     Write-Host ("Round trip differs: input {0} bytes, output {1} bytes ({2})." -f $before.Length, $after.Length, $target) -ForegroundColor Red

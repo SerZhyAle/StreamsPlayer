@@ -6,7 +6,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <title>Help - STREAMS Player</title>
-<link rel="icon" type="image/png" sizes="48x48" href="../product-48.png">
+<link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png">
 <script>
 (function () {
   try {
@@ -17,7 +17,11 @@
 })();
 </script>
 <link rel="stylesheet" href="../sza-kit.css">
+<link rel="stylesheet" href="../uikit/tokens.css">
+<link rel="stylesheet" href="../uikit/glyphs.css">
+<link rel="stylesheet" href="../uikit/sza-uikit.css">
 <link rel="stylesheet" href="../help.css">
+<script src="../uikit/sza-uikit.js" defer></script>
 </head>
 <body class="help">
 <main class="container">
@@ -65,6 +69,7 @@
           <dt>Why</dt><dd>The quickest way to a channel you already have in mind.</dd>
           <dt>Next</dt><dd>The list updates a moment after you stop typing. Pinned channels are searched too.</dd>
           <dt>Undo</dt><dd>Empty the box and the full list is back; <a href="#e-clear-search">Clear search</a> does it in one press.</dd>
+          <dt>Shortcut</dt><dd><kbd>Ctrl</kbd> + <kbd>F</kbd> focuses the search box and selects its text; in a narrow window it opens <a href="#e-search-tools">Search, filters and sorting</a> first.</dd>
         </dl>
       </div>
     </details>
@@ -277,7 +282,7 @@
     <details class="el" id="e-sort">
       <summary><span><span class="name">Sort by</span><span class="one">Sets the order of the list.</span></span></summary>
       <div class="full">
-        <p>Sort by Name, Topic, Language, Country or Recently added. The order applies to the pinned section and to the list alike. Sorting only reorders: it does not count as a filter, and <a href="#e-clear-filters">Clear</a> leaves it alone.</p>
+        <p>Sort by Name, Preferences, Topic, Language, Country or Recently added. The order applies to the pinned section and to the list alike. Sorting only reorders: it does not count as a filter, and <a href="#e-clear-filters">Clear</a> leaves it alone.</p>
       </div>
     </details>
     <details class="el" id="e-filter-collection">
@@ -473,7 +478,7 @@
     <li><a href="first-run.html"><b>Where should the channel list come from?</b><span class="pill">Window</span><small>The question the app asks on its first start: where the channel list comes from.</small></a></li>
     <li><a href="player.html"><b>STREAMS Player video</b><span class="pill">Window</span><small>The window where video and RTSP channels play.</small></a></li>
     <li><a href="broadcasts.html"><b>My broadcasts</b><span class="pill">Window</span><small>The live broadcasts of your account's devices.</small></a></li>
-    <li><a href="https://serzhyale.github.io/StreamsPlayer/index.html#use"><b>How to use</b><span class="pill gold">Site</span><small>The whole task, from the first start to your own playlists.</small></a></li>
+    <li><a href="https://serzhyale.github.io/StreamsPlayer/guide.html#find"><b>Find a channel</b><span class="pill gold">Guide</span><small>Browse, filter, search, pin and keep your own channels.</small></a></li>
     <li><a href="https://serzhyale.github.io/StreamsPlayer/support.html"><b>Support</b><span class="pill gold">Site</span><small>How to report a problem and what to send.</small></a></li>
   </ul>
 

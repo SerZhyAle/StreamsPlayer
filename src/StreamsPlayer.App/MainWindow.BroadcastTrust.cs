@@ -3,6 +3,7 @@ using System.Net.Sockets;
 using System.Security.Authentication;
 using System.Windows;
 using StreamsPlayer.Core;
+using Sza.UiKit.Model;
 
 namespace StreamsPlayer.App;
 
@@ -30,9 +31,21 @@ public partial class MainWindow
                 using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
                 var leaf = await BroadcastCertificateTrust.ProbeAsync(endpoint.Url, timeout.Token);
                 if (!_shuttingDown && leaf is { PlatformTrusted: false }
-                    && MessageBox.Show(DialogOwner, LocalizationService.Format("BroadcastTrustPrompt", identity, leaf.Fingerprint),
-                        LocalizationService.Get("ExchangeTitle"), MessageBoxButton.YesNo, MessageBoxImage.Warning,
-                        MessageBoxResult.No) == MessageBoxResult.Yes)
+                    && KitDialogHelper.ShowQuestion(
+                        DialogOwner,
+                        "broadcast-trust-confirm",
+                        LocalizationService.Get("ExchangeTitle"),
+                        LocalizationService.Get("BroadcastTrustPrompt"),
+                        Tone.Warning,
+                        [
+                            new DialogAnswer("no", LocalizationService.Get("AboutValueNo"), AnswerRole.Cancel) { IsDefault = true },
+                            new DialogAnswer("yes", LocalizationService.Get("AboutValueYes"), AnswerRole.Affirmative)
+                        ],
+                        details: () =>
+                        [
+                            LocalizationService.Format("ExchangeDiagnosisServerLine", identity),
+                            LocalizationService.Format("ExchangeTrustCheckCode", leaf.Fingerprint)
+                        ]).IsAffirmative)
                 {
                     pins[identity] = leaf.Fingerprint;
                 }

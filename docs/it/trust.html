@@ -50,6 +50,8 @@
   if(l==='uk')l='ua';
   if(l!=='ru'&&l!=='en'&&l!=='ua'){var n=(navigator.language||'en').toLowerCase();l=n.indexOf('ru')==0?'ru':n.indexOf('uk')==0?'ua':'en';}
   document.documentElement.setAttribute('data-lang',l);
+  var p=matchMedia('(pointer: coarse)').matches?'touch':'pointer';
+  document.documentElement.setAttribute('data-ui-profile',p);
 }catch(e){}})();
     </script>
     <script>
@@ -101,7 +103,7 @@
           shared = localStorage.getItem("sza-lang");
           further = localStorage.getItem("streamsplayer-locale") || "";
         } catch (error) {
-          // No storage: the browser's own preference decides below.
+          // No storage: stay on the English root (PAGE-STYLE 3.11).
         }
         if (shared === "uk") {
           shared = "ua";
@@ -115,19 +117,6 @@
           target = parts[0];
         } else if (shared) {
           target = shared === "ua" ? "uk" : shared;
-        } else {
-          // Walk the visitor's preference list in order and match on the base subtag, so de-AT
-          // reaches the German page. The table comes from the generated page, never from a list
-          // written here.
-          var preferred = navigator.languages && navigator.languages.length
-            ? navigator.languages
-            : [navigator.language || "en"];
-          for (var i = 0; i < preferred.length && !target; i += 1) {
-            var base = String(preferred[i]).toLowerCase().split("-")[0];
-            if (urls[base]) {
-              target = base;
-            }
-          }
         }
         if (target && target !== "en" && urls[target]) {
           window.location.replace(urls[target]);
@@ -136,9 +125,13 @@
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&amp;family=Plus+Jakarta+Sans:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../assets/sza-kit.css">
+    <link rel="stylesheet" href="../assets/uikit/tokens.css">
+    <link rel="stylesheet" href="../assets/uikit/glyphs.css">
+    <link rel="stylesheet" href="../assets/uikit/sza-uikit.css">
     <link rel="stylesheet" href="../style.css">
+    <script src="../assets/uikit/sza-uikit.js" defer></script>
     <script src="../assets/wave-particles.js" defer></script>
     <script src="../site.js" defer></script>
   </head>
@@ -150,7 +143,7 @@
 
     <header class="site-header">
       <a class="brand" href="../it/">
-        <img src="../assets/streamsplayer-icon-256.png" alt="" width="30" height="30">
+        <img src="../help/product-96.png" alt="Icona di STREAMS Player" width="30" height="30">
         <span>STREAMS Player<span class="brand-dot">.</span></span>
       </a>
       <nav class="header-links" aria-label="Navigazione principale">
@@ -163,8 +156,8 @@
         <a href="../trust.html" data-lang="en" lang="en" hreflang="en" title="English">EN</a>
         <a href="../uk/trust.html" data-lang="ua" lang="uk" hreflang="uk" title="Українська">UA</a>
       </div>
-      <button class="theme-button" id="themeButton" type="button" aria-label="Cambia tema di colore"><svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12 22c5.52 0 10-4.48 10-10S17.52 2 12 2 2 6.48 2 12s4.48 10 10 10zm1-17.93c3.94.49 7 3.85 7 7.93s-3.05 7.44-7 7.93V4.07z" fill="currentColor"/></svg><span>Tema</span></button>
-      <a class="button button-primary button-small" href="https://github.com/SerZhyAle/StreamsPlayer">GitHub</a>
+      <button class="theme-btn" id="themeButton" type="button" aria-label="Cambia tema di colore" title="Cambia tema di colore"><svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12 22c5.52 0 10-4.48 10-10S17.52 2 12 2 2 6.48 2 12s4.48 10 10 10zm1-17.93c3.94.49 7 3.85 7 7.93s-3.05 7.44-7 7.93V4.07z" fill="currentColor"/></svg></button>
+      <a class="btn" href="https://github.com/SerZhyAle/StreamsPlayer">Codice su GitHub<svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M19,19H5V5h7V3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2v-7h-2v7zM14,3v2h3.59l-9.83,9.83 1.41,1.41L19,6.41V10h2V3h-7z" fill="currentColor"/></svg></a>
     </header>
     <nav class="container language-row" aria-label="Lingua del sito">
       <ul class="language-list">
@@ -198,7 +191,7 @@
 
         <section class="privacy-section" id="trust-why" aria-labelledby="trust-why-title">
           <h2 id="trust-why-title">Perché compare per questa app</h2>
-          <p>L'installer, lo ZIP portatile e il pacchetto winget di STREAMS Player non hanno la firma del codice. Un certificato di firma del codice costa centinaia di dollari all'anno, e per un'app gratuita senza entrate abbiamo scelto di non acquistarne uno per ora. È una decisione, non una svista - e per un file non firmato un avviso è esattamente ciò che Windows deve mostrare.</p>
+          <p>L'installer, lo ZIP portatile e il pacchetto winget di STREAMS Player non hanno la firma del codice. Un certificato di firma del codice costa centinaia di dollari all'anno, e per un'app gratuita senza entrate abbiamo scelto di non acquistarne uno. È una decisione, non una svista - e per un file non firmato un avviso è esattamente ciò che Windows deve mostrare.</p>
           <p>SmartScreen tiene conto anche della reputazione: più persone eseguono lo stesso file senza problemi, prima Windows lo riconosce e prima l'avviso smette di comparire. Ogni release è un file nuovo che parte da zero - per questo l'avviso può tornare dopo un aggiornamento, e per questo si attenua man mano che una release viene usata.</p>
           <p>La versione del Microsoft Store è firmata da Microsoft e non mostra questa schermata. Ogni release su GitHub pubblica inoltre un file .sha256 accanto a ogni download: esegui <code dir="ltr">Get-FileHash -Algorithm SHA256 &lt;file&gt;</code> in PowerShell sul file che hai scaricato, e il risultato deve corrispondere al valore contenuto in quel file.</p>
           <p>La firma non farebbe sparire ogni avviso. Gli antivirus giudicano anche ciò che un'app fa, e STREAMS Player fa cose che questi controlli osservano: legge gli appunti quando incolli o importi una connessione, e acquisisce lo schermo, la fotocamera, il microfono o l'audio del PC quando avvii una trasmissione. Ogni cosa avviene solo quando lo chiedi tu, mai in background - ma un antivirus prudente può comunque segnalarla, con o senza firma.</p>
@@ -239,9 +232,9 @@
             <li>Non invia mai dati o registri autonomamente. «Invia i registri all’autore» nella pagina Informazioni in Impostazioni prepara solo un archivio e un messaggio nel programma di posta; nulla viene trasmesso finché non premi Invia.</li>
             <li>Disinstallarlo non cancella mai i tuoi canali, i canali fissati o la cronologia - restano in <code dir="ltr">%LOCALAPPDATA%\StreamsPlayer</code> finché non elimini tu stesso quella cartella.</li>
           </ul>
-          <div class="button-group">
-            <a class="button button-ghost button-small" href="privacy.html">Leggi la pagina sulla privacy</a>
-            <a class="button button-ghost button-small" href="https://github.com/SerZhyAle/StreamsPlayer/issues">GitHub issues</a>
+          <div class="btn-row">
+            <a class="btn btn-ghost" href="privacy.html">Leggi la pagina sulla privacy</a>
+            <a class="btn btn-ghost" href="https://github.com/SerZhyAle/StreamsPlayer/issues">GitHub issues<svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M19,19H5V5h7V3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2v-7h-2v7zM14,3v2h3.59l-9.83,9.83 1.41,1.41L19,6.41V10h2V3h-7z" fill="currentColor"/></svg></a>
           </div>
         </section>
       </div>
@@ -259,6 +252,8 @@
           <a href="https://serzhyale.github.io/CyrFlip/"><b>CyrFlip</b><span>Correttore del layout di tastiera per Windows</span></a>
           <a href="https://serzhyale.github.io/doc-html-translate/"><b>doc-html-translate</b><span>Convertitore di ebook per Windows</span></a>
           <a href="https://serzhyale.github.io/FileDO/"><b>FileDO</b><span>Strumento da riga di comando per l'archiviazione su Windows</span></a>
+          <a href="https://serzhyale.github.io/StreamsPlayer_Android/"><b>StreamsPlayer</b><span>Lettore di stream per Android e Wear OS</span></a>
+          <a href="https://serzhyale.github.io/Filler_Android/"><b>Filler</b><span>Riempitore di memoria per Android e Wear OS</span></a>
           <a href="https://serzhyale.github.io/OneClickRunner/"><b>OneClickRunner</b><span>Avvio dall'area di notifica per Windows</span></a>
           <a href="https://serzhyale.github.io/universal-agent-kit/"><b>Universal Agent Kit</b><span>Metodo di sviluppo con IA</span></a>
           <a href="https://serzhyale.github.io/DeviceInfo_Android/"><b>DeviceInfo</b><span>Informazioni sul dispositivo per Android e Wear OS</span></a>
@@ -270,12 +265,14 @@
         <span>© 2026 <a href="https://sza.od.ua/">Serhii Zhyhunenko</a></span>
         <span class="footer-links">
           <a href="../it/#distribution">Scarica</a>
-          <a href="https://github.com/SerZhyAle/StreamsPlayer/blob/main/README.md">Documentazione</a>
+          <a href="https://serzhyale.github.io/StreamsPlayer/it/guide.html">Documentazione</a>
+          <a href="../help/en/index.html">Guida alle finestre</a>
           <a href="privacy.html">Privacy</a>
           <a href="trust.html">Aiuto per l'installazione</a>
           <a href="whats-new.html">Novità</a>
           <a href="support.html">Assistenza</a>
-          <a href="https://github.com/SerZhyAle">GitHub</a>
+          <a href="https://github.com/SerZhyAle/StreamsPlayer/issues">Segnala un problema</a>
+          <a href="https://github.com/SerZhyAle">SerZhyAle su GitHub</a>
           <a dir="ltr" href="mailto:sza@ukr.net">sza@ukr.net</a>
         </span>
       </div>
@@ -283,6 +280,6 @@
         <p>Questa pagina è stata tradotta automaticamente e non è stata riletta da un madrelingua.</p>
       </div>
     </footer>
-    <button class="to-top" id="toTop" type="button" aria-label="Torna su"><svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,11h3v10h2V11h3l-4,-4 -4,4zM4,3v2h16V3H4z" fill="currentColor"/></svg></button>
+    <button class="to-top" id="toTop" type="button" title="Torna su" aria-label="Torna su"><svg class="glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8,11h3v10h2V11h3l-4,-4 -4,4zM4,3v2h16V3H4z" fill="currentColor"/></svg></button>
   </body>
 </html>
