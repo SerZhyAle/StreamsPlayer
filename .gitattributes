@@ -83,3 +83,8 @@ tests/StreamsPlayer.Core.Tests/Vectors/user-playlist/* -text
 # SP-0285: the Drive vectors (records and packets) are byte-for-byte copies of the contract catalog, pinned by SHA-256 in their
 # PROVENANCE.txt and by DriveVectorsReplayTests; without -text a Windows checkout turns their LF into CRLF and both hashes fail.
 tests/StreamsPlayer.Core.Tests/Vectors/drive-v1/* -text
+
+# 26.1213.0121: every conformance vector is a byte-for-byte copy of the contract catalog or a fixture pinned by SHA-256, and so are
+# the facet tables the app ships. The lists above missed four new sets, and a clean Windows checkout failed their digests.
+tests/*/Vectors/** -text
+src/StreamsPlayer.Core/Resources/facet-*.tsv -text
