@@ -92,6 +92,13 @@
         <!-- STRWIN-0346 (SITE-FAMILY-MAP 1.21 rule 4): contextual cross-link to the Android sibling
              that shares the STREAM-BANK catalog and USER-PLAYLIST format. -->
         <p class="section-description">{{t.what-android-sibling}}</p>
+        <!-- STRWIN-0039 phase 6.5: the silent demo, served from this origin; no autoplay (PAGE-STYLE reduced motion). -->
+        <figure class="hero-shot demo-shot">
+          <video controls muted playsinline preload="none" poster="{{page.base}}assets/demo/streamsplayer-demo-poster.jpg" width="1280" height="720" aria-label="{{t.demo-caption}}">
+            <source src="{{page.base}}assets/demo/streamsplayer-demo.mp4" type="video/mp4">
+          </video>
+          <figcaption>{{t.demo-caption}}</figcaption>
+        </figure>
       </section>
 
       <section class="section" id="features" aria-labelledby="features-title">

@@ -10,10 +10,10 @@ namespace StreamsPlayer.App;
 public partial class MainWindow
 {
     /// <summary>
-    /// SP-0274: the first command of a window that a start verb started. The App sets it before the window is shown;
-    /// <c>MainWindow_Loaded</c> runs it once the catalog is in memory.
+    /// STRWIN-0394 (<c>APP-COMMANDS</c> 0.4 item AC): called once <c>MainWindow_Loaded</c> finishes its initial catalog
+    /// load and clears its busy flag, opening the activation pipe for cold-start waiting clients.
     /// </summary>
-    internal Func<Task>? StartupCommand { get; set; }
+    internal Action? StartupReady { get; set; }
 
     /// <summary>
     /// The command's work on the UI thread: the dialog's guards, one save, the list and its facets brought up to date, one

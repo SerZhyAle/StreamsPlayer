@@ -267,6 +267,32 @@ internal sealed class SettingsUiStateBridge
         }
     }
 
+    internal string? LoadTvScheduleAddressDraft()
+    {
+        lock (_sync)
+        {
+            EnsureLoadedLocked();
+            return _state.TvScheduleAddressDraft;
+        }
+    }
+
+    internal void SaveTvScheduleAddressDraft(string? address)
+    {
+        var normalized = string.IsNullOrWhiteSpace(address) ? null : address.Trim();
+        lock (_sync)
+        {
+            EnsureLoadedLocked();
+            if (string.Equals(_state.TvScheduleAddressDraft, normalized, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            _state = _state with { TvScheduleAddressDraft = normalized };
+            _dirty = true;
+            ScheduleFlush();
+        }
+    }
+
     private void EnsureLoadedLocked()
     {
         if (_loaded)

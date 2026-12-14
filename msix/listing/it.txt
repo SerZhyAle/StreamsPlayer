@@ -59,4 +59,4 @@ Registra in un file il video live o la radio che stai riproducendo, senza interr
 Riproduci audio e video in diretta da telefono o orologio con Fast Media Sorter & Organizer for Android e trasmetti schermo, fotocamera, microfono o suono di questo PC in rete o sul server di scambio
 
 @@Feature13
-Raccolte di canali tutte tue, una cronologia di ascolto privata e importazione ed esportazione di playlist M3U
+Raccolte di canali tutte tue, una cronologia di ascolto privata e importazione ed esportazione di playlist M3U con gruppi e ID della guida TV

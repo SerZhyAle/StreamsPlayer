@@ -164,80 +164,92 @@ function Invoke-PlaybackProbe {
         $env:STREAMSPLAYER_SMOKE_RECORD_SECONDS = "$Record"
         $env:STREAMSPLAYER_SMOKE_RECORD_FOLDER = $RecordFolder
     }
-    try { $proc = Start-Process $Exe -ArgumentList '--url', $Url -PassThru }
-    finally {
-        Remove-Item Env:STREAMSPLAYER_DATA_DIRECTORY -ErrorAction SilentlyContinue
-        Remove-Item Env:STREAMSPLAYER_SMOKE_RECORD_SECONDS -ErrorAction SilentlyContinue
-        Remove-Item Env:STREAMSPLAYER_SMOKE_RECORD_FOLDER -ErrorAction SilentlyContinue
-    }
-
-    $verdict = ''
-    $detail = ''
-    $deadline = [DateTime]::UtcNow.AddSeconds($Budget)
-    while ([DateTime]::UtcNow -lt $deadline -and -not $verdict) {
-        Start-Sleep -Seconds 2
-        if ($proc.HasExited) { $verdict = 'EXITED'; break }
-        $hit = Find-LogEvent -Log $log -Events (@($Round.Pass) + $Round.Fail) -Since $since
-        if ($hit) {
-            $verdict = if ($hit.Event -eq $Round.Pass) { 'PASS' } else { 'FAIL' }
-            $detail = $hit.Line
+    $proc = $null
+    try {
+        try { $proc = Start-Process $Exe -ArgumentList '--url', $Url -PassThru }
+        finally {
+            Remove-Item Env:STREAMSPLAYER_DATA_DIRECTORY -ErrorAction SilentlyContinue
+            Remove-Item Env:STREAMSPLAYER_SMOKE_RECORD_SECONDS -ErrorAction SilentlyContinue
+            Remove-Item Env:STREAMSPLAYER_SMOKE_RECORD_FOLDER -ErrorAction SilentlyContinue
         }
-    }
 
-    # A binary that ignores the variable writes to the owner's profile instead - and may even have handed its
-    # launch to the owner's running copy. Either way this folder has no log, and nothing it did was observed here.
-    $relocated = Find-LogEvent -Log $log -Events 'DATA DIRECTORY' -Since $since
-    if (-not $relocated -or $relocated.Line -notmatch 'relocated=true') {
-        $verdict = 'UNISOLATED'
-        $detail = "no 'DATA DIRECTORY | relocated=true' line in $log - this build predates SP-0133 or refused the profile"
-    }
-    $live = Find-LogEvent -Log $log -Events $Round.Live -Since $since
-
-    # SP-0121: a proven stream then records for $Record seconds; wait for the app's own SMOKE RECORD line.
-    $recording = $null
-    $exitedWhileRecording = $null
-    if ($verdict -eq 'PASS' -and $Record -gt 0) {
-        $recordDeadline = [DateTime]::UtcNow.AddSeconds($Record + 45)
-        while ([DateTime]::UtcNow -lt $recordDeadline -and -not $recording) {
+        $verdict = ''
+        $detail = ''
+        $deadline = [DateTime]::UtcNow.AddSeconds($Budget)
+        while ([DateTime]::UtcNow -lt $deadline -and -not $verdict) {
             Start-Sleep -Seconds 2
-            if ($proc.HasExited) {
-                # SP-0157: the case most likely to be a native crash in recording - reported as itself, not left to
-                # surface as "no SMOKE RECORD line" or as an empty module list.
-                $code = try { $proc.ExitCode } catch { 'unknown' }
-                $exitedWhileRecording = "the application exited during the ${Record}s recording wait (exit code $code) - suspect a native crash in recording; read the probe's Current.log and the Windows Application event log"
-                break
+            if ($proc.HasExited) { $verdict = 'EXITED'; break }
+            $hit = Find-LogEvent -Log $log -Events (@($Round.Pass) + $Round.Fail) -Since $since
+            if ($hit) {
+                $verdict = if ($hit.Event -eq $Round.Pass) { 'PASS' } else { 'FAIL' }
+                $detail = $hit.Line
             }
-            foreach ($line in (Get-Content -LiteralPath $log -ErrorAction SilentlyContinue)) {
-                if ($line -match '^(\S+) \[Diag\] SMOKE RECORD \| kind=(\w+) \| fate=([^|]+) \| bytes=(-?\d+) \| path=(.+)$') {
-                    [DateTimeOffset] $stamp = [DateTimeOffset]::MinValue
-                    if (-not [DateTimeOffset]::TryParse($Matches[1], [ref] $stamp) -or $stamp -lt $since) { continue }
-                    # SP-0157: only the file name is taken from the line. The log redacts a profile root (SP-0137),
-                    # so from a checkout under the user profile the logged path reads <USER>\..; the name survives
-                    # redaction, and the folder is the one this gate handed the app - a chain of one (SP-0179).
-                    $logged = $Matches[5].Trim()
-                    $name = ($logged -split '[\\/]')[-1]
-                    $recording = [pscustomobject]@{
-                        Kind = $Matches[2]; Fate = $Matches[3].Trim(); Bytes = [long] $Matches[4]; Logged = $logged
-                        Path = if ($RecordFolder -and $name -and $logged -ne 'none') { Join-Path $RecordFolder $name } else { $logged }
+        }
+
+        # A binary that ignores the variable writes to the owner's profile instead - and may even have handed its
+        # launch to the owner's running copy. Either way this folder has no log, and nothing it did was observed here.
+        $relocated = Find-LogEvent -Log $log -Events 'DATA DIRECTORY' -Since $since
+        if (-not $relocated -or $relocated.Line -notmatch 'relocated=true') {
+            $verdict = 'UNISOLATED'
+            $detail = "no 'DATA DIRECTORY | relocated=true' line in $log - this build predates SP-0133 or refused the profile"
+        }
+        $live = Find-LogEvent -Log $log -Events $Round.Live -Since $since
+
+        # SP-0121: a proven stream then records for $Record seconds; wait for the app's own SMOKE RECORD line.
+        $recording = $null
+        $exitedWhileRecording = $null
+        if ($verdict -eq 'PASS' -and $Record -gt 0) {
+            $recordDeadline = [DateTime]::UtcNow.AddSeconds($Record + 45)
+            while ([DateTime]::UtcNow -lt $recordDeadline -and -not $recording) {
+                Start-Sleep -Seconds 2
+                if ($proc.HasExited) {
+                    # SP-0157: the case most likely to be a native crash in recording - reported as itself, not left to
+                    # surface as "no SMOKE RECORD line" or as an empty module list.
+                    $code = try { $proc.ExitCode } catch { 'unknown' }
+                    $exitedWhileRecording = "the application exited during the ${Record}s recording wait (exit code $code) - suspect a native crash in recording; read the probe's Current.log and the Windows Application event log"
+                    break
+                }
+                foreach ($line in (Get-Content -LiteralPath $log -ErrorAction SilentlyContinue)) {
+                    if ($line -match '^(\S+) \[Diag\] SMOKE RECORD \| kind=(\w+) \| fate=([^|]+) \| bytes=(-?\d+) \| path=(.+)$') {
+                        [DateTimeOffset] $stamp = [DateTimeOffset]::MinValue
+                        if (-not [DateTimeOffset]::TryParse($Matches[1], [ref] $stamp) -or $stamp -lt $since) { continue }
+                        # SP-0157: only the file name is taken from the line. The log redacts a profile root (SP-0137),
+                        # so from a checkout under the user profile the logged path reads <USER>\..; the name survives
+                        # redaction, and the folder is the one this gate handed the app - a chain of one (SP-0179).
+                        $logged = $Matches[5].Trim()
+                        $name = ($logged -split '[\\/]')[-1]
+                        $recording = [pscustomobject]@{
+                            Kind = $Matches[2]; Fate = $Matches[3].Trim(); Bytes = [long] $Matches[4]; Logged = $logged
+                            Path = if ($RecordFolder -and $name -and $logged -ne 'none') { Join-Path $RecordFolder $name } else { $logged }
+                        }
                     }
                 }
             }
         }
-    }
 
-    # Full paths, not names: the point is where the natives came from.
-    $modules = @()
-    if (-not $proc.HasExited) {
-        $proc.Refresh()
-        $modules = @($proc.Modules | Where-Object { $_.ModuleName -match '^(mf|libvlc)' } | ForEach-Object FileName)
-        Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
-        $proc.WaitForExit(5000) | Out-Null
-    }
+        # Full paths, not names: the point is where the natives came from.
+        $modules = @()
+        if (-not $proc.HasExited) {
+            $proc.Refresh()
+            $modules = @($proc.Modules | Where-Object { $_.ModuleName -match '^(mf|libvlc)' } | ForEach-Object FileName)
+        }
 
-    if (-not $verdict) { $verdict = 'SILENT' }
-    [pscustomobject]@{
-        Url = $Url; Verdict = $verdict; Detail = $detail; Live = [bool] $live; Modules = $modules; Recording = $recording
-        ExitedWhileRecording = $exitedWhileRecording
+        if (-not $verdict) { $verdict = 'SILENT' }
+        [pscustomobject]@{
+            Url = $Url; Verdict = $verdict; Detail = $detail; Live = [bool] $live; Modules = $modules; Recording = $recording
+            ExitedWhileRecording = $exitedWhileRecording
+        }
+    }
+    finally {
+        if ($proc) {
+            try {
+                if (-not $proc.HasExited) {
+                    Stop-Process -InputObject $proc -Force -ErrorAction SilentlyContinue
+                    if (-not $proc.WaitForExit(5000)) { throw "Playback probe process $($proc.Id) did not stop." }
+                }
+            }
+            finally { $proc.Dispose() }
+        }
     }
 }
 

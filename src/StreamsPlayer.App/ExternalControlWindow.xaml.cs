@@ -1,6 +1,9 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 using StreamsPlayer.Core;
 using Sza.UiKit.Controls;
@@ -9,12 +12,9 @@ namespace StreamsPlayer.App;
 
 public partial class ExternalControlWindow : Window
 {
-    // STRWIN-0342: the verbs this running copy offers, so a class row and a T4 line appear only for what it answers.
+    // STRWIN-0342: the verbs this running copy offers, so T4 lines and the T3 table match what this copy answers.
     private static readonly AppCommandEntry[] RemoteCommands =
         AppRemoteSurface.Manifest.Commands.Where(command => command.Remote is not null).ToArray();
-
-    private static readonly string[] DisplayedClasses = RemoteRiskClass.All
-        .Where(risk => RemoteCommands.Any(command => command.Risk == risk)).ToArray();
 
     private readonly MainWindow? _host;
     private readonly RemoteCommandTarget? _target;
@@ -33,9 +33,20 @@ public partial class ExternalControlWindow : Window
         RemoteCommandTarget target,
         SettingsWindowRectangle? placement,
         int initialView = 0,
-        string? rememberedDeviceId = null) : this()
+        string? rememberedDeviceId = null,
+        Window? owner = null,
+        Window? placementReference = null) : this()
     {
-        Owner = _host = host;
+        _host = host;
+        if (owner is { IsVisible: true } visibleOwner)
+        {
+            Owner = visibleOwner;
+        }
+        else if (owner is null && host.IsVisible && placementReference is null)
+        {
+            Owner = host;
+        }
+
         _target = target;
         _selectedDeviceId = rememberedDeviceId;
         KitDialogHelper.ApplyKitDialogSurface(this);
@@ -45,7 +56,11 @@ public partial class ExternalControlWindow : Window
         {
             WindowStartupLocation = WindowStartupLocation.Manual;
             var wanted = new ScreenRect(placement.Left, placement.Top, placement.Width, placement.Height);
-            ApplyPlacement(ScreenPlacement.Fit(wanted, MonitorWorkArea.Around(wanted, host), MinWidth, MinHeight));
+            ApplyPlacement(ScreenPlacement.Fit(wanted, MonitorWorkArea.Around(wanted, placementReference ?? Owner ?? host), MinWidth, MinHeight));
+        }
+        else if (Owner is null)
+        {
+            WindowStartupLocation = WindowStartupLocation.CenterScreen;
         }
 
         StartController();
@@ -179,10 +194,20 @@ public partial class ExternalControlWindow : Window
             RemoteConnectionState.Offline => "RemoteStateOffline",
             _ => "RemoteStateReady"
         });
+        AutomationProperties.SetAutomationId(StateText, _connectionState switch
+        {
+            RemoteConnectionState.Off => "state-off",
+            RemoteConnectionState.NoServer => "state-no-server",
+            RemoteConnectionState.SignInAgain => "state-sign-in",
+            RemoteConnectionState.Offline => "state-offline",
+            _ => "state-ready"
+        });
         ExchangeAction.Visibility = _connectionState is RemoteConnectionState.NoServer or RemoteConnectionState.SignInAgain
             ? Visibility.Visible : Visibility.Collapsed;
         ExchangeAction.SetResourceReference(ContentControl.ContentProperty,
             _connectionState == RemoteConnectionState.SignInAgain ? "RemoteSignInAgain" : "RemoteOpenExchange");
+        AutomationProperties.SetAutomationId(ExchangeAction,
+            _connectionState == RemoteConnectionState.SignInAgain ? "sign-in" : "open-exchange");
         RefusalOptInButton.Visibility = !settings.Listening && !settings.RefusalOfferAsked && Target.HasRefusedWhileOff
             ? Visibility.Visible : Visibility.Collapsed;
         RefreshControllers(settings);
@@ -270,9 +295,12 @@ public partial class ExternalControlWindow : Window
         ConsentTerminalBox.SetResourceReference(FrameworkElement.StyleProperty, "Kit.ReadOnlyText");
         FullLog.SetResourceReference(FrameworkElement.StyleProperty, "Kit.ReadOnlyText");
         DevicePicker.SetResourceReference(FrameworkElement.StyleProperty, "Kit.ComboBox");
+        T3DevicePicker.SetResourceReference(FrameworkElement.StyleProperty, "Kit.ComboBox");
         DeviceStateLine.SetResourceReference(TextBlock.ForegroundProperty, "Theme.TextMuted");
         ChosenLoading.SetResourceReference(TextBlock.ForegroundProperty, "Theme.TextMuted");
         ControllersState.SetResourceReference(TextBlock.ForegroundProperty, "Theme.TextMuted");
+        T3UndoText.SetResourceReference(TextBlock.ForegroundProperty, "Theme.TextMuted");
+        T3SaveError.SetResourceReference(TextBlock.ForegroundProperty, "Theme.DangerInk");
         LogEmpty.SetResourceReference(TextBlock.ForegroundProperty, "Theme.TextMuted");
         DevicesEmpty.SetResourceReference(TextBlock.ForegroundProperty, "Theme.TextMuted");
         SentEmpty.SetResourceReference(TextBlock.ForegroundProperty, "Theme.TextMuted");
@@ -293,10 +321,14 @@ public partial class ExternalControlWindow : Window
     private static string FormatLogLine(RemoteCommandLogEntry entry)
     {
         var device = entry.Verified
-            ? (string.IsNullOrWhiteSpace(entry.ControllerName) ? entry.ControllerId : entry.ControllerName)
-            : LocalizationService.Format("RemoteUnverifiedDevice", entry.ControllerId);
+            ? (string.IsNullOrWhiteSpace(entry.ControllerName)
+                ? VisibleText.Escape(entry.ControllerId)
+                : VisibleText.Escape(entry.ControllerName))
+            : LocalizationService.Format("RemoteUnverifiedDevice", VisibleText.Escape(entry.ControllerId));
         var verb = RemoteCommands.FirstOrDefault(command => command.Name == entry.Verb);
-        var summary = verb is not null ? RemoteControlText.Summary(verb) : entry.Verb.Length == 0 ? "-" : entry.Verb;
+        var summary = verb is not null
+            ? RemoteControlText.Summary(verb)
+            : entry.Verb.Length == 0 ? "-" : VisibleText.Escape(entry.Verb);
         return $"{RemoteControlText.Time(entry.At)} {device} - {summary}: {RemoteControlText.Outcome(entry.Outcome)}";
     }
 
@@ -337,7 +369,7 @@ public partial class ExternalControlWindow : Window
 
     private void UpdateFullLog()
     {
-        var entries = Target.LatestLog(RemoteCommandLog.MaximumEntries);
+        var entries = Target.LatestLog(RemoteCommandLog.MaximumEntries + RemoteCommandLog.MaximumUnverifiedEntries);
         if (_kitFullLog is { } kitLog)
         {
             kitLog.Clear();
@@ -355,17 +387,70 @@ public partial class ExternalControlWindow : Window
     {
         // A kept command text is another device's: it is shown with every hidden character written out.
         var arguments = string.Join(" ", (entry.Arguments ?? []).Select(VisibleText.Escape));
-        return $"{FormatLogLine(entry)} [{entry.ControllerId}; {entry.RiskClass}; {entry.Exit}] {arguments}".TrimEnd();
+        return $"{FormatLogLine(entry)} [{VisibleText.Escape(entry.ControllerId)}; {entry.RiskClass}; {entry.Exit}] {arguments}".TrimEnd();
     }
 
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape)
+        if (e.Key != Key.Escape)
+        {
+            return;
+        }
+
+        var source = e.OriginalSource as DependencyObject;
+        if (IsInsideOpenComboBox(source))
+        {
+            return;
+        }
+
+        if (FindAncestor<TextBoxBase>(source) is { IsReadOnly: false })
         {
             e.Handled = true;
-            Close();
+            Keyboard.ClearFocus();
+            return;
         }
+
+        e.Handled = true;
+        Close();
     }
+
+    private bool IsInsideOpenComboBox(DependencyObject? source)
+    {
+        if (DevicePicker.IsDropDownOpen || T3DevicePicker.IsDropDownOpen)
+        {
+            return true;
+        }
+
+        for (var current = source; current is not null; current = ParentOf(current))
+        {
+            if (current is ComboBox { IsDropDownOpen: true }
+                || current is ComboBoxItem item && ItemsControl.ItemsControlFromItemContainer(item) is ComboBox { IsDropDownOpen: true }
+                || current is Popup { IsOpen: true })
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static T? FindAncestor<T>(DependencyObject? source) where T : DependencyObject
+    {
+        for (var current = source; current is not null; current = ParentOf(current))
+        {
+            if (current is T match)
+            {
+                return match;
+            }
+        }
+
+        return null;
+    }
+
+    private static DependencyObject? ParentOf(DependencyObject node) =>
+        node is Visual or System.Windows.Media.Media3D.Visual3D
+            ? VisualTreeHelper.GetParent(node) ?? LogicalTreeHelper.GetParent(node)
+            : LogicalTreeHelper.GetParent(node);
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
 

@@ -90,8 +90,8 @@ internal sealed class BroadcastRunningSource : IDisposable
 
     public void Dispose()
     {
-        Capture?.Dispose();
-        Encoder?.Dispose();
+        try { Capture?.Dispose(); }
+        finally { Encoder?.Dispose(); }
     }
 }
 
@@ -136,6 +136,10 @@ internal sealed partial class BroadcastProducerService : IDisposable
     private readonly SemaphoreSlim _sourceOperations = new(1, 1);
     private bool _restartHandled;
     private long _exchangeGeneration;
+    private readonly CancellationTokenSource _lifetime = new();
+    private readonly HashSet<Task> _backgroundTasks = [];
+    private Task? _establishInFlight;
+    private bool _disposed;
 
     internal BroadcastProducerSettings Settings { get; private set; }
     internal string? OutcomeKey { get; private set; }
@@ -234,10 +238,10 @@ internal sealed partial class BroadcastProducerService : IDisposable
             SetVerdict(new(source, BroadcastProducerState.Stopped));
             return false;
         }
-        catch (Exception exception) when (IsConnectionFailure(exception) || WindowsVideoBroadcast.IsCaptureFailure(exception))
+        catch (Exception exception)
         {
             Diagnose(source, "start-failed", "type=" + exception.GetType().Name);
-            await StopCoreAsync(source, BroadcastStopCause.StartRollback).ConfigureAwait(false);
+            if (holdsOperations) await StopCoreAsync(source, BroadcastStopCause.StartRollback).ConfigureAwait(false);
             return FailStart(source, "BroadcastCaptureFailed");
         }
         finally
@@ -304,42 +308,57 @@ internal sealed partial class BroadcastProducerService : IDisposable
             TitleOf(source), Settings.BitrateKbps, Settings.MaxListeners,
             [ "/" + BroadcastDescriptorWriter.AudioLanPath, "/" + BroadcastDescriptorWriter.AudioLanPathAlias ],
             BroadcastDescriptorWriter.AudioContentType, IsVideo: false));
+        BroadcastRunningSource state;
+        var registered = false;
         try
         {
-            // The loopback half is always bound - the tunnel bridge and this machine reach it there;
-            // the LAN half only while the opt-in is on (constraint 4).
-            lanServer.Start(lanAddress, port);
-            LogBinds(source, lanAddress, port);
-        }
-        catch (SocketException)
-        {
-            // Section 2.1: no fallback port - taken means this share does not start.
-            await lanServer.StopAsync().ConfigureAwait(false);
-            encoder.Dispose();
-            return FailStart(source, "BroadcastPortTaken");
-        }
+            try
+            {
+                // The loopback half is always bound - the tunnel bridge and this machine reach it there;
+                // the LAN half only while the opt-in is on (constraint 4).
+                lanServer.Start(lanAddress, port);
+                LogBinds(source, lanAddress, port);
+            }
+            catch (SocketException)
+            {
+                // Section 2.1: no fallback port - taken means this share does not start.
+                return FailStart(source, "BroadcastPortTaken");
+            }
 
-        var state = new BroadcastRunningSource
+            state = new BroadcastRunningSource
+            {
+                Source = source,
+                BroadcastId = ExchangeProtocol.NewDeviceId(),
+                Title = TitleOf(source),
+                StartedAt = DateTimeOffset.Now,
+                Encoder = encoder,
+                AudioSource = source,
+                SampleRate = Settings.SampleRate,
+                Channels = channels,
+                AudioBitrate = Settings.BitrateKbps,
+                CaptureReady = false,
+                Capture = new WindowsAudioCapture(source == BroadcastSource.SystemSound,
+                    source == BroadcastSource.Microphone ? Settings.MicrophoneDeviceId : null,
+                    Settings.SampleRate, channels),
+                Frames = new AdtsFrameStream(),
+                LanServer = lanServer,
+                LanAddress = lanAddress,
+                LocalPort = port
+            };
+            lock (_gate)
+            {
+                _running[source] = state;
+                registered = true;
+            }
+        }
+        finally
         {
-            Source = source,
-            BroadcastId = ExchangeProtocol.NewDeviceId(),
-            Title = TitleOf(source),
-            StartedAt = DateTimeOffset.Now,
-            Encoder = encoder,
-            AudioSource = source,
-            SampleRate = Settings.SampleRate,
-            Channels = channels,
-            AudioBitrate = Settings.BitrateKbps,
-            CaptureReady = false,
-            Capture = new WindowsAudioCapture(source == BroadcastSource.SystemSound,
-                source == BroadcastSource.Microphone ? Settings.MicrophoneDeviceId : null,
-                Settings.SampleRate, channels),
-            Frames = new AdtsFrameStream(),
-            LanServer = lanServer,
-            LanAddress = lanAddress,
-            LocalPort = port
-        };
-        lock (_gate) _running[source] = state;
+            if (!registered)
+            {
+                try { await lanServer.StopAsync().ConfigureAwait(false); }
+                finally { encoder.Dispose(); }
+            }
+        }
         state.LinkPair = NewLinkPair(out var generatedLink);
         state.LinkIsGenerated = generatedLink;
         await ApplyProtectionAsync(state).ConfigureAwait(false);
@@ -412,9 +431,19 @@ internal sealed partial class BroadcastProducerService : IDisposable
     /// </summary>
     internal async Task StopAllAsync(BroadcastStopCause cause = BroadcastStopCause.Person)
     {
+        if (cause == BroadcastStopCause.ApplicationExit)
+        {
+            CancelLifetime();
+        }
+
         await _sourceOperations.WaitAsync().ConfigureAwait(false);
         try { await StopAllCoreAsync(cause).ConfigureAwait(false); }
         finally { _sourceOperations.Release(); }
+
+        if (cause == BroadcastStopCause.ApplicationExit)
+        {
+            await DrainBackgroundWorkAsync().ConfigureAwait(false);
+        }
     }
 
     private async Task StopAllCoreAsync(BroadcastStopCause cause = BroadcastStopCause.SettingsChanged)
@@ -431,14 +460,21 @@ internal sealed partial class BroadcastProducerService : IDisposable
 
         foreach (var state in states)
         {
-            Diagnose(state.Source, "stop", "cause=" + StopCauseName(cause));
-            SetVerdict(new(state.Source, BroadcastProducerState.Stopped));
-            await TeardownAsync(state).ConfigureAwait(false);
-            if (cause == BroadcastStopCause.Person)
+            try
             {
-                // release audit 26.1117.1644 (S3-1): the person's "Stop all" unmakes the choice, as StopAsync does for one source, or
-                // "start the chosen sources with the application" would bring them back. Every other cause keeps it for the next start.
-                await SaveChosenAsync(state.Source, chosen: false).ConfigureAwait(false);
+                Diagnose(state.Source, "stop", "cause=" + StopCauseName(cause));
+                SetVerdict(new(state.Source, BroadcastProducerState.Stopped));
+                await TeardownAsync(state).ConfigureAwait(false);
+                if (cause == BroadcastStopCause.Person)
+                {
+                    // release audit 26.1117.1644 (S3-1): the person's "Stop all" unmakes the choice, as StopAsync does for one source, or
+                    // "start the chosen sources with the application" would bring them back. Every other cause keeps it for the next start.
+                    await SaveChosenAsync(state.Source, chosen: false).ConfigureAwait(false);
+                }
+            }
+            catch (Exception exception)
+            {
+                HandlerBoundary.Record($"BROADCAST STOP FAULT | source={BroadcastSources.WireName(state.Source)} | type={exception.GetType().Name}");
             }
         }
         await PublishDriveAsync().ConfigureAwait(false);
@@ -459,6 +495,7 @@ internal sealed partial class BroadcastProducerService : IDisposable
         _exchange.DirectoryChanged -= OnDirectoryChanged;
         _exchange.BroadcastKeyframeHintReceived -= OnBroadcastKeyframeHint;
         _exchange.BeforeLeaveAsync = null;
+        CancelLifetime(markDisposed: true);
     }
 
     private void OnBroadcastKeyframeHint(string broadcastId)
@@ -611,16 +648,21 @@ internal sealed partial class BroadcastProducerService : IDisposable
 
         if (!chunks.Writer.TryWrite(chunk))
         {
+            var lost = false;
             lock (state.UploadGate)
             {
                 if (state.UploadChunks == chunks)
                 {
                     state.UploadChunks.Writer.TryComplete();
                     state.UploadChunks = null;
+                    lost = true;
                 }
             }
-            Diagnose(state.Source, "relay-upload-lost", "code=queue-full");
-            ReportState(state, "BroadcastRelayLost");
+            if (lost)
+            {
+                Diagnose(state.Source, "relay-upload-lost", "code=queue-full");
+                ReportState(state, "BroadcastRelayLost");
+            }
         }
     }
 
@@ -638,12 +680,19 @@ internal sealed partial class BroadcastProducerService : IDisposable
 
     private async Task StopCaptureAsync(BroadcastRunningSource state)
     {
-        await _sourceOperations.WaitAsync().ConfigureAwait(false);
         try
         {
-            if (IsRunning(state)) await StopCoreAsync(state.Source, BroadcastStopCause.CaptureLoss).ConfigureAwait(false);
+            await _sourceOperations.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                if (IsRunning(state)) await StopCoreAsync(state.Source, BroadcastStopCause.CaptureLoss).ConfigureAwait(false);
+            }
+            finally { _sourceOperations.Release(); }
         }
-        finally { _sourceOperations.Release(); }
+        catch (Exception exception)
+        {
+            HandlerBoundary.Record($"BROADCAST CAPTURE STOP FAULT | source={BroadcastSources.WireName(state.Source)} | type={exception.GetType().Name}");
+        }
     }
 
     internal static string CaptureFailureKey(BroadcastCaptureFailure failure) => failure switch
@@ -924,7 +973,7 @@ internal sealed partial class BroadcastProducerService : IDisposable
     private void OnSessionOnline()
     {
         // Item H: publish again after every welcome - same ids, so the record is replaced, not doubled.
-        _ = EstablishRunningAsync();
+        ScheduleEstablish(onlyRetryScheduled: false);
 
         if (!_restartHandled)
         {
@@ -933,12 +982,122 @@ internal sealed partial class BroadcastProducerService : IDisposable
             _restartHandled = true;
             foreach (var source in BroadcastProducerGate.RestartSources(Settings))
             {
-                _ = StartAsync(source);
+                var captured = source;
+                TrackBackground("restart-source", token => StartAsync(captured, token));
             }
         }
     }
 
-    private void OnSessionKeepalive() => _ = EstablishRunningAsync(onlyRetryScheduled: true);
+    private void OnSessionKeepalive() => ScheduleEstablish(onlyRetryScheduled: true);
+
+    private void ScheduleEstablish(bool onlyRetryScheduled)
+    {
+        lock (_gate)
+        {
+            if (_disposed || _lifetime.IsCancellationRequested)
+            {
+                return;
+            }
+
+            if (onlyRetryScheduled && _establishInFlight is { IsCompleted: false })
+            {
+                return;
+            }
+
+            _establishInFlight = TrackBackgroundLocked(
+                "establish-" + (onlyRetryScheduled ? "keepalive" : "running"),
+                _ => EstablishRunningAsync(onlyRetryScheduled));
+        }
+    }
+
+    private Task TrackBackground(string operation, Func<CancellationToken, Task> action)
+    {
+        lock (_gate)
+        {
+            return TrackBackgroundLocked(operation, action);
+        }
+    }
+
+    private Task TrackBackgroundLocked(string operation, Func<CancellationToken, Task> action)
+    {
+        if (_disposed || _lifetime.IsCancellationRequested)
+        {
+            return Task.CompletedTask;
+        }
+
+        Task? tracked = null;
+        tracked = RunBackgroundAsync(operation, action, _lifetime.Token, () =>
+        {
+            if (tracked is null)
+            {
+                return;
+            }
+
+            lock (_gate)
+            {
+                _backgroundTasks.Remove(tracked);
+            }
+        });
+        if (!tracked.IsCompleted)
+        {
+            _backgroundTasks.Add(tracked);
+        }
+
+        return tracked;
+    }
+
+    internal async Task DrainBackgroundWorkAsync()
+    {
+        Task[] pending;
+        lock (_gate)
+        {
+            pending = [.. _backgroundTasks];
+        }
+
+        if (pending.Length > 0)
+        {
+            await Task.WhenAll(pending).ConfigureAwait(false);
+        }
+    }
+
+    private void CancelLifetime(bool markDisposed = false)
+    {
+        lock (_gate)
+        {
+            if (markDisposed)
+            {
+                _disposed = true;
+            }
+        }
+
+        try
+        {
+            _lifetime.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+    }
+
+    private static async Task RunBackgroundAsync(
+        string operation, Func<CancellationToken, Task> action, CancellationToken token, Action onCompleted)
+    {
+        try
+        {
+            await action(token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+        }
+        catch (Exception exception)
+        {
+            HandlerBoundary.Record($"BROADCAST BACKGROUND FAULT | op={operation} | type={exception.GetType().Name}");
+        }
+        finally
+        {
+            onCompleted();
+        }
+    }
 
     /// <summary>
     /// S5-2: the session-online establish runs under the same lock as start and stop, and reads _running only once it
@@ -947,7 +1106,13 @@ internal sealed partial class BroadcastProducerService : IDisposable
     /// </summary>
     private async Task EstablishRunningAsync(bool onlyRetryScheduled = false)
     {
-        await _sourceOperations.WaitAsync().ConfigureAwait(false);
+        var token = _lifetime.Token;
+        if (token.IsCancellationRequested)
+        {
+            return;
+        }
+
+        await _sourceOperations.WaitAsync(token).ConfigureAwait(false);
         try
         {
             List<BroadcastRunningSource> states;
@@ -958,9 +1123,18 @@ internal sealed partial class BroadcastProducerService : IDisposable
 
             foreach (var state in states)
             {
+                if (token.IsCancellationRequested)
+                {
+                    break;
+                }
+
                 if (!state.ExchangeStarted && (!onlyRetryScheduled || state.RetryOnSchedule))
                 {
-                    try { await EstablishOnExchangeAsync(state).ConfigureAwait(false); }
+                    try { await EstablishOnExchangeCoreAsync(state, token).ConfigureAwait(false); }
+                    catch (OperationCanceledException) when (token.IsCancellationRequested)
+                    {
+                        break;
+                    }
                     catch (Exception exception) when (IsConnectionFailure(exception))
                     {
                         HandlerBoundary.Record("BROADCAST ESTABLISH FAULT | type=" + exception.GetType().Name);
@@ -985,10 +1159,10 @@ internal sealed partial class BroadcastProducerService : IDisposable
                 state.RetryOnSchedule = false;
                 UpdateRouteVerdict(state);
                 state.UploadRetire?.Cancel();
-                state.UploadChunks?.Writer.TryComplete();
-                state.UploadChunks = null;
                 lock (state.UploadGate)
                 {
+                    state.UploadChunks?.Writer.TryComplete();
+                    state.UploadChunks = null;
                     state.UploadAccepted = false;
                     state.UploadStartupBuffer.Clear();
                 }
@@ -1031,48 +1205,91 @@ internal sealed partial class BroadcastProducerService : IDisposable
         // for the server). A write that does not land inside EndWriteTimeout is given up, never waited for.
         if (state.ExchangeStarted)
         {
-            using var timeout = new CancellationTokenSource(EndWriteTimeout);
-            var ended = await _exchange.PostControlEnvelopeAsync(new
+            await RunTeardownStepAsync(state.Source, "broadcast-end", async () =>
             {
-                schemaVersion = 2, type = "broadcast-end", broadcastId = state.BroadcastId
-            }, timeout.Token).ConfigureAwait(false);
-            Diagnose(state.Source, "broadcast-end", "sent=" + ended);
+                using var timeout = new CancellationTokenSource(EndWriteTimeout);
+                var ended = await _exchange.PostControlEnvelopeAsync(new
+                {
+                    schemaVersion = 2, type = "broadcast-end", broadcastId = state.BroadcastId
+                }, timeout.Token).ConfigureAwait(false);
+                Diagnose(state.Source, "broadcast-end", "sent=" + ended);
+            }).ConfigureAwait(false);
         }
 
-        if (state.Video is not null) await state.Video.DisposeAsync().ConfigureAwait(false);
-        await Task.Run(state.Dispose).ConfigureAwait(false);
+        if (state.Video is not null)
+        {
+            await RunTeardownStepAsync(state.Source, "video-dispose", () => state.Video.DisposeAsync().AsTask()).ConfigureAwait(false);
+        }
+
+        await RunTeardownStepAsync(state.Source, "capture-dispose", () => Task.Run(state.Dispose)).ConfigureAwait(false);
         // Then the relay upload ends cleanly - the zero-length chunk of 7.6 - and then the LAN listener closes
         // every listener's chunked body and its port.
-        state.UploadChunks?.Writer.TryComplete();
-        state.UploadChunks = null;
         lock (state.UploadGate)
         {
+            state.UploadChunks?.Writer.TryComplete();
+            state.UploadChunks = null;
+            state.UploadAccepted = false;
             state.UploadStartupBuffer.Clear();
         }
         if (state.UploadTask is { } upload)
         {
-            try
+            await RunTeardownStepAsync(state.Source, "upload-wait", async () =>
             {
-                await upload.WaitAsync(TimeSpan.FromSeconds(3)).ConfigureAwait(false);
-            }
-            catch (Exception exception) when (IsConnectionFailure(exception))
-            {
-                // The upload stream was already gone; nothing more is owed to it.
-            }
+                try
+                {
+                    await upload.WaitAsync(TimeSpan.FromSeconds(3)).ConfigureAwait(false);
+                }
+                catch (Exception exception) when (IsConnectionFailure(exception))
+                {
+                    // The upload stream was already gone; nothing more is owed to it.
+                }
+            }).ConfigureAwait(false);
         }
 
         // S5-1: whatever is left of the upload (a relay silent in the handshake, a stuck write) ends now, before the sealer is zeroed.
-        state.UploadRetire?.Cancel();
-        state.Sealing?.Dispose();
+        RunTeardownStep(state.Source, "upload-retire", () => state.UploadRetire?.Cancel());
+        var sealing = state.Sealing;
         state.Sealing = null;
+        if (sealing is not null)
+        {
+            RunTeardownStep(state.Source, "sealing-dispose", sealing.Dispose);
+        }
+
         if (state.LanServer is not null)
         {
-            // Every listener's chunked body ends cleanly.
-            await state.LanServer.StopAsync().ConfigureAwait(false);
-            Diagnose(state.Source, "listener-unbound", "scope=loopback | port=" + state.LocalPort);
-            if (state.LanAddress is not null)
-                Diagnose(state.Source, "listener-unbound", "scope=lan | port=" + state.LocalPort);
+            await RunTeardownStepAsync(state.Source, "lan-stop", async () =>
+            {
+                // Every listener's chunked body ends cleanly.
+                await state.LanServer.StopAsync().ConfigureAwait(false);
+                Diagnose(state.Source, "listener-unbound", "scope=loopback | port=" + state.LocalPort);
+                if (state.LanAddress is not null)
+                    Diagnose(state.Source, "listener-unbound", "scope=lan | port=" + state.LocalPort);
+            }).ConfigureAwait(false);
             state.LanServer = null;
+        }
+    }
+
+    private static async Task RunTeardownStepAsync(BroadcastSource source, string step, Func<Task> action)
+    {
+        try
+        {
+            await action().ConfigureAwait(false);
+        }
+        catch (Exception exception)
+        {
+            HandlerBoundary.Record($"BROADCAST TEARDOWN FAULT | source={BroadcastSources.WireName(source)} | step={step} | type={exception.GetType().Name}");
+        }
+    }
+
+    private static void RunTeardownStep(BroadcastSource source, string step, Action action)
+    {
+        try
+        {
+            action();
+        }
+        catch (Exception exception)
+        {
+            HandlerBoundary.Record($"BROADCAST TEARDOWN FAULT | source={BroadcastSources.WireName(source)} | step={step} | type={exception.GetType().Name}");
         }
     }
 
@@ -1082,19 +1299,21 @@ internal sealed partial class BroadcastProducerService : IDisposable
     internal async Task<bool> CastAsync(BroadcastSource source, ExchangeDeviceRecord receiver)
     {
         BroadcastRunningSource? state;
+        BroadcastSealing? sealing;
         lock (_gate)
         {
             if (!_running.TryGetValue(source, out state) || state.DescriptorJson is null)
             {
                 return false;
             }
+            sealing = state.Sealing;
         }
 
         // A cast carries no secret (requirement 5): the envelope is two ids, and the server builds the
         // offer from the record it already holds. A receiver whose declared pairs cover none of this
         // broadcast's endpoints is never sent one - the UI shows it as unsupported, and this is the
         // wire's own gate, so the two cannot disagree.
-        if (receiver.DeviceId == _exchange.Account.DeviceId || !state.ExchangeStarted || state.Sealing is null)
+        if (receiver.DeviceId == _exchange.Account.DeviceId || !state.ExchangeStarted || sealing is null)
         {
             return false;
         }
@@ -1102,7 +1321,16 @@ internal sealed partial class BroadcastProducerService : IDisposable
         using var lease = _exchange.AcquireDirectory(follow: false);
         if (!await _exchange.WaitForDirectoryAsync(DirectoryWait).ConfigureAwait(false)
             || !await RefreshSealingAsync(state, ensureWritten: true).ConfigureAwait(false)
-            || state.Sealing.Sealer.Box?.Keys.Any(key => key.To == receiver.DeviceId) != true)
+            || !IsRunning(state))
+        {
+            if (IsRunning(state))
+            {
+                Report("BroadcastCastUnsupported");
+            }
+            return false;
+        }
+
+        if (sealing.Sealer.Box?.Keys.Any(key => key.To == receiver.DeviceId) != true)
         {
             Report("BroadcastCastUnsupported");
             return false;
@@ -1148,6 +1376,7 @@ internal sealed partial class BroadcastProducerService : IDisposable
     private void OnTunnelRequested(ExchangeTunnelOpen tunnel, CancellationToken cancellationToken)
     {
         BroadcastRunningSource? state = null;
+        BroadcastSealing? sealing = null;
         lock (_gate)
         {
             foreach (var running in _running.Values)
@@ -1155,12 +1384,13 @@ internal sealed partial class BroadcastProducerService : IDisposable
                 if (running.BroadcastId == tunnel.BroadcastId)
                 {
                     state = running;
+                    sealing = running.Sealing;
                     break;
                 }
             }
         }
 
-        if (state?.Sealing is null)
+        if (state is null || sealing is null)
         {
             // Item DP: no clear fallback through the server. A tunnel the server asks for a broadcast that is not sealed
             // is not bridged.
@@ -1174,7 +1404,7 @@ internal sealed partial class BroadcastProducerService : IDisposable
             return;
         }
 
-        _ = ExchangeTunnelBridge.RunAsync(_exchange, tunnel, state.LocalPort, cancellationToken, state.Sealing.Sealer.Tunnel,
+        _ = ExchangeTunnelBridge.RunAsync(_exchange, tunnel, state.LocalPort, cancellationToken, sealing.Sealer.Tunnel,
                 () => Diagnose(state.Source, "tunnel-bridge-opened"))
             .ContinueWith(_ => Interlocked.Decrement(ref state.TunnelCount), CancellationToken.None);
     }

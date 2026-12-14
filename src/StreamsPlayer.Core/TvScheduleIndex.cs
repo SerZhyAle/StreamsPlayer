@@ -72,6 +72,7 @@ public sealed class TvScheduleIndex
                 byId.TryAdd(channel.Id, channel);
             }
 
+            var idIndex = TvScheduleMatcher.BuildIdIndex(document.Channels);
             var names = TvScheduleMatcher.BuildNameIndex(document.Channels);
             foreach (var channel in catalog)
             {
@@ -80,7 +81,7 @@ public sealed class TvScheduleIndex
                     eligible++;
                 }
 
-                if (TvScheduleMatcher.Resolve(channel, bindingsByUrl, names, normalize) is { } id &&
+                if (TvScheduleMatcher.Resolve(channel, bindingsByUrl, byId, idIndex, names, normalize) is { } id &&
                     byId.TryGetValue(id, out var scheduleChannel))
                 {
                     byUrl[normalize(channel.Url)] = scheduleChannel;

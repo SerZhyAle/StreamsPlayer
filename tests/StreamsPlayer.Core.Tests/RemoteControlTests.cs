@@ -54,6 +54,11 @@ public sealed class RemoteControlTests
     [Theory]
     [InlineData("quit", RemoteRiskClass.Safe, true)]
     [InlineData("device restart", RemoteRiskClass.DevicePower, true)]
+    [InlineData("device shutdown", RemoteRiskClass.DevicePower, true)]
+    [InlineData("device sleep", RemoteRiskClass.DevicePower, true)]
+    [InlineData("device hibernate", RemoteRiskClass.DevicePower, true)]
+    [InlineData("device lock", RemoteRiskClass.DevicePower, true)]
+    [InlineData("device screen-off", RemoteRiskClass.DevicePower, true)]
     [InlineData("device exec", RemoteRiskClass.RunsCode, true)]
     [InlineData("status", RemoteRiskClass.Safe, false)]
     [InlineData("device volume-set", RemoteRiskClass.WritesUserData, false)]
@@ -351,6 +356,23 @@ public sealed class RemoteControlTests
         Assert.Equal(RemoteCommandReason.Expired, RemoteCommandAnswer.Expired(RequestId).Reason);
     }
 
+    [Fact]
+    public void R7_ExtremeTimestampsAreExpiredWithoutThrowing()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var parsed = RemoteCommandRequest.TryParse(
+            Payload("""{"v":1,"verb":"status","issuedAt":"9999-12-31T23:59:59Z","ttlSeconds":600}"""),
+            RequestId, out var refusal);
+
+        Assert.Null(refusal);
+        Assert.NotNull(parsed);
+        Assert.True(RemoteCommandWindow.IsExpired(parsed!.IssuedAt, parsed.TtlSeconds, now));
+        Assert.Equal(DateTimeOffset.MaxValue, RemoteCommandWindow.KeepUntil(parsed.IssuedAt, parsed.TtlSeconds));
+        Assert.True(RemoteCommandWindow.IsExpired(DateTimeOffset.MaxValue, 600, now));
+        Assert.Equal(DateTimeOffset.MaxValue, RemoteCommandWindow.KeepUntil(DateTimeOffset.MaxValue, 600));
+        Assert.True(RemoteCommandWindow.IsExpired(DateTimeOffset.MinValue, 600, now));
+    }
+
     // ----- R12: the ring, also across a restart -----------------------------------------------------------------
 
     [Fact]
@@ -397,6 +419,31 @@ public sealed class RemoteControlTests
             var saved = await store.SaveSettingsAsync(Listening());
 
             Assert.False(settings.Listening);
+            Assert.False(saved);
+            Assert.Equal("{ not json", await File.ReadAllTextAsync(path));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task AnUnreadableRingDocumentReadsEmptyAndIsNotSavedOver()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "strwin0383-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var path = Path.Combine(directory, RemoteControlStore.RingFileName);
+            await File.WriteAllTextAsync(path, "{ not json");
+            var store = new RemoteControlStore(directory);
+
+            var ring = await store.LoadRingAsync();
+            ring.Record(Controller, RequestId, RemoteCommandWindow.KeepUntil(DateTimeOffset.UtcNow, 120), """{"v":1}""");
+            var saved = await store.SaveRingAsync(ring);
+
+            Assert.Equal(1, ring.Count);
             Assert.False(saved);
             Assert.Equal("{ not json", await File.ReadAllTextAsync(path));
         }
@@ -463,5 +510,77 @@ public sealed class RemoteControlTests
         Assert.Equal(RemoteCommandLog.MaximumEntries, log.Entries.Count);
         Assert.Equal(RemoteCommandLog.MaximumEntries + 2, log.Latest(1)[0].Exit);
         Assert.Equal(["--url=<redacted>"], log.Entries[0].Arguments);
+    }
+
+    [Fact]
+    public async Task SealedFailedFloodCoalescesAndNeverEvictsVerifiedEntries()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "strwin0383-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var log = new RemoteCommandLog();
+            var start = DateTimeOffset.UtcNow.AddMinutes(-10);
+            log.Add(new RemoteCommandLogEntry(start, "Phone", Controller, true, "status", RemoteRiskClass.Safe,
+                AppCommandStatus.Done, AppCommandExit.Done, []));
+
+            for (var index = 0; index < RemoteCommandLog.MaximumUnverifiedEntries + 50; index++)
+            {
+                log.Record(new RemoteCommandLogEntry(start.AddSeconds(index + 1),
+                    string.Empty, "other-hostile-" + index, false, string.Empty, string.Empty,
+                    RemoteCommandLog.SealedFailed, 0, []));
+            }
+
+            for (var index = 0; index < RemoteCommandLog.MaximumEntries; index++)
+            {
+                Assert.Equal(index == 0, log.Record(new RemoteCommandLogEntry(start.AddSeconds(1000 + index),
+                    string.Empty, "hostile-device", false, string.Empty, string.Empty,
+                    RemoteCommandLog.SealedFailed, 0, [])));
+            }
+
+            var verified = Assert.Single(log.Entries, entry => entry.Verified);
+            Assert.Equal(Controller, verified.ControllerId);
+            var coalesced = Assert.Single(log.Entries, entry => !entry.Verified && entry.ControllerId == "hostile-device");
+            Assert.Equal([$"count={RemoteCommandLog.MaximumEntries}"], coalesced.Arguments);
+            Assert.Equal(RemoteCommandLog.MaximumUnverifiedEntries, log.Entries.Count(entry => !entry.Verified));
+
+            var store = new RemoteControlStore(directory);
+            Assert.True(await store.SaveLogAsync(log));
+            var reloaded = await store.LoadLogAsync();
+            var reloadedCoalesced = Assert.Single(reloaded.Entries, entry => !entry.Verified && entry.ControllerId == "hostile-device");
+            Assert.Equal([$"count={RemoteCommandLog.MaximumEntries}"], reloadedCoalesced.Arguments);
+        }
+        finally
+        {
+            if (Directory.Exists(directory))
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public void TheLogBoundsArgumentNamesCountAndTotalSize()
+    {
+        var log = new RemoteCommandLog();
+        var manyOptions = Enumerable.Range(0, RemoteCommandLog.MaximumArgumentsPerEntry + 8)
+            .Select(index => $"option_{index}_{new string('x', RemoteCommandLog.MaximumOptionNameLength)}");
+        var redacted = RemoteCommandLog.RedactedArguments(manyOptions);
+
+        Assert.Equal(RemoteCommandLog.MaximumArgumentsPerEntry, redacted.Count);
+        Assert.All(redacted, item => Assert.True(item.Length <= RemoteCommandLog.MaximumOptionNameLength + "--=<redacted>".Length));
+
+        var hugeText = new string('a', RemoteCommandLog.MaximumCommandCharacters);
+        for (var index = 0; index < 100; index++)
+        {
+            log.Add(new RemoteCommandLogEntry(DateTimeOffset.UtcNow.AddSeconds(index), "Phone", Controller, true,
+                RemoteExec.Verb, RemoteRiskClass.RunsCode, AppCommandStatus.Done, AppCommandExit.Done,
+                [$"--command={hugeText}"]));
+        }
+
+        Assert.True(log.Entries.Count < 100);
+        var totalChars = log.Entries.Sum(entry => entry.ControllerName.Length + entry.ControllerId.Length
+            + entry.Verb.Length + entry.RiskClass.Length + entry.Outcome.Length
+            + entry.Arguments.Sum(arg => arg.Length));
+        Assert.True(totalChars <= RemoteCommandLog.MaximumTotalCharacters);
     }
 }

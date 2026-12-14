@@ -14,6 +14,29 @@ public static class ChannelCollections
 {
     public const int MaximumNameLength = 40;
 
+    public static List<ChannelCollection> AddPlaylistGroups(
+        IReadOnlyList<ChannelCollection> collections, IEnumerable<StreamChannel> importedChannels)
+    {
+        var groups = importedChannels
+            .Select(channel => (Name: NormalizeName(channel.Category), channel.Id))
+            .Where(item => item.Name is not null)
+            .ToLookup(item => item.Name!, item => item.Id, StringComparer.CurrentCultureIgnoreCase);
+        var known = new HashSet<string>(collections.Select(collection => collection.Name),
+            StringComparer.CurrentCultureIgnoreCase);
+        return
+        [
+            .. collections.Select(collection => groups.Contains(collection.Name)
+                ? collection with { ChannelIds = [.. collection.ChannelIds, .. groups[collection.Name].Where(id => !collection.ChannelIds.Contains(id)).Distinct()] }
+                : collection),
+            .. groups.Where(group => !known.Contains(group.Key)).Select(group => new ChannelCollection
+            {
+                Id = Guid.NewGuid(),
+                Name = group.Key,
+                ChannelIds = [.. group.Distinct()]
+            })
+        ];
+    }
+
     /// <summary>Trimmed, whitespace-collapsed display name, or null when there is nothing left.</summary>
     public static string? NormalizeName(string? name)
     {

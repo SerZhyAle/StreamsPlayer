@@ -39,6 +39,7 @@ public partial class PlayerWindow
         var replacement = VideoBackendFactory.Create(_backendSelection, (int)VolumeSlider.Value, _isMuted, _log);
         replacement.AudioOutputDevice = _audioOutputDevice;
         replacement.AudioChannelMode = _audioChannelMode;
+        ApplyPictureToBackend(replacement);
         var previous = _backend;
         try
         {
@@ -310,7 +311,8 @@ public partial class PlayerWindow
         try
         {
             if (!backend.Play(address, cacheMs, rtspOverTcp: true, softwareDecode: true, qualityCeiling,
-                liveBroadcast: _channel.FastMediaSorterBroadcast is not null))
+                liveBroadcast: _channel.FastMediaSorterBroadcast is not null,
+                httpHeaders: StreamHttpHeaders.ForChannel(_channel)))
             {
                 ReportOpenFailure(backend, epoch, "play_rejected");
             }

@@ -228,7 +228,7 @@ public partial class PlayerWindow
         }
 
         _qualityMemorySaved = _quality.MemoryRevision;
-        var url = _channel.Url;
+        var url = _openedUrl;
         var rungs = _quality.Failures; // snapshot on the UI thread: the governor is single-threaded
         // SP-0076: the restriction in effect, snapshotted with the failures for the same reason - and it
         // is the ceiling rather than the current rung, so a session sitting on the top writes no cap and

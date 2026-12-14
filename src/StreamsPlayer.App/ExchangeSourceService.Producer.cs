@@ -66,31 +66,48 @@ internal sealed partial class ExchangeSourceService
     /// <summary>The product's roles at enroll (item AC); account kind and capture permission gate their use separately.</summary>
     internal string[] Roles() => ["receiver", "broadcaster"];
 
+    private enum ControlPostResult
+    {
+        Sent,
+        NotSent,
+        Cancelled
+    }
+
     /// <summary>
     /// Posts one envelope on the live control stream and completes when it was written. False when no
     /// session is up, the queue is full, or the write did not land - the caller owns the message.
     /// </summary>
-    internal async Task<bool> PostControlEnvelopeAsync(object envelope, CancellationToken cancellationToken)
+    internal async Task<bool> PostControlEnvelopeAsync(object envelope, CancellationToken cancellationToken) =>
+        await PostControlEnvelopeCoreAsync(envelope, cancellationToken).ConfigureAwait(false) == ControlPostResult.Sent;
+
+    private async Task<ControlPostResult> PostControlEnvelopeCoreAsync(object envelope, CancellationToken cancellationToken)
     {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return ControlPostResult.Cancelled;
+        }
+
         var outgoing = _producerOutgoing;
         if (outgoing is null)
         {
-            return false;
+            return ControlPostResult.NotSent;
         }
 
         var written = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         if (!outgoing.Writer.TryWrite((envelope, written)))
         {
-            return false;
+            return ControlPostResult.NotSent;
         }
 
         try
         {
-            return await written.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+            return await written.Task.WaitAsync(cancellationToken).ConfigureAwait(false)
+                ? ControlPostResult.Sent
+                : ControlPostResult.NotSent;
         }
         catch (OperationCanceledException)
         {
-            return false;
+            return ControlPostResult.Cancelled;
         }
     }
 

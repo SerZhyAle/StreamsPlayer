@@ -1,0 +1,36 @@
+STREAM-LIBRARY-BACKUP 0.1 vectors (wire format sza-stream-library 1.0), generated and never edited by hand (RULES section 9).
+command: pwsh -NoProfile -File reference/generate-stream-library-vectors.ps1
+run from: the stream-library folder of the contracts catalog
+date: 2026-12-14T12:00:00Z (pinned)
+every address is on a reserved example name or a documentation network; no password, token or key is real
+
+SHA-256 of each file:
+bbc9e2ebbb6824e150b8100eab7feac20c2d7897e6632f8152cc480e5f4feea4  files/01-empty-library.json
+510eb9aed548ad0806ccf53c9aeff2cd41320994e4e39130cc16982973d63c57  files/02-full-library.json
+141db8d0ce81e999c0013d58bd2626b704adbd272c005638e52b1c6e6b09a3ef  files/03-preferences-omitted.json
+40f94ae5376e67400e2e123611971300e075465139f907f93da676c565b760c3  files/04-private-addresses.json
+ff3ccdd3edba342b26cd15447c48b21f975cbb6259eddb496db3e658fb9bdc38  files/05-merge-source.json
+02df2ff931e089dc10cc369df1b484a528a41cb588e70c33a93c262148866f94  files/06-entries-to-skip.json
+3e796aeb7261679f76de553be960ebe67df7e79f2a4984b6085689adea91244d  files/07-higher-minor.json
+f50eb6893ae43bde70b4f0dfcf95d57f86dcc3f32f37044b3da655e1e5680587  files/08-forbidden-members.json
+473c643a282cfe8971acfd0ec30566aac0e041446348a2c8c99aedafe77be00d  files/20-higher-major.json
+961fe1311ab92a9afdecd4f4faad81e0b3135a912063f5a8cb61bed4f093060c  files/21-a-playlist.json
+809828487107f3bc308bcbb9154b4d883b7e8e14917f931a70fa6bfee8ff0a0d  files/22-a-settings-backup.json
+2459e2119539ef36060b3dcc76410ae2c6dbd0399c98db088bbabd320490466f  files/23-missing-section.json
+2a1dc4c4e0d38f688443c0f74a1ae32a35679acacad5f3b6dc844febf34a8765  files/24-repeated-member.json
+fc931c1c283088eb6ebcea4602d6949bf43e5279783363977538f31edd68a562  files/25-repeated-channel-id.json
+1ec3cda0ffa6a1af5ec28350429cd715baaace95dc6df680ddfef3e35a5b2a29  files/26-too-deep.json
+3e6694f584dce437936fb6ff501d91665496af798406821ff3dfa0a5e0702a48  files/27-cut-short.txt
+24990186adb05799708cc0f487816d350dbbd829df7fbbc7741082a6f0b91c6f  transitions/01-new-pc-no-catalog.json
+00eaf5a0b644c137bf613aafbd05d22473ae6422c5ad27d0ca1020873a049d46  transitions/02-catalog-arrives.json
+0582d697e4ee464439ec579b5ec300a4237f5df5c68ccfef442d04cb195ba1b8  transitions/03-new-pc-with-catalog.json
+b4c5226d94b2ef40ec9f14c588140c67fc0a96130ddf5479f856dd73c94d6418  transitions/04-merge-conflicts.json
+865e886ae3e1df29b31e9c5d88b88544432d1742cbacf6b7e69654115da4620e  transitions/05-merge-twice.json
+ada6f9c429ef87cf40d43979e04039d58acec9b1179673158ffe43d0b65042ed  transitions/06-replace.json
+5f3bea85ddf830125abc0b91d338c505c5fe533a726e47cbc6c63357f800dcc1  transitions/07-replace-cancelled.json
+3d21fa4d4b47d7fcfc05ccab4a0d6d330db5d41fe5102bf6e72615e1945837f6  transitions/08-replace-with-empty.json
+dab72dda3934662728e93e828bbc6343b0f775fed21022a7aba4c1de53c60c47  transitions/09-replace-preferences-omitted.json
+20e226cb6ac0bfa6d6410e83bb3d894b0897ef167714d923a074e111728a4caf  transitions/10-refused-file.json
+6dbf0e58a6ce633975e95ae0a30762d9a26f4c6c53dbc0e57b19e6460c825380  transitions/11-private-addresses.json
+a3306ba1bb043861a58fd9f9dc525e124228e9b4a78b1dc75390c8237b56f98d  interruptions.json
+1696328535a6cc3d15d2d6f4b7d4b6c0ec9f00c226db5e5cbaf9742b097caba8  manifest.json

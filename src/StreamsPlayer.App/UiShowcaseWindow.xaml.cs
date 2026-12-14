@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using StreamsPlayer.Core;
@@ -17,6 +18,17 @@ namespace StreamsPlayer.App;
 public partial class UiShowcaseWindow : Window
 {
     internal const string Argument = "--ui-showcase";
+
+    /// <summary>
+    /// STRWIN-0387 (S12-3): the showcase writes UI profile state on startup and bypasses the single-instance lock,
+    /// so it runs only when <see cref="AppDataProfile.Variable"/> relocates it away from the user's real profile.
+    /// </summary>
+    internal static bool HasIsolatedProfile() =>
+        AppDataProfile.IsRelocated &&
+        !string.Equals(
+            Path.TrimEndingDirectorySeparator(AppDataProfile.DataDirectory),
+            Path.TrimEndingDirectorySeparator(AppDataProfile.DefaultDirectory),
+            StringComparison.OrdinalIgnoreCase);
 
     public UiShowcaseWindow()
     {

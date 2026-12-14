@@ -152,8 +152,7 @@ internal sealed class RemotePowerCoordinator
     private async Task<bool> CountdownAsync(PowerWait wait, int effectiveWait, string controller, string action,
         CancellationToken cancellationToken)
     {
-
-        var baselineInput = AppDeviceInterop.LastInputTick();
+        var inputSession = AppDeviceInterop.PowerInputGuard.StartSession(AppDeviceInterop.LastInputTime());
         for (var remaining = effectiveWait; remaining > 0 && !wait.Cancelled; remaining--)
         {
             await Task.Delay(PollInterval, cancellationToken).ConfigureAwait(false);
@@ -162,8 +161,9 @@ internal sealed class RemotePowerCoordinator
                 return false;
             }
 
-            // Any input of a person present at the device stops the action (rule 22): the last input moved on.
-            if (AppDeviceInterop.LastInputTick() > baselineInput)
+            // Any genuine input of a person present at the device stops the action (rule 22); synthetic media keys
+            // sent by device media-control are excluded via PowerInputGuard (STRWIN-0382 S05-18).
+            if (inputSession.HasGenuineInput(AppDeviceInterop.LastInputTime()))
             {
                 return false;
             }

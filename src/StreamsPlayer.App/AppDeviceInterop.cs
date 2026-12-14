@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Text;
+using StreamsPlayer.Core;
 
 namespace StreamsPlayer.App;
 
@@ -33,7 +34,7 @@ internal static class AppDeviceInterop
     }
 
     [DllImport("kernel32.dll")]
-    private static extern void GetSystemPowerStatus(ref SystemPowerStatus status);
+    private static extern bool GetSystemPowerStatus(out SystemPowerStatus status);
 
     [DllImport("kernel32.dll")]
     private static extern ulong GetTickCount64();
@@ -103,6 +104,9 @@ internal static class AppDeviceInterop
     [DllImport("kernel32.dll")]
     private static extern IntPtr GetCurrentProcess();
 
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool SetProcessShutdownParameters(uint level, uint flags);
+
     [DllImport("kernel32.dll")]
     private static extern bool CloseHandle(IntPtr handle);
 
@@ -130,40 +134,59 @@ internal static class AppDeviceInterop
     private const int ScMonitorPower = 0xF170;
     private const int SpiGetScreensaverRunning = 0x0072;
 
+    // STRWIN-0382 (L3, REMOTE-CONTROL rule 22): 0x100..0x1FF is the last application shutdown range so Windows
+    // queries and ends ordinary programs (default 0x280) before this target reads WM_ENDSESSION(TRUE) as accepted.
+    private const uint LateShutdownLevel = 0x100;
 
-    /// <summary>Whether the machine is on external power (true), on battery (false), or unknown (null).</summary>
-    internal static bool? OnExternalPower()
+    private static readonly object MediaKeyGate = new();
+
+    /// <summary>STRWIN-0382 (S05-18): tracks synthetic media-key ticks so power countdowns only cancel on genuine user input.</summary>
+    internal static RemotePowerInputGuard PowerInputGuard { get; } = new();
+
+
+    internal static (int? BatteryPercent, bool? OnExternalPower) ReadPowerStatus()
     {
-        var status = new SystemPowerStatus();
-        GetSystemPowerStatus(ref status);
-        return status.AcLineStatus switch
+        if (!GetSystemPowerStatus(out var status))
+        {
+            return (null, null);
+        }
+
+        int? charge = status.BatteryFlag != 128 && status.BatteryLifePercent <= 100
+            ? status.BatteryLifePercent : null;
+        bool? externalPower = status.AcLineStatus switch
         {
             1 => true,
             0 => false,
             _ => null
         };
-    }
-
-    /// <summary>The battery charge in percent, or null when no battery is present (255).</summary>
-    internal static int? BatteryPercent()
-    {
-        var status = new SystemPowerStatus();
-        GetSystemPowerStatus(ref status);
-        return status.BatteryLifePercent is 255 or 0 && status.BatteryFlag == 128 ? null : status.BatteryLifePercent;
+        return (charge, externalPower);
     }
 
     /// <summary>Seconds since the machine started.</summary>
     internal static long UptimeSeconds() => (long)(GetTickCount64() / 1000);
 
     /// <summary>Milliseconds since the last input of any user of this session; 0 when the API refuses.</summary>
-    internal static uint IdleMilliseconds()
+    internal static uint IdleMilliseconds() =>
+        LastInputTime() is { } lastInput ? unchecked((uint)GetTickCount64() - lastInput) : 0;
+
+    /// <summary>The raw 32-bit OS tick of the last input of this session, or null when the API refuses.</summary>
+    internal static uint? LastInputTime()
     {
         var info = new LastInputInfo { Size = (uint)Marshal.SizeOf<LastInputInfo>() };
-        return GetLastInputInfo(ref info) ? (uint)(GetTickCount64() - info.Time) : 0;
+        return GetLastInputInfo(ref info) ? info.Time : null;
     }
 
     /// <summary>The tick of the last input of any user of this session - a later tick means a person acted.</summary>
-    internal static ulong LastInputTick() => GetTickCount64() - IdleMilliseconds();
+    internal static ulong LastInputTick()
+    {
+        if (LastInputTime() is not { } lastInput)
+        {
+            return GetTickCount64();
+        }
+
+        var now = GetTickCount64();
+        return now - unchecked((uint)now - lastInput);
+    }
 
     /// <summary>
     /// Whether the input desktop is locked: while the secure desktop is in front, opening the input desktop fails
@@ -202,8 +225,16 @@ internal static class AppDeviceInterop
     internal static void SendMediaKey(byte key)
     {
         const int KeyEventKeyUp = 0x0002;
-        keybd_event(key, 0, 0, IntPtr.Zero);
-        keybd_event(key, 0, KeyEventKeyUp, IntPtr.Zero);
+        lock (MediaKeyGate)
+        {
+            var beforeInput = LastInputTime();
+            var beforeTick = unchecked((uint)GetTickCount64());
+            keybd_event(key, 0, 0, IntPtr.Zero);
+            keybd_event(key, 0, KeyEventKeyUp, IntPtr.Zero);
+            var afterTick = unchecked((uint)GetTickCount64());
+            var afterInput = LastInputTime();
+            PowerInputGuard.RecordSynthetic(beforeInput, afterInput, beforeTick, afterTick);
+        }
     }
 
     internal static byte MediaPlayPause => 0xB3;
@@ -227,14 +258,20 @@ internal static class AppDeviceInterop
     /// Sets every physical monitor's brightness (VCP code 0x10) through DDC-CI - the contract's "where supported":
     /// a monitor whose driver refuses the code answers <c>failed</c> and nothing is set on it.
     /// </summary>
-    internal static bool SetBrightness(int level)
+    internal static (bool Any, bool All) SetBrightness(int level)
     {
         var percent = (uint)Math.Clamp(level, 0, 100);
         var any = false;
         var all = true;
-        EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (monitor, _, _, _) =>
+        var enumerated = EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (monitor, _, _, _) =>
         {
-            if (!GetNumberOfPhysicalMonitorsFromHMONITOR(monitor, out var count) || count == 0)
+            if (!GetNumberOfPhysicalMonitorsFromHMONITOR(monitor, out var count))
+            {
+                all = false;
+                return true;
+            }
+
+            if (count == 0)
             {
                 return true;
             }
@@ -259,7 +296,7 @@ internal static class AppDeviceInterop
 
             return true;
         }, IntPtr.Zero);
-        return any && all;
+        return (any, any && all && enumerated);
     }
 
     /// <summary>
@@ -280,6 +317,12 @@ internal static class AppDeviceInterop
     internal static bool CanSuspend(bool hibernate) => hibernate ? IsPwrHibernateAllowed() : IsPwrSuspendAllowed();
 
     /// <summary>
+    /// STRWIN-0382 (L3, <c>REMOTE-CONTROL</c> rule 22): places this process in the last application shutdown range
+    /// (<c>0x100</c> to <c>0x1FF</c>) so Windows queries ordinary programs before it during restart or shutdown.
+    /// </summary>
+    internal static bool SetLateShutdownOrder() => SetProcessShutdownParameters(LateShutdownLevel, 0);
+
+    /// <summary>
     /// Submits a strictly non-forced restart or shutdown (canon invariant 9): no <c>EWX_FORCE</c>, no
     /// <c>EWX_FORCEIFHUNG</c> - an application with unsaved work can still veto it.
     /// </summary>
@@ -287,6 +330,7 @@ internal static class AppDeviceInterop
     {
         const int EwxRestart = 0x00000002;
         const int EwxPowerOff = 0x00000008;
+        SetLateShutdownOrder();
         return EnableShutdownPrivilege() && ExitWindowsEx(restart ? EwxRestart : EwxPowerOff, IntPtr.Zero);
     }
 
@@ -457,16 +501,22 @@ internal static class AppDeviceVolume
     {
         var endpoint = Endpoint();
         if (endpoint is null || endpoint.GetMasterVolumeLevelScalar(out var currentScalar) != 0
-            || endpoint.GetMute(out var currentMute) != 0)
+            || endpoint.GetMute(out _) != 0)
         {
             return null;
         }
 
-        var current = (int)Math.Round(Math.Clamp(currentScalar, 0f, 1f) * 100);
-        var wanted = level ?? (delta is { } change ? current + change : current);
-        wanted = Math.Clamp(wanted, 0, 100);
-        if (endpoint.SetMasterVolumeLevelScalar(wanted / 100f, IntPtr.Zero) != 0
-            || (muted is { } wantMute && endpoint.SetMute(wantMute, IntPtr.Zero) != 0)
+        if (level.HasValue || delta.HasValue)
+        {
+            var current = (int)Math.Round(Math.Clamp(currentScalar, 0f, 1f) * 100);
+            var wanted = Math.Clamp(level ?? (current + delta.GetValueOrDefault()), 0, 100);
+            if (endpoint.SetMasterVolumeLevelScalar(wanted / 100f, IntPtr.Zero) != 0)
+            {
+                return null;
+            }
+        }
+
+        if ((muted is { } wantMute && endpoint.SetMute(wantMute, IntPtr.Zero) != 0)
             || endpoint.GetMasterVolumeLevelScalar(out var setScalar) != 0 || endpoint.GetMute(out var setMute) != 0)
         {
             return null;

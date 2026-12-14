@@ -29,8 +29,8 @@
     <PackageReference Include="VideoLAN.LibVLC.Windows" Version="3.0.23.1" />
     <!-- SP-0221: reads the connection QR out of a picture (managed, Apache-2.0, no native binary). -->
     <PackageReference Include="ZXing.Net" Version="0.16.10" />
-    <!-- STRWIN-0353 (Q340-1): shared SZA Windows UI kit consumed as a pinned versioned package from packages/uikit. -->
-    <PackageReference Include="Sza.UiKit" Version="0.6.0" />
+    <!-- STRWIN-0353 (Q340-1), STRWIN-0369: shared SZA Windows UI kit consumed as a pinned versioned package from packages/uikit. -->
+    <PackageReference Include="Sza.UiKit" Version="0.10.0" />
   </ItemGroup>
 
   <!-- The country flags of the catalog's country facet (CountryFlags). Compiled into the assembly so they

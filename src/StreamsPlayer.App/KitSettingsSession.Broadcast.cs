@@ -66,11 +66,12 @@ internal sealed partial class KitSettingsSession
         _broadcastPageRefresh = refresh;
         return new BroadcastSubscription(() =>
         {
-            if (ReferenceEquals(_broadcastPageRefresh, refresh))
+            if (!ReferenceEquals(_broadcastPageRefresh, refresh))
             {
-                _broadcastPageRefresh = null;
+                return;
             }
 
+            _broadcastPageRefresh = null;
             _broadcastLinkPasswordBox?.Clear();
             _broadcastLinkPasswordBox = null;
             _broadcastLanPortBox = null;

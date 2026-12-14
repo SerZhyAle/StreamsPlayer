@@ -244,11 +244,17 @@ if ($SelfSign) {
     $pfx = Join-Path $dist 'streamsplayer-test.pfx'
     $cer = Join-Path $dist 'streamsplayer-test.cer'
     $password = ConvertTo-SecureString -String 'streamsplayer-msix-test' -AsPlainText -Force
-    Export-PfxCertificate -Cert $cert -FilePath $pfx -Password $password | Out-Null
-    Export-Certificate -Cert $cert -FilePath $cer | Out-Null
-    & $signtool sign /fd SHA256 /f $pfx /p 'streamsplayer-msix-test' $package
-    if ($LASTEXITCODE -ne 0) { throw "signtool failed (exit $LASTEXITCODE)." }
-    Remove-Item $pfx -Force
+    try {
+        Export-PfxCertificate -Cert $cert -FilePath $pfx -Password $password | Out-Null
+        Export-Certificate -Cert $cert -FilePath $cer | Out-Null
+        & $signtool sign /fd SHA256 /f $pfx /p 'streamsplayer-msix-test' $package
+        if ($LASTEXITCODE -ne 0) { throw "signtool failed (exit $LASTEXITCODE)." }
+    }
+    finally {
+        if (Test-Path -LiteralPath $pfx) {
+            Remove-Item -LiteralPath $pfx -Force -ErrorAction SilentlyContinue
+        }
+    }
 }
 
 # SP-0190: the verdict is read out of the packed file. A package that fails it is removed, so a file that is

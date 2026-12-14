@@ -303,10 +303,11 @@ public static class AppPlaybackCommands
         });
 
     /// <summary>
-    /// The answer of a <c>playback resume</c>: the answer it got from the play path, without <c>title</c>. APP-COMMANDS 0.3
+    /// The answer of a <c>playback resume</c>, <c>playback toggle</c> (resume branch), <c>playback next</c> or
+    /// <c>playback previous</c>: the answer it got from the play path, without <c>title</c>. APP-COMMANDS 0.3
     /// item W: a member that repeats what the caller named keeps a <c>safe</c> verb safe (<c>play</c> names its channel), and
-    /// one that tells the caller what it did not name is the user's data - <c>playback resume</c> names nothing, so its
-    /// answer carries what the manifest lists for it (channelId, state) and no title. Any other answer passes unchanged.
+    /// one that tells the caller what it did not name is the user's data - these verbs name no channel, so their
+    /// answer carries what the manifest lists for them (channelId, kind, state) and no title. Any other answer passes unchanged.
     /// </summary>
     public static AppCommandResponse Resumed(AppCommandResponse answer)
     {

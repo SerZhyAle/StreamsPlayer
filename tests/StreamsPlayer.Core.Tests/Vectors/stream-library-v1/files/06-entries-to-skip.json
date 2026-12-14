@@ -1,0 +1,107 @@
+{
+  "format": "sza-stream-library",
+  "version": {
+    "major": 1,
+    "minor": 0
+  },
+  "producer": "streams-win",
+  "producerVersion": "26.1214.1200",
+  "createdAt": "2026-12-14T12:00:00Z",
+  "privateAddressCount": 0,
+  "channels": [
+    {
+      "id": "10000000-0000-4000-8000-000000000051",
+      "url": "https://good.example.com/one.mp3",
+      "title": " ",
+      "origin": "fromTheFuture",
+      "mediaKind": "hologram",
+      "access": "unheardOf"
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000052",
+      "url": "file:///C:/Users/example/song.mp3",
+      "title": "A file of some PC",
+      "origin": "manual"
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000053",
+      "url": "not an address",
+      "title": "No address",
+      "origin": "manual"
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000054",
+      "url": "https://GOOD.example.com:443/one.mp3",
+      "title": "The same channel again",
+      "origin": "manual"
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000055",
+      "url": "https://good.example.com/two.mp3",
+      "title": "Unsafe header",
+      "origin": "manual",
+      "httpUserAgent": "Bad\tAgent"
+    }
+  ],
+  "pins": [
+    {
+      "channel": "10000000-0000-4000-8000-000000000052"
+    },
+    {
+      "channel": "10000000-0000-4000-8000-000000000054"
+    },
+    {
+      "channel": "10000000-0000-4000-8000-000000000051"
+    },
+    {
+      "channel": "10000000-0000-4000-8000-000000000099"
+    },
+    {
+      "somethingNew": "x"
+    }
+  ],
+  "collections": [
+    {
+      "id": "20000000-0000-4000-8000-000000000051",
+      "name": "   ",
+      "members": []
+    },
+    {
+      "id": "20000000-0000-4000-8000-000000000052",
+      "name": "  Two\twords  ",
+      "members": [
+        {
+          "channel": "10000000-0000-4000-8000-000000000053"
+        },
+        {
+          "channel": "10000000-0000-4000-8000-000000000055"
+        }
+      ]
+    }
+  ],
+  "hidden": [
+    {
+      "channel": "10000000-0000-4000-8000-000000000051"
+    }
+  ],
+  "schedulePairings": [
+    {
+      "channel": "10000000-0000-4000-8000-000000000051"
+    },
+    {
+      "channel": "10000000-0000-4000-8000-000000000055",
+      "scheduleChannelId": "two.example"
+    }
+  ],
+  "preferences": {
+    "appearance": {
+      "theme": "Sepia",
+      "viewMode": "Grid"
+    },
+    "playback": {
+      "videoVolume": 400,
+      "audioVolume": "50",
+      "videoMuted": true
+    }
+  }
+}

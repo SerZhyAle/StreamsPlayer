@@ -20,7 +20,7 @@
         "Click anywhere on the picture to bring a hidden panel back, or press **{@pin}** to keep it on screen.",
         "Hiding the panel changes nothing else: the sound, a recording and the captions over the picture go on as they were."
       ],
-      "tip": "The channel's name, {@status} and {@signal} are part of the panel and hide with it; {@notice}, {@rec-badge} and {@toast} do not."
+      "tip": "The channel's name, {@status} and {@signal} are part of the panel and hide with it; {@notice}, {@stream-stats}, {@rec-badge} and {@toast} do not."
     },
     {
       "id": "mute",
@@ -153,8 +153,50 @@
       "nameKey": "PlayerActionsName",
       "one": "Opens a menu of the actions that have no button of their own.",
       "full": [
-        "The menu opens upward from the button and holds, in this order: {@always-on-top}, {@pin-channel}, {@about-channel}, {@collections} and {@new-collection}. The control panel stays on screen while the menu is open."
+        "The menu opens upward from the button and holds, in this order: {@aspect-ratio}, {@deinterlace}, {@stream-stats}, {@sleep-timer}, {@always-on-top}, {@pin-channel}, {@about-channel}, {@tv-guide}, {@collections} and {@new-collection}. The control panel stays on screen while the menu is open."
       ]
+    },
+    {
+      "id": "aspect-ratio",
+      "nameKey": "PlayerAspectRatio",
+      "one": "Adjusts the picture aspect ratio or fills the window without restarting the stream.",
+      "full": [
+        "Choose **Default**, **16:9**, **4:3** or **Fill**. The live picture updates at once without reopening the stream, and your choice is remembered locally per channel separately from the channel list.",
+        "When a channel uses non-default picture settings, **Reset to default** appears at the bottom of the submenu to restore both aspect ratio and deinterlacing in one click."
+      ],
+      "shortcut": "[[V]] cycles through Default, 16:9, 4:3 and Fill.",
+      "undo": "Choose **Default** or **Reset to default**."
+    },
+    {
+      "id": "deinterlace",
+      "nameKey": "PlayerDeinterlace",
+      "one": "Switches live deinterlacing between Auto and Off when the active video engine supports it.",
+      "full": [
+        "When the active video renderer can switch deinterlacing live (FlyleafLib on the D3D11 video processor), choose **Auto** or **Off** to update the picture at once without interrupting playback. The choice is remembered locally per channel.",
+        "On engines that cannot switch live (including pinned VLC and pixel-shader renderers), the submenu explains that live deinterlacing is unavailable and leaves playback untouched."
+      ],
+      "shortcut": "[[D]] toggles deinterlacing where supported, or shows why it is unavailable."
+    },
+    {
+      "id": "stream-stats",
+      "nameKey": "PlayerStreamStats",
+      "one": "Shows or hides a translucent corner overlay with live stream metrics.",
+      "full": [
+        "Displays live resolution, frame rate, video codec, bitrate, buffer fill, signal health and dropped frames in the top left corner above the video. Clicks pass straight through it, and it stays visible when the control panel hides.",
+        "If the active playback engine does not expose a metric, that row shows a dash (-) instead of hiding the overlay or reporting an error."
+      ],
+      "shortcut": "[[I]] shows and hides the overlay.",
+      "undo": "Choose **Stream stats** again or press [[I]]."
+    },
+    {
+      "id": "sleep-timer",
+      "nameKey": "SleepTimer",
+      "one": "Stops video playback automatically after a preset duration or at a local clock time.",
+      "full": [
+        "Choose 15, 30, 45 or 60 minutes, or type a 24-hour local time (HH:mm) within the next 24 hours and press [[Enter]]. While active, a subtle countdown appears in the top right corner and stays visible when the control panel hides.",
+        "When the timer expires, playback stops cleanly (finishing any active recording), the window stays open and displays a notice explaining why playback stopped, with **Play** to resume or **Close**."
+      ],
+      "undo": "Open **Sleep timer** and choose **Cancel timer**."
     },
     {
       "id": "always-on-top",
@@ -180,6 +222,14 @@
       "one": "Opens the About the channel window for this channel.",
       "full": [
         "Shows what the app knows about the channel, with the details the running stream reports. It uses the connection that is already playing and opens no new one."
+      ]
+    },
+    {
+      "id": "tv-guide",
+      "nameKey": "MenuTvGuide",
+      "one": "Opens the 36-hour TV guide focused on this channel.",
+      "full": [
+        "Opens the searchable 36-hour TV guide window on this channel's upcoming programmes, with a one-click switch to all pinned channels or a shortcut to TV schedule settings if no schedule is loaded yet."
       ]
     },
     {
@@ -256,7 +306,7 @@
       "name": "Keyboard",
       "one": "The keys that work in the video window.",
       "full": [
-        "[[M]] mutes and unmutes; [[Ctrl+↑]] and [[Ctrl+↓]] raise and lower the volume by 10; [[A]] opens the audio track menu; [[F]] and [[F11]] switch full screen on and off; [[Esc]] leaves full screen; [[R]] starts and stops the recording; [[F1]] opens this page. Each of these keys, except [[F1]], also brings the control panel back, so you see what the key did.",
+        "[[M]] mutes and unmutes; [[Ctrl+↑]] and [[Ctrl+↓]] raise and lower the volume by 10; [[A]] opens the audio track menu; [[V]] cycles aspect ratio; [[D]] toggles deinterlacing where supported; [[I]] toggles the stream stats overlay; [[F]] and [[F11]] switch full screen on and off; [[Esc]] leaves full screen; [[R]] starts and stops the recording; [[F1]] opens this page. Each of these keys, except [[F1]], also brings the control panel back, so you see what the key did.",
         "The letter keys and [[F11]] work on their own: with Ctrl, Shift, Alt or the Windows key held they do nothing, and holding one down does not repeat its action. Only the volume keys take Ctrl, and only Ctrl; holding them repeats the step. [[Space]] and [[Enter]] stay with the button that has the focus.",
         "The keys act on the window only when nothing else wants them: they do nothing while you type in the field for a new collection or while a menu of the control panel is open."
       ]

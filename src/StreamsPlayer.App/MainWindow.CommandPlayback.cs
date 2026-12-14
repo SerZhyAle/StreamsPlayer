@@ -26,9 +26,10 @@ namespace StreamsPlayer.App;
 /// until live when quiet).
 /// </para>
 /// <para>
-/// <b>Done is the first sound or picture.</b> The command registers one watch for the channel it starts; the audio
+/// <b>Done is the first sound or picture.</b> Each play command registers a watch for the channel it starts; the audio
 /// proof (<c>AUDIO HEARD</c>), the broadcast route's live event, the terminal-failure funnel and the player window's own
-/// first picture or terminal failure settle it. Commands run one at a time, so there is at most one watch.
+/// first picture or terminal failure settle every watch waiting on that channel. Local pipe and remote commands can
+/// overlap while waiting off the UI thread, so watches are tracked per channel rather than in a single slot.
 /// </para>
 /// </remarks>
 public partial class MainWindow
@@ -41,7 +42,9 @@ public partial class MainWindow
             new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
-    private CommandPlaybackWatch? _commandWatch;
+    // STRWIN-0387 (S14-2): local pipe and remote commands can overlap while awaiting settlement; track watches per channel.
+    private readonly object _commandWatchesGate = new();
+    private readonly Dictionary<Guid, List<CommandPlaybackWatch>> _commandWatches = [];
 
     /// <summary>True from the first audible output of a leg until it ends; what <c>playback status</c> calls playing.</summary>
     private bool _audioHeard;
@@ -60,9 +63,49 @@ public partial class MainWindow
     private void OnPlayerSettled(PlayerWindow window, PlaybackSettlement settlement) =>
         SettleCommandWatch(window.Channel.Id, settlement);
 
+    private void AddCommandWatch(CommandPlaybackWatch watch)
+    {
+        lock (_commandWatchesGate)
+        {
+            if (!_commandWatches.TryGetValue(watch.ChannelId, out var watches))
+            {
+                watches = [];
+                _commandWatches[watch.ChannelId] = watches;
+            }
+
+            watches.Add(watch);
+        }
+    }
+
+    private void RemoveCommandWatch(CommandPlaybackWatch watch)
+    {
+        lock (_commandWatchesGate)
+        {
+            if (_commandWatches.TryGetValue(watch.ChannelId, out var watches))
+            {
+                watches.Remove(watch);
+                if (watches.Count == 0)
+                {
+                    _commandWatches.Remove(watch.ChannelId);
+                }
+            }
+        }
+    }
+
     private void SettleCommandWatch(Guid channelId, PlaybackSettlement settlement)
     {
-        if (_commandWatch is { } watch && watch.ChannelId == channelId)
+        CommandPlaybackWatch[]? snapshot;
+        lock (_commandWatchesGate)
+        {
+            snapshot = _commandWatches.TryGetValue(channelId, out var watches) ? [.. watches] : null;
+        }
+
+        if (snapshot is null)
+        {
+            return;
+        }
+
+        foreach (var watch in snapshot)
         {
             watch.Settled.TrySetResult(settlement);
         }
@@ -268,7 +311,7 @@ public partial class MainWindow
         }
 
         var watch = new CommandPlaybackWatch(channel.Id);
-        _commandWatch = watch;
+        AddCommandWatch(watch);
         try
         {
             await PlayChannelAsync(channel, rememberSelection: false, quiet: true, background: background);
@@ -306,10 +349,7 @@ public partial class MainWindow
         }
         finally
         {
-            if (ReferenceEquals(_commandWatch, watch))
-            {
-                _commandWatch = null;
-            }
+            RemoveCommandWatch(watch);
         }
     }
 
@@ -504,7 +544,13 @@ public partial class MainWindow
         }
         else
         {
+            if (level > 0 && _audioMuted)
+            {
+                _audioMuted = false;
+            }
+
             AudioVolumeSlider.Value = level; // the engine and the compact panel follow through the slider's handler
+            ApplyEffectiveAudioVolume();
             _audioVolumeSaveTimer.Stop();
             _pendingAudioVolume = level;
             await FlushPendingAudioVolumeAsync();

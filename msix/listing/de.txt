@@ -59,4 +59,4 @@ Das laufende Live-Video oder Radio in eine Datei aufnehmen, ohne die Wiedergabe 
 Live-Audio- und Videoübertragungen von Fast Media Sorter & Organizer for Android abspielen und Bildschirm, Kamera, Mikrofon oder Ton dieses PCs übertragen - im Netzwerk oder über Ihren Austauschserver
 
 @@Feature13
-Eigene Kanalsammlungen, ein privater Hörverlauf sowie Import und Export von M3U-Wiedergabelisten
+Eigene Kanalsammlungen, ein privater Hörverlauf sowie Import und Export von M3U-Wiedergabelisten mit Gruppen und Programmführer-IDs

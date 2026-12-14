@@ -163,7 +163,7 @@
     <sys:String x:Key="MenuNewWindowUnavailable">A new window is available for video and RTSP streams.</sys:String>
     <sys:String x:Key="MenuFullscreenUnavailable">Fullscreen is available for video and RTSP streams.</sys:String>
     <sys:String x:Key="MenuEdit">Edit</sys:String>
-    <sys:String x:Key="MainOpening">Opening saved catalog…</sys:String>
+    <sys:String x:Key="MainOpening">Opening saved catalog..</sys:String>
     <sys:String x:Key="MainReadyNoRefresh">Ready - channels are downloaded only when you choose Import channels from the internet</sys:String>
     <sys:String x:Key="MainLastUpdated">Catalog last updated {0:g}</sys:String>
     <sys:String x:Key="MainLoadFailed">Could not load local state.</sys:String>
@@ -177,7 +177,7 @@
     <sys:String x:Key="FatalFaultNotice">STREAMS Player hit an error it cannot recover from and will close now. The details are in the diagnostic log in {0}; after restarting, send it to the author from About in Settings.</sys:String>
     <sys:String x:Key="GridPreviewsUnavailable">Grid previews are unavailable: the video components did not start. The catalog and radio keep working.</sys:String>
     <sys:String x:Key="OfflineCatalog">You are offline. The catalog was not requested.</sys:String>
-    <sys:String x:Key="DownloadingCatalog">Downloading and applying the shared stream catalog…</sys:String>
+    <sys:String x:Key="DownloadingCatalog">Downloading and applying the shared stream catalog..</sys:String>
     <sys:String x:Key="CatalogResult">Catalog: +{0} new, {1} updated, {2} removed</sys:String>
     <sys:String x:Key="CatalogUpdateFailedStatus">The import from the internet failed; your channel list is unchanged.</sys:String>
     <sys:String x:Key="CatalogDownloadProgress">Downloading catalog.. {0}% ({1} of {2} MB)</sys:String>
@@ -192,7 +192,7 @@
     <sys:String x:Key="CatalogSnapshotUse">Use the built-in copy</sys:String>
     <sys:String x:Key="CatalogSnapshotNotNow">Not now</sys:String>
     <sys:String x:Key="CatalogSnapshotTitle">Built-in channel list</sys:String>
-    <sys:String x:Key="CatalogSnapshotWorking">Adding channels from the built-in copy…</sys:String>
+    <sys:String x:Key="CatalogSnapshotWorking">Adding channels from the built-in copy..</sys:String>
     <sys:String x:Key="CatalogSnapshotResult">Built-in copy of {2:d} applied: +{0} new, {1} updated. The catalog has still not been downloaded.</sys:String>
     <sys:String x:Key="CatalogSnapshotFailed">Could not use the built-in channel list; your catalog is unchanged.</sys:String>
     <sys:String x:Key="CatalogSnapshotUnavailable">This build carries no built-in channel list.</sys:String>
@@ -224,7 +224,7 @@ Use the built-in copy of the channel list instead? It works without the internet
     <sys:String x:Key="CompactPanelStreamFailed">{0} stopped and could not be brought back.</sys:String>
     <sys:String x:Key="ResumedPlayback">Resumed what was playing.</sys:String>
     <sys:String x:Key="ResumeNothingToPlay">Nothing left to resume.</sys:String>
-    <sys:String x:Key="ConnectingAudio">Connecting to {0}…</sys:String>
+    <sys:String x:Key="ConnectingAudio">Connecting to {0}..</sys:String>
     <sys:String x:Key="NowPlaying">Now playing: {0}</sys:String>
     <sys:String x:Key="NowPlayingWithTrack">Now playing: {0} - {1}</sys:String>
     <sys:String x:Key="PausedAudio">Paused: {0}</sys:String>
@@ -252,30 +252,30 @@ Use the built-in copy of the channel list instead? It works without the internet
          interpolated so the order and the separator can differ per language, which right-to-left
          layouts need. {0} is the subject (a station, a stream), {1} names the window. -->
     <sys:String x:Key="WindowTitleWithSubject">{0} - {1}</sys:String>
-    <sys:String x:Key="Buffering">Buffering…</sys:String>
-    <sys:String x:Key="BufferingProgress">Buffering… {0}%</sys:String>
+    <sys:String x:Key="Buffering">Buffering..</sys:String>
+    <sys:String x:Key="BufferingProgress">Buffering.. {0}%</sys:String>
     <!-- The live state, carrying how far behind the source this window is playing: the live buffer the
          current media was opened with, in whole seconds. {0} is that delay. The sign, the unit and their
          order are part of the translation rather than composed in code, because a right-to-left paragraph
          reorders a bare "-{0}" unpredictably - ar and ur therefore say the delay in words. -->
     <sys:String x:Key="PlayingLive">Playing live -{0} s</sys:String>
-    <sys:String x:Key="ReconnectingAttempt">Reconnecting… (attempt {0} of {1})</sys:String>
-    <sys:String x:Key="ReconnectingAudioAttempt">Reconnecting to {0}… (attempt {1} of {2})</sys:String>
+    <sys:String x:Key="ReconnectingAttempt">Reconnecting.. (attempt {0} of {1})</sys:String>
+    <sys:String x:Key="ReconnectingAudioAttempt">Reconnecting to {0}.. (attempt {1} of {2})</sys:String>
     <sys:String x:Key="PlayerUnavailable">Stream unavailable</sys:String>
     <!-- SP-0072: the same causes as the status line above, worded for the caption drawn over the video
          while there is no picture. Shorter than the panel's wording on purpose and not by accident: this
          text sits on top of what the user is trying to watch, in thirteen languages, and the panel is
          still there to say it at length. The terminal case reuses PlayerUnavailable. -->
-    <sys:String x:Key="PlayerNoticeConnecting">Connecting…</sys:String>
-    <sys:String x:Key="PlayerNoticeSignalLost">Signal lost - searching…</sys:String>
-    <sys:String x:Key="PlayerNoticeReconnecting">Reconnecting… {0}/{1}</sys:String>
-    <sys:String x:Key="PlayerNoticeQuality">Switching quality…</sys:String>
+    <sys:String x:Key="PlayerNoticeConnecting">Connecting..</sys:String>
+    <sys:String x:Key="PlayerNoticeSignalLost">Signal lost - searching..</sys:String>
+    <sys:String x:Key="PlayerNoticeReconnecting">Reconnecting.. {0}/{1}</sys:String>
+    <sys:String x:Key="PlayerNoticeQuality">Switching quality..</sys:String>
     <sys:String x:Key="PlayerOnAir">On air: {0}</sys:String>
     <!-- SP-0045: the player stripe's state, shown as its tooltip so the colour is never the only
          carrier of the meaning. These name the state, not its cause - the status line above the
          stripe already says what is happening. -->
     <sys:String x:Key="SignalHealthName">Signal quality</sys:String>
-    <sys:String x:Key="SignalHealthUnknown">Connecting…</sys:String>
+    <sys:String x:Key="SignalHealthUnknown">Connecting..</sys:String>
     <sys:String x:Key="SignalHealthGood">Signal is good</sys:String>
     <sys:String x:Key="SignalHealthDegraded">Signal is unstable</sys:String>
     <sys:String x:Key="SignalHealthLost">No signal</sys:String>
@@ -307,7 +307,7 @@ Use the built-in copy of the channel list instead? It works without the internet
     <sys:String x:Key="RandomStationTip">Play a radio station picked at random from the whole catalog</sys:String>
     <sys:String x:Key="PrevStationTip">Previous station</sys:String>
     <sys:String x:Key="NextStationTip">Next station</sys:String>
-    <sys:String x:Key="RandomStationTrying">Trying {0}… ({1} of {2})</sys:String>
+    <sys:String x:Key="RandomStationTrying">Trying {0}.. ({1} of {2})</sys:String>
     <sys:String x:Key="RandomStationExhausted">Tried {0} stations, none responded</sys:String>
     <sys:String x:Key="RandomStationNone">No radio stations to pick from</sys:String>
     <sys:String x:Key="HistoryEmpty">No history yet.</sys:String>
@@ -340,7 +340,7 @@ Use the built-in copy of the channel list instead? It works without the internet
     <sys:String x:Key="StopRecord">Stop recording</sys:String>
     <sys:String x:Key="StopRecordTip">Stop recording and save file</sys:String>
     <sys:String x:Key="RecordSaved">Recording saved: {0}</sys:String>
-    <sys:String x:Key="Recording">Recording...</sys:String>
+    <sys:String x:Key="Recording">Recording..</sys:String>
     <sys:String x:Key="RecordStartFailed">Could not start recording</sys:String>
     <sys:String x:Key="RecordSaving">Saving recording..</sys:String>
     <sys:String x:Key="RecordSavedParts">Recording saved in {0} parts to {1}</sys:String>
@@ -530,8 +530,8 @@ Use the built-in copy of the channel list instead? It works without the internet
     <sys:String x:Key="ImportListTip">Import channels from an M3U file or playlist URL</sys:String>
     <sys:String x:Key="ExportListPlain">Export list</sys:String>
     <sys:String x:Key="ExportListTip">Export your added channels to an M3U file</sys:String>
-    <sys:String x:Key="ImportFromFile">From file…</sys:String>
-    <sys:String x:Key="ImportFromUrl">From URL…</sys:String>
+    <sys:String x:Key="ImportFromFile">From file..</sys:String>
+    <sys:String x:Key="ImportFromUrl">From URL..</sys:String>
     <sys:String x:Key="ImportFileFilter">Playlists (*.m3u;*.m3u8)|*.m3u;*.m3u8|All files (*.*)|*.*</sys:String>
     <sys:String x:Key="ImportFromUrlTitle">Import from URL</sys:String>
     <sys:String x:Key="ImportFromUrlPrompt">Enter an http or https address of an M3U playlist.</sys:String>
@@ -545,7 +545,7 @@ Use the built-in copy of the channel list instead? It works without the internet
     <sys:String x:Key="ImportPreviewSummary">New channels to be added as imported: {0}.</sys:String>
     <sys:String x:Key="ImportPreviewTruncated">This playlist exceeds the limit of {0:N0} new channels. Only the first part was read; the counts cover that part. Split the playlist to import the rest.</sys:String>
     <sys:String x:Key="ImportPreviewNothingNew">Nothing new to import from this source.</sys:String>
-    <sys:String x:Key="ImportDownloading">Downloading playlist…</sys:String>
+    <sys:String x:Key="ImportDownloading">Downloading playlist..</sys:String>
     <sys:String x:Key="ImportResult">Imported channels: {0}.</sys:String>
     <sys:String x:Key="ImportFailedStatus">Import failed.</sys:String>
     <sys:String x:Key="ImportInvalidEncoding">This file is not valid UTF-8 text. Your list was not changed.</sys:String>
@@ -623,9 +623,10 @@ Use the built-in copy of the channel list instead? It works without the internet
     <sys:String x:Key="CollectionMenu">Add to collection</sys:String>
     <sys:String x:Key="CollectionNew">New collection</sys:String>
     <sys:String x:Key="CollectionCreate">Create</sys:String>
-    <sys:String x:Key="CollectionManage">Manage collections…</sys:String>
+    <sys:String x:Key="CollectionManage">Manage collections..</sys:String>
     <sys:String x:Key="CollectionManageTitle">Collections</sys:String>
     <sys:String x:Key="CollectionRename">Collection name</sys:String>
+    <sys:String x:Key="CollectionRenameAction">Rename</sys:String>
     <sys:String x:Key="CollectionDelete">Delete</sys:String>
     <sys:String x:Key="CollectionsEmpty">No collections yet. Type a name above to create one.</sys:String>
     <sys:String x:Key="CollectionCount">channels: {0:N0}</sys:String>
@@ -656,7 +657,7 @@ Use the built-in copy of the channel list instead? It works without the internet
     <sys:String x:Key="OriginCatalog">Catalog</sys:String>
     <sys:String x:Key="OriginManual">Added by you</sys:String>
     <sys:String x:Key="OriginImported">Imported</sys:String>
-    <sys:String x:Key="AboutMeasuring">Measuring the stream…</sys:String>
+    <sys:String x:Key="AboutMeasuring">Measuring the stream..</sys:String>
     <sys:String x:Key="AboutUnavailable">The stream could not be measured.</sys:String>
     <sys:String x:Key="AboutValueYes">Yes</sys:String>
     <sys:String x:Key="AboutValueNo">No</sys:String>
@@ -692,7 +693,7 @@ Use the built-in copy of the channel list instead? It works without the internet
     <!-- SP-0098 portable stream catalog import -->
     <sys:String x:Key="StreamCatalogSettings">Stream catalog</sys:String>
     <sys:String x:Key="StreamCatalogSettingsHint">Import an external stream catalog archive (stream-catalog.zip), restore the bundled catalog snapshot, or delete downloaded and imported catalog banks.</sys:String>
-    <sys:String x:Key="ImportCatalogFromFile">Import catalog archive…</sys:String>
+    <sys:String x:Key="ImportCatalogFromFile">Import catalog archive..</sys:String>
     <sys:String x:Key="ImportCatalogFromFileTip">Import channels from a stream-catalog.zip archive</sys:String>
     <sys:String x:Key="ImportCatalogFileFilter">Stream catalog archives (*.zip)|*.zip|All files (*.*)|*.*</sys:String>
     <sys:String x:Key="ImportCatalogTitle">Import catalog archive</sys:String>
@@ -754,6 +755,27 @@ Use the built-in copy of the channel list instead? It works without the internet
     <sys:String x:Key="TvScheduleBindingNone">No schedule</sys:String>
     <sys:String x:Key="TvScheduleBindingNoneTip">Never show programmes for this channel</sys:String>
     <sys:String x:Key="TvScheduleBindingApply">Bind</sys:String>
+    <sys:String x:Key="TvScheduleAddressesHint">Enter one to five XMLTV guide addresses, one per line. All sources merge on manual download; nothing is downloaded in the background.</sys:String>
+    <sys:String x:Key="TvScheduleTooManySources">Enter at most {0} TV schedule addresses.</sys:String>
+    <sys:String x:Key="TvScheduleConfirmMany">Download and merge the TV schedule from {0} sources ({1}) now? They are downloaded once, kept on this computer and never updated in the background.</sys:String>
+    <sys:String x:Key="TvScheduleDoneWithFailures">TV schedule downloaded: {0} of {1} TV channels matched. Could not load: {2}.</sys:String>
+    <sys:String x:Key="MenuTvGuide">TV guide..</sys:String>
+    <sys:String x:Key="TvGuideTitle">TV guide</sys:String>
+    <sys:String x:Key="TvGuideTip">Browse upcoming programmes for the next 36 hours</sys:String>
+    <sys:String x:Key="TvGuideSearch">Search programmes by title</sys:String>
+    <sys:String x:Key="TvGuideSelectedChannel">Selected channel</sys:String>
+    <sys:String x:Key="TvGuidePinnedChannels">Pinned channels</sys:String>
+    <sys:String x:Key="TvGuideWatchChannel">Watch channel</sys:String>
+    <sys:String x:Key="TvGuideOpenSettings">Open TV schedule settings</sys:String>
+    <sys:String x:Key="TvGuideEmptyNoSchedule">No TV schedule is loaded on this computer yet. Add one or more XMLTV addresses in Settings and click Download schedule.</sys:String>
+    <sys:String x:Key="TvGuideNoSearchMatches">No upcoming programmes match your search in the next 36 hours.</sys:String>
+    <sys:String x:Key="TvGuideNoPinnedChannels">There are no pinned TV channels yet. Pin channels in the main window to see their combined schedule here.</sys:String>
+    <sys:String x:Key="TvGuideChannelUnmatched">This channel has no matched schedule yet. Choose its schedule channel manually or check your schedule sources.</sys:String>
+    <sys:String x:Key="TvGuideNowBadge">Now</sys:String>
+    <sys:String x:Key="TvGuideProgrammeCount">Programmes: {0}</sys:String>
+    <sys:String x:Key="TvGuideCoverageSummary">Local 36-hour schedule until {0}</sys:String>
+    <sys:String x:Key="TvGuideSettingsLink">TV schedule settings..</sys:String>
+    <sys:String x:Key="TvGuideBindChannel">Choose schedule channel..</sys:String>
     <sys:String x:Key="SecondInstanceElevated">StreamsPlayer is already running with administrator rights, so this copy cannot pass your request to it. Close it and start StreamsPlayer again, or run both copies the same way.</sys:String>
     <sys:String x:Key="SecondInstanceLaunchTooLarge">This request is too large to pass to the running copy of StreamsPlayer, so nothing was started. Close the running copy and try again.</sys:String>
     <sys:String x:Key="LibrarySettings">Library settings</sys:String>
@@ -1104,7 +1126,7 @@ Use the built-in copy of the channel list instead? It works without the internet
     <sys:String x:Key="MyStreamsDeviceBroadcastsTitle">Broadcasts from my devices</sys:String>
     <sys:String x:Key="MyStreamsSavedChannelsTitle">Saved channels</sys:String>
     <sys:String x:Key="MyStreamsRefresh">Refresh broadcasts</sys:String>
-    <sys:String x:Key="MyStreamsRefreshing">Refreshing broadcasts...</sys:String>
+    <sys:String x:Key="MyStreamsRefreshing">Refreshing broadcasts..</sys:String>
     <sys:String x:Key="MyStreamsCached">Previously received</sys:String>
     <sys:String x:Key="MyStreamsUnverified">Unverified</sys:String>
     <sys:String x:Key="MyStreamsRefreshFailed">Could not refresh broadcasts</sys:String>
@@ -1117,7 +1139,7 @@ Use the built-in copy of the channel list instead? It works without the internet
     <sys:String x:Key="MyStreamsListen">Listen</sys:String>
     <sys:String x:Key="MyStreamsSaved">Saved</sys:String>
     <!-- Broadcast start verdict and publication details. -->
-    <sys:String x:Key="BroadcastStarting">Starting broadcast…</sys:String>
+    <sys:String x:Key="BroadcastStarting">Starting broadcast..</sys:String>
     <sys:String x:Key="BroadcastStartFailed">Broadcast did not start. {0} Check the selected device and connection, then try again.</sys:String>
     <sys:String x:Key="BroadcastStopped">Broadcast stopped.</sys:String>
     <sys:String x:Key="BroadcastAnnounced">Announced on {0} to {1} devices of the account.</sys:String>
@@ -1180,7 +1202,6 @@ Use the built-in copy of the channel list instead? It works without the internet
     <sys:String x:Key="RemoteOnline">Online</sys:String>
     <sys:String x:Key="RemoteOfflineSince">Offline since {0}</sys:String>
     <sys:String x:Key="RemoteLastSeen">Last seen {0}</sys:String>
-    <sys:String x:Key="RemoteAllowDevice">Allow this device</sys:String>
     <sys:String x:Key="RemoteClassSafe">Safe commands</sys:String>
     <sys:String x:Key="RemoteClassReadsUserData">Commands that read your data</sys:String>
     <sys:String x:Key="RemoteClassWritesUserData">Commands that change your data</sys:String>
@@ -1238,6 +1259,7 @@ Use the built-in copy of the channel list instead? It works without the internet
     <sys:String x:Key="RemoteTransportServer">Exchange server</sys:String>
     <sys:String x:Key="RemotePowerTitle">{0} asks to {1}</sys:String>
     <sys:String x:Key="RemotePowerCountdown">Runs in {0} s. Cancel to stop it.</sys:String>
+    <sys:String x:Key="RemotePowerCancel">Cancel</sys:String>
     <sys:String x:Key="RemoteOutcomePowerCancelled">cancelled on the device</sys:String>
     <sys:String x:Key="RemoteOutcomeTimeout">no answer in time</sys:String>
     <sys:String x:Key="RemoteDevicesTitle">Devices you can control</sys:String>
@@ -1399,6 +1421,7 @@ Use the built-in copy of the channel list instead? It works without the internet
     <sys:String x:Key="RemoteArgStopRinging">Stop ringing</sys:String>
     <sys:String x:Key="RemoteDevicePickerName">Device</sys:String>
     <sys:String x:Key="RemoteStateRunning">Running</sys:String>
+    <sys:String x:Key="RemoteStateConnectedTo">connected to {0}</sys:String>
     <sys:String x:Key="RemoteStateBattery">Battery {0}%</sys:String>
     <sys:String x:Key="RemoteStateScreenOn">Screen on</sys:String>
     <sys:String x:Key="RemoteStateScreenOff">Screen off</sys:String>
@@ -1406,4 +1429,143 @@ Use the built-in copy of the channel list instead? It works without the internet
     <sys:String x:Key="RemoteStateVolume">Volume {0}%</sys:String>
     <sys:String x:Key="RemoteStateMuted">Muted</sys:String>
     <sys:String x:Key="RemoteListEmpty">Nothing active.</sys:String>
+    <sys:String x:Key="KitLoading">Loading..</sys:String>
+    <sys:String x:Key="KitOk">OK</sys:String>
+    <sys:String x:Key="KitReset">Reset</sys:String>
+    <sys:String x:Key="KitBrowse">Browse..</sys:String>
+    <sys:String x:Key="KitCopy">Copy</sys:String>
+    <sys:String x:Key="KitColumns">Columns</sys:String>
+    <sys:String x:Key="KitOpensWindow">Opens in a separate window</sys:String>
+    <sys:String x:Key="KitPending">Pending</sys:String>
+    <sys:String x:Key="KitCommandFailed">Command failed</sys:String>
+    <sys:String x:Key="KitOptionalStep">Optional</sys:String>
+    <sys:String x:Key="KitChangeShortcut">Assign..</sys:String>
+    <sys:String x:Key="KitPressChord">New shortcut (a modifier is required):</sys:String>
+    <sys:String x:Key="KitSecretSet">Set</sys:String>
+    <sys:String x:Key="KitPathNotFound">Path not found</sys:String>
+    <sys:String x:Key="KitValueNotUnderstood">Invalid value</sys:String>
+    <sys:String x:Key="KitStateBroken">Unavailable</sys:String>
+    <sys:String x:Key="KitStateRestricted">Restricted</sys:String>
+    <sys:String x:Key="KitRefresh">Refresh</sys:String>
+    <sys:String x:Key="KitFilter">Filter</sys:String>
+    <sys:String x:Key="KitNothingSelected">Nothing selected</sys:String>
+    <sys:String x:Key="KitLoadFailed">Failed to load</sys:String>
+    <sys:String x:Key="KitViewTiles">Tiles</sys:String>
+    <sys:String x:Key="KitBack">Back</sys:String>
+    <sys:String x:Key="KitNext">Next</sys:String>
+    <sys:String x:Key="KitFinish">Finish</sys:String>
+    <sys:String x:Key="KitSaveToFile">Export..</sys:String>
+    <sys:String x:Key="KitSecretRepeat">Repeat password</sys:String>
+    <sys:String x:Key="KitSecretMismatch">Passwords do not match</sys:String>
+    <sys:String x:Key="KitCopied">Copied</sys:String>
+    <sys:String x:Key="KitStepOf">Step {0} of {1}</sys:String>
+    <sys:String x:Key="KitSecretTooShort">Minimum length: {0}</sys:String>
+    <!-- STRWIN-0369 / REMOTE-CONTROL 0.19: T3 command access table. -->
+    <sys:String x:Key="RemoteT3For">Set up for</sys:String>
+    <sys:String x:Key="RemoteAllDevices">All devices ({0})</sys:String>
+    <sys:String x:Key="RemoteSumNone">no access</sys:String>
+    <sys:String x:Key="RemoteSumSafe">safe only</sys:String>
+    <sys:String x:Key="RemoteSumAll">everything allowed</sys:String>
+    <sys:String x:Key="RemoteSumCustom">set by hand</sys:String>
+    <sys:String x:Key="RemoteColCommand">Command</sys:String>
+    <sys:String x:Key="RemoteColNone">Never</sys:String>
+    <sys:String x:Key="RemoteColAsk">Ask</sys:String>
+    <sys:String x:Key="RemoteColAlways">Always</sys:String>
+    <sys:String x:Key="RemoteMixed">differs</sys:String>
+    <sys:String x:Key="RemoteRowBasics">See that this program is on and what it can do</sys:String>
+    <sys:String x:Key="RemoteBulkNone">Deny everything</sys:String>
+    <sys:String x:Key="RemoteBulkSafe">Safe only</sys:String>
+    <sys:String x:Key="RemoteBulkAsk">Ask about everything</sys:String>
+    <sys:String x:Key="RemoteBulkAlways">Allow everything</sys:String>
+    <sys:String x:Key="RemoteBulkCopy">Same for all devices</sys:String>
+    <sys:String x:Key="RemoteBulkDone">Changed: {0}</sys:String>
+    <sys:String x:Key="RemoteUndo">Put it back</sys:String>
+    <sys:String x:Key="RemoteBulkAlwaysBody">{0}: these commands will run on this device without asking you: {1}.</sys:String>
+    <sys:String x:Key="MinimizeToTray">Minimize to notification area</sys:String>
+    <sys:String x:Key="MinimizeToTrayHint">Show a STREAMS Player icon in the Windows notification area and hide the main catalog window from the taskbar when minimized while radio keeps playing. Off by default.</sys:String>
+    <sys:String x:Key="TrayTooltipStopped">{0} - Stopped</sys:String>
+    <sys:String x:Key="TrayMenuStopRadio">Stop radio</sys:String>
+    <sys:String x:Key="TrayMenuResumeRadio">Resume radio</sys:String>
+    <sys:String x:Key="TrayMenuShowCatalog">Show catalog</sys:String>
+    <sys:String x:Key="TrayMenuQuit">Quit</sys:String>
+    <sys:String x:Key="PlaylistAdvanced">Advanced</sys:String>
+    <sys:String x:Key="PlaylistGuideId">TV guide ID</sys:String>
+    <sys:String x:Key="PlaylistUserAgent">Browser identity (User-Agent)</sys:String>
+    <sys:String x:Key="PlaylistReferrer">Referring page (Referer)</sys:String>
+    <sys:String x:Key="PlaylistInvalidHeader">Use up to {0} characters on one line, without tabs or control characters.</sys:String>
+    <sys:String x:Key="PlaylistGroupCount">Channels with groups</sys:String>
+    <sys:String x:Key="PlaylistGuideCount">Channels with TV guide IDs</sys:String>
+    <sys:String x:Key="PlaylistHeaderCount">Channels with custom headers</sys:String>
+    <sys:String x:Key="PlaylistIgnoredHeaders">Invalid or unsafe headers ignored</sys:String>
+    <sys:String x:Key="PlaylistCreateCollections">Create collections from playlist groups</sys:String>
+    <sys:String x:Key="PlaylistExportHeaderWarning">Custom headers can contain private tokens or identifying information. Include them only if everyone who receives this file may read them.</sys:String>
+    <sys:String x:Key="PlaylistIncludeHeaders">Include custom headers</sys:String>
+    <sys:String x:Key="LibraryBackupTitle">Library backup</sys:String>
+    <sys:String x:Key="LibraryBackupHint">Save your personal channels, collections, pins, hidden channels, TV schedule pairings and non-secret settings to one local file, or restore them on another PC.</sys:String>
+    <sys:String x:Key="LibraryBackupExport">Export library backup</sys:String>
+    <sys:String x:Key="LibraryBackupExportTip">Save your personal library to a portable .sza-library.json file. Built-in catalog channels, passwords, device keys, folder paths and listening history are never exported.</sys:String>
+    <sys:String x:Key="LibraryBackupRestore">Restore library backup</sys:String>
+    <sys:String x:Key="LibraryBackupRestoreTip">Preview a library backup file and restore it by merging with your current library or replacing it.</sys:String>
+    <sys:String x:Key="LibraryBackupWaitingTitle">Waiting for catalog</sys:String>
+    <sys:String x:Key="LibraryBackupClearWaiting">Clear waiting references</sys:String>
+    <sys:String x:Key="LibraryBackupClearWaitingTip">Remove restored catalog pins, collection entries, hidden channels and schedule pairings that are still waiting for a catalog update.</sys:String>
+    <sys:String x:Key="LibraryBackupExportPrompt">Save your personal channels, collections, pins, hidden channels and TV schedule pairings to one local file.</sys:String>
+    <sys:String x:Key="LibraryBackupIncludePreferences">Include non-secret app preferences (theme, language, layout and playback defaults)</sys:String>
+    <sys:String x:Key="LibraryBackupFileFilter">STREAMS Player library backup (*.sza-library.json)|*.sza-library.json|JSON files (*.json)|*.json|All files (*.*)|*.*</sys:String>
+    <sys:String x:Key="LibraryBackupPrivateWarning">Your library contains {0} entry(s) with embedded passwords, custom headers, or private broadcast tokens. The backup file stores them as plain text, and anyone who opens the file can use them. Write the backup anyway?</sys:String>
+    <sys:String x:Key="LibraryBackupWriteAnyway">Write backup</sys:String>
+    <sys:String x:Key="LibraryBackupExportDone">Library backup saved: {0} channel(s), {1} collection(s), {2} pin(s).</sys:String>
+    <sys:String x:Key="LibraryBackupExportExcludedNote">Skipped {0} local file or share address(es) and {1} unsupported address(es) that cannot be carried in a portable backup.</sys:String>
+    <sys:String x:Key="LibraryBackupExportBoundExceeded">The library exceeds the portable backup limit ({0}). Nothing was written.</sys:String>
+    <sys:String x:Key="LibraryBackupExportFailed">Could not write the backup file. Any earlier file at that location was left unchanged.</sys:String>
+    <sys:String x:Key="LibraryBackupRestoreMerge">Merge</sys:String>
+    <sys:String x:Key="LibraryBackupRestoreReplace">Replace</sys:String>
+    <sys:String x:Key="LibraryBackupPreviewSummary">Review what this backup contains before changing your library.</sys:String>
+    <sys:String x:Key="LibraryBackupPreviewFileSection">Inside this backup</sys:String>
+    <sys:String x:Key="LibraryBackupPreviewCurrentSection">Your current library</sys:String>
+    <sys:String x:Key="LibraryBackupCountChannels">Personal channels</sys:String>
+    <sys:String x:Key="LibraryBackupCountCollections">Collections</sys:String>
+    <sys:String x:Key="LibraryBackupCountPins">Pinned channels</sys:String>
+    <sys:String x:Key="LibraryBackupCountHidden">Hidden catalog channels</sys:String>
+    <sys:String x:Key="LibraryBackupCountPairings">TV schedule pairings</sys:String>
+    <sys:String x:Key="LibraryBackupCountPreferences">App preferences</sys:String>
+    <sys:String x:Key="LibraryBackupCountSkipped">Skipped entries</sys:String>
+    <sys:String x:Key="LibraryBackupCountWaiting">Waiting for catalog</sys:String>
+    <sys:String x:Key="LibraryBackupPreferencesOmitted">Not included</sys:String>
+    <sys:String x:Key="LibraryBackupNewerMinorNotice">Created by a newer version of the backup format. Newer items that this version does not know will be left out.</sys:String>
+    <sys:String x:Key="LibraryBackupPrivateInFileNotice">Contains {0} entry(s) with private addresses or custom headers.</sys:String>
+    <sys:String x:Key="LibraryBackupReplaceConfirm">Replace will remove your current personal library ({0} channel(s), {1} collection(s), {2} pin(s), {3} hidden channel(s), {4} schedule pairing(s)) and put the backup in its place. Built-in catalog channels, accounts, keys, folders and listening history stay untouched. Continue?</sys:String>
+    <sys:String x:Key="LibraryBackupReplaceChangedNotice">Your library changed while the preview was open. Review the updated counts before replacing.</sys:String>
+    <sys:String x:Key="LibraryBackupRestoreDone">Library restored: {0} added, {1} kept, {2} skipped, {3} waiting for catalog.</sys:String>
+    <sys:String x:Key="LibraryBackupWaitingStatus">{0} catalog reference(s) waiting for a catalog download or snapshot.</sys:String>
+    <sys:String x:Key="LibraryBackupClearWaitingConfirm">Remove {0} waiting catalog reference(s)? Restored pins, collection entries, hidden channels and schedule pairings that have not matched a catalog channel yet will be discarded.</sys:String>
+    <sys:String x:Key="LibraryBackupClearWaitingDone">Cleared waiting catalog references.</sys:String>
+    <sys:String x:Key="LibraryBackupErrorNotABackup">This file is not a STREAMS Player library backup. Your library was not changed.</sys:String>
+    <sys:String x:Key="LibraryBackupErrorUnsupportedVersion">This backup was created by a newer incompatible version of STREAMS Player. Update the app to restore it.</sys:String>
+    <sys:String x:Key="LibraryBackupErrorTooLarge">This backup file exceeds the supported size or entry limits. Your library was not changed.</sys:String>
+    <sys:String x:Key="LibraryBackupErrorDamaged">This backup file is damaged or unreadable. Your library was not changed.</sys:String>
+    <sys:String x:Key="LibraryBackupErrorBusy">Another catalog or library operation is currently running. Wait for it to finish and try again.</sys:String>
+    <sys:String x:Key="LibraryBackupErrorStoreUnreadable">STREAMS Player could not read one of its local library files, so the operation was stopped to protect your data. Restart the app and try again.</sys:String>
+    <sys:String x:Key="LibraryBackupErrorWriteFailed">Could not save the restored library. Your existing library was left unchanged.</sys:String>
+    <sys:String x:Key="LibraryBackupRecoveryFailedBody">A previous library restore could not finish recovering at startup. To protect your data, library changes are disabled until the next successful start.</sys:String>
+    <!-- STRWIN-0401 video picture controls, live stats overlay, and video/broadcast sleep timer -->
+    <sys:String x:Key="PlayerAspectRatio">Aspect ratio</sys:String>
+    <sys:String x:Key="PlayerAspectDefault">Default</sys:String>
+    <sys:String x:Key="PlayerAspect16x9">16:9</sys:String>
+    <sys:String x:Key="PlayerAspect4x3">4:3</sys:String>
+    <sys:String x:Key="PlayerAspectFill">Fill</sys:String>
+    <sys:String x:Key="PlayerAspectChanged">Aspect ratio: {0}</sys:String>
+    <sys:String x:Key="PlayerDeinterlace">Deinterlace</sys:String>
+    <sys:String x:Key="PlayerDeinterlaceAuto">Auto</sys:String>
+    <sys:String x:Key="PlayerDeinterlaceOff">Off</sys:String>
+    <sys:String x:Key="PlayerDeinterlaceChanged">Deinterlace: {0}</sys:String>
+    <sys:String x:Key="PlayerDeinterlaceUnavailable">Unavailable on the active video engine</sys:String>
+    <sys:String x:Key="PlayerPictureReset">Reset to default</sys:String>
+    <sys:String x:Key="PlayerPictureResetDone">Picture settings reset to default.</sys:String>
+    <sys:String x:Key="PlayerStreamStats">Stream stats</sys:String>
+    <sys:String x:Key="PlayerStatsBuffer">Buffer</sys:String>
+    <sys:String x:Key="PlayerStatsDropped">Dropped frames</sys:String>
+    <sys:String x:Key="PlayerStatsSeconds">{0} s</sys:String>
+    <sys:String x:Key="PlayerSleepTimerTip">Stop playback automatically after a while</sys:String>
+    <sys:String x:Key="PlayerSleepTimerMenuActive">Sleep timer ({0})</sys:String>
 </ResourceDictionary>

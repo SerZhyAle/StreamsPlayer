@@ -139,6 +139,30 @@ function Format-RlMarkdown($Snapshot, $Events) { return "# Releases`n`nExpected.
     } else {
         Write-Host 'release-ledger-test: repo stamp/channels cross-check skipped (local-only files absent)'
     }
+
+    # --- 5. Local build callers and Windows PowerShell 5.1 resilience (STRWIN-0377) ---
+    $ps51 = Get-Command powershell.exe -ErrorAction SilentlyContinue
+    if ($ps51) {
+        $ps51Cmd = @"
+`$t1 = (& '$call' -Root '$repoCase' -LedgerScriptPath '$stub' -Verb build -Package app -Kind test -Version '26.1213.0000' -BestEffort *>&1 | Out-String); `$c1 = `$LASTEXITCODE
+`$t2 = (& '$call' -Root '$repoCase' -LedgerScriptPath '$stub' -Verb show *>&1 | Out-String); `$c2 = `$LASTEXITCODE
+`$t3 = (& '$call' -Root '$repoCase' -LedgerScriptPath '$stub' -CheckRender *>&1 | Out-String); `$c3 = `$LASTEXITCODE
+Write-Output ("C1=`$c1|`$(`$t1 -match 'skipped')")
+Write-Output ("C2=`$c2")
+Write-Output ("C3=`$c3|`$(`$t3 -match 'COULD NOT VERIFY')")
+"@
+        $ps51Out = (& $ps51.Source -NoProfile -Command $ps51Cmd | Out-String)
+        Check ($ps51Out -match 'C1=0\|True') "Windows PowerShell 5.1 with BestEffort skips cleanly ($($ps51Out.Trim() -replace '\r?\n', '; '))"
+        Check ($ps51Out -match 'C2=2') "Windows PowerShell 5.1 without BestEffort exits 2"
+        Check ($ps51Out -match 'C3=2\|True') "Windows PowerShell 5.1 CheckRender reports COULD NOT VERIFY"
+    }
+
+    $installerScript = Get-Content -LiteralPath (Join-Path $root 'tools/build-installer.ps1') -Raw -Encoding utf8
+    Check ($installerScript -match "Invoke-ReleaseLedger\.ps1'\)\s+-Verb\s+build\s+-Package\s+'app'\s+-Kind\s+'test'") "tools/build-installer.ps1 records local installer builds as -Kind 'test'"
+    Check ($installerScript -notmatch "Invoke-ReleaseLedger\.ps1'\).*?-Kind\s+'release'") "tools/build-installer.ps1 never records local installer builds as -Kind 'release'"
+
+    $msixScript = Get-Content -LiteralPath (Join-Path $root 'msix/build-msix.ps1') -Raw -Encoding utf8
+    Check ($msixScript -match '(?s)Export-PfxCertificate.*?finally\s*\{.*?Remove-Item\s+-LiteralPath\s+\$pfx') "msix/build-msix.ps1 removes temporary PFX in finally block"
 }
 catch {
     $reason = $_.Exception.Message -replace '\s+', ' '

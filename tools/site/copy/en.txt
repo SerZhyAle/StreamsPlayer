@@ -132,6 +132,9 @@ STREAMS Player is an independent Windows desktop app for internet radio, live vi
 @@what-p2
 The point is calm: a player that stays a player. The catalog refreshes only when you ask, your manually added and imported streams are never overwritten by an update, and no account is required and there is no advertising, analytics, or author-run service. What runs on your PC is what you started.
 
+@@demo-caption
+A short silent demo: browsing the catalog, playing radio and live video, and switching the interface to a right-to-left language.
+
 @@streams-note
 The catalog lists streams that other people run - to ask for one to be taken down, write to [[email]].
 
@@ -248,6 +251,12 @@ A private Recently played history of your last 100 channels, with the track that
 
 @@cap-yours-7
 Import channels from an M3U file or playlist URL, with a preview before anything is added, and export your own or pinned channels to M3U.
+
+@@guide-playlist-details
+In Settings under Library, import an M3U file or URL to keep groups and TV guide IDs. The preview counts those fields and custom headers, flags ignored headers, and lets you create collections from groups. In the channel editor, open Advanced to set the TV guide ID, User-Agent or Referer. Export keeps groups and guide IDs. To include custom headers, tick Include custom headers after reading the privacy warning.
+
+@@privacy-playlist-headers
+Custom User-Agent and Referer values are stored on this PC and sent on HTTP requests when you play the associated stream. Playlist exports include them only if you choose to include them after a privacy warning.
 
 @@cap-yours-8
 Sign in to an exchange server of your own: the My broadcasts window lists what your other devices broadcast, each broadcast plays in its own window, and Check the connection names the first step that fails. Google sign-in for finding broadcasts is optional, and the media never passes through Drive.
@@ -627,6 +636,9 @@ Portfolio
 
 @@type-storage-cli
 Windows storage CLI
+
+@@type-survival-puzzle
+Turn-based survival puzzle
 
 @@type-tray-launcher
 Windows tray launcher

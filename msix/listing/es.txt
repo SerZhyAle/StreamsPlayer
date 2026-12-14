@@ -59,4 +59,4 @@ Graba en un archivo el vídeo en directo o la radio que estás reproduciendo, si
 Escucha audio y vídeo en directo de un teléfono o reloj con Fast Media Sorter & Organizer for Android y transmite pantalla, cámara, micrófono o sonido de este PC por tu red o servidor de intercambio
 
 @@Feature13
-Tus propias colecciones de canales, un historial de escucha privado e importación y exportación de listas de reproducción M3U
+Tus propias colecciones de canales, un historial de escucha privado e importación y exportación de listas de reproducción M3U con grupos e ID de la guía de TV

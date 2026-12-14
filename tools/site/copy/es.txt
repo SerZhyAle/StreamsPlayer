@@ -131,6 +131,9 @@ STREAMS Player es una aplicación independiente de escritorio para Windows dedic
 @@what-p2
 La idea es la calma: un reproductor que sigue siendo un reproductor. El catálogo se actualiza solo cuando tú lo pides, las transmisiones que añades a mano o importas nunca se sobrescriben con una actualización, y no hay cuenta obligatoria, publicidad, analítica ni servicio gestionado por el autor. En tu PC funciona solo lo que tú has iniciado.
 
+@@demo-caption
+Demostración breve sin sonido: explorar el catálogo, reproducir radio y vídeo en directo y cambiar la interfaz a un idioma que se escribe de derecha a izquierda.
+
 @@streams-note
 El catálogo lista emisiones que otras personas gestionan - para pedir que se retire una, escriba a [[email]].
 
@@ -247,6 +250,12 @@ Un historial privado «Reproducidos recientemente» de tus últimos 100 canales,
 
 @@cap-yours-7
 Importa canales desde un archivo M3U o la URL de una lista de reproducción, con una vista previa antes de añadir nada, y exporta a M3U tus propios canales o los fijados.
+
+@@guide-playlist-details
+En Biblioteca, dentro de Configuración, importa un archivo M3U o una URL para conservar grupos e identificadores de la guía de TV. La vista previa muestra cuántos canales tienen estos datos y cabeceras personalizadas, avisa de las cabeceras omitidas y permite crear colecciones a partir de grupos. En el editor del canal, abre Avanzado para ajustar el ID de la guía de TV, User-Agent o Referer. Al exportar se conservan los grupos y los ID. Marca Incluir cabeceras personalizadas después de leer el aviso de privacidad para guardarlas.
+
+@@privacy-playlist-headers
+Los valores personalizados de User-Agent y Referer se guardan en este equipo y se envían en las solicitudes HTTP al reproducir su transmisión. Solo se incluyen en la exportación si los eliges tras leer el aviso de privacidad.
 
 @@cap-yours-8
 Inicia sesión en un servidor de intercambio propio: la ventana «Mis emisiones» muestra lo que emiten tus otros dispositivos, cada emisión se reproduce en su propia ventana y «Comprobar la conexión» indica el primer paso que falla. El inicio de sesión con Google para encontrar emisiones es opcional, y los medios nunca pasan por Drive.
@@ -626,6 +635,9 @@ Portafolio
 
 @@type-storage-cli
 Herramienta de línea de comandos de almacenamiento para Windows
+
+@@type-survival-puzzle
+Rompecabezas de supervivencia por turnos
 
 @@type-tray-launcher
 Lanzador en la bandeja para Windows

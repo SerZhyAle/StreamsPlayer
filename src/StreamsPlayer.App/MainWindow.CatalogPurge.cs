@@ -44,6 +44,7 @@ public partial class MainWindow
             ForgetRow(id);
         }
 
+        TryForgetBroadcastPasswords(purge.RemovedChannelIds);
         _log.Event("CATALOG PURGE", $"removed={purge.RemovedChannelIds.Count}");
         PopulateFacets();
         ApplyFilter();
@@ -85,6 +86,7 @@ public partial class MainWindow
             ForgetRow(id);
         }
 
+        TryForgetBroadcastPasswords(purge.RemovedChannelIds);
         _log.Event("IMPORTED CATALOG PURGE", $"removed={purge.RemovedChannelIds.Count}");
         PopulateFacets();
         ApplyFilter();
@@ -131,6 +133,7 @@ public partial class MainWindow
             ForgetRow(id);
         }
 
+        TryClearBroadcastPasswords();
         _log.Event("BROADCAST DATABASE CLEAR", $"removed={purge.RemovedChannelIds.Count}");
         PopulateCollectionFilter();
         PopulateFacets();

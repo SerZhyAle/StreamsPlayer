@@ -37,20 +37,25 @@ public partial class MainWindow
         }
 
         var utcNow = DateTimeOffset.UtcNow;
-        var summary = DiagnosticEnvironmentSummary.Render(DiagnosticEnvironmentSummary.From(
+        var environment = DiagnosticEnvironmentSummary.From(
             _state,
             ProductInfo.Version,
             RuntimeInformation.OSDescription,
             RuntimeInformation.OSArchitecture.ToString(),
-            utcNow,
-            HostFacts()));
+            utcNow);
+        var audioDevice = string.IsNullOrWhiteSpace(_state.AudioOutputDevice) ? "default" : "custom";
+        var audioChannelMode = _state.AudioChannelMode.ToString();
 
         var stagingFolder = Path.Combine(Path.GetTempPath(), "StreamsPlayer", "log-reports");
         DiagnosticArchivePackage package;
         try
         {
             package = await Task.Run(() =>
-                DiagnosticArchiveBuilder.BuildForReview(_dataDirectory, stagingFolder, summary, utcNow));
+            {
+                var summary = DiagnosticEnvironmentSummary.Render(
+                    environment with { Extras = HostFacts(audioDevice, audioChannelMode, utcNow) });
+                return DiagnosticArchiveBuilder.BuildForReview(_dataDirectory, stagingFolder, summary, utcNow);
+            });
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException)
         {
@@ -61,99 +66,114 @@ public partial class MainWindow
             return;
         }
 
-        var review = new LogArchiveReviewWindow(package) { Owner = owner };
-        if (review.ShowDialog() != true)
-        {
-            DiagnosticArchiveBuilder.TryDiscardTemporaryArchive(package.ArchivePath);
-            _log.Event("LOG REPORT", "outcome=review_cancelled", $"file={package.FileName}");
-            return;
-        }
-
-        var subject = LocalizationService.Format("SendLogsSubject", ProductInfo.Version);
-        var mapiBody = LocalizationService.Get("SendLogsMapiBody");
-        var ownerHandle = new WindowInteropHelper(owner).Handle;
-        var wasTopmost = owner.Topmost;
-        NativeMailOutcome nativeOutcome;
-        if (wasTopmost)
-        {
-            owner.Topmost = false;
-        }
-
-        // The composer is modal to this window alone; the players and the catalog go on working behind it.
-        owner.IsEnabled = false;
+        var keepStagedArchive = false;
         try
         {
-            nativeOutcome = await LogReportMailer.SendViaSimpleMapiAsync(
-                ProductInfo.AuthorEmail,
-                package.ArchivePath,
-                subject,
-                mapiBody,
-                ownerHandle);
+            var review = new LogArchiveReviewWindow(package) { Owner = owner };
+            if (review.ShowDialog() != true)
+            {
+                DiagnosticArchiveBuilder.TryDiscardTemporaryArchive(package.ArchivePath);
+                _log.Event("LOG REPORT", "outcome=review_cancelled", $"file={package.FileName}");
+                return;
+            }
+
+            var subject = LocalizationService.Format("SendLogsSubject", ProductInfo.Version);
+            var mapiBody = LocalizationService.Get("SendLogsMapiBody");
+            var ownerHandle = new WindowInteropHelper(owner).Handle;
+            var wasTopmost = owner.Topmost;
+            NativeMailOutcome nativeOutcome;
+            if (wasTopmost)
+            {
+                owner.Topmost = false;
+            }
+
+            // The composer is modal to this window alone; the players and the catalog go on working behind it.
+            owner.IsEnabled = false;
+            try
+            {
+                nativeOutcome = await LogReportMailer.SendViaSimpleMapiAsync(
+                    ProductInfo.AuthorEmail,
+                    package.ArchivePath,
+                    subject,
+                    mapiBody,
+                    ownerHandle);
+            }
+            finally
+            {
+                owner.IsEnabled = true;
+                if (wasTopmost)
+                {
+                    owner.Topmost = true;
+                }
+            }
+
+            var hasMailHandler = nativeOutcome == NativeMailOutcome.Unavailable && LogReportMailer.HasMailHandler();
+            var action = DiagnosticMailHandoff.DecideAfterReview(confirmed: true, nativeOutcome, hasMailHandler);
+
+            switch (action)
+            {
+                case DiagnosticHandoffAction.Completed:
+                    // Keep the staged file for any async MAPI client to finish reading; BuildForReview sweeps
+                    // archives older than StaleStagingRetention on the next run.
+                    keepStagedArchive = true;
+                    _log.Event("LOG REPORT", "ok=true", "channel=mapi", $"bytes={package.ByteSize}", $"file={package.FileName}");
+                    return;
+
+                case DiagnosticHandoffAction.DiscardedOnCancel:
+                    DiagnosticArchiveBuilder.TryDiscardTemporaryArchive(package.ArchivePath);
+                    _log.Event("LOG REPORT", "outcome=composer_cancelled", $"file={package.FileName}");
+                    return;
+
+                case DiagnosticHandoffAction.FallbackWithMailto:
+                case DiagnosticHandoffAction.FallbackPathOnly:
+                    var outputFolder = string.IsNullOrWhiteSpace(_state.FrameFolder)
+                        ? CaptureFolders.Downloads()
+                        : _state.FrameFolder.Trim();
+                    string finalPath;
+                    try
+                    {
+                        finalPath = DiagnosticArchiveBuilder.PromoteToOutputFolder(package.ArchivePath, outputFolder, DateTimeOffset.UtcNow);
+                    }
+                    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException)
+                    {
+                        // Keep the reviewed staged copy rather than losing it if the preferred save folder is unavailable.
+                        _log.Event("LOG REPORT", "promote=false", $"err={exception.GetType().Name}", $"msg={exception.Message}");
+                        finalPath = package.ArchivePath;
+                        keepStagedArchive = true;
+                    }
+
+                    var copied = LogReportMailer.CopyFileToClipboard(finalPath);
+                    var revealed = LogReportMailer.RevealFile(finalPath);
+
+                    var composed = false;
+                    if (action == DiagnosticHandoffAction.FallbackWithMailto)
+                    {
+                        var mailPath = DiagnosticArchiveBuilder.DescribePathForMail(
+                            finalPath, DiagnosticPathRedactor.ForCurrentUser(_dataDirectory));
+                        composed = LogReportMailer.Compose(
+                            ProductInfo.AuthorEmail,
+                            subject,
+                            LocalizationService.Format("SendLogsBody", mailPath));
+                    }
+
+                    _log.Event(
+                        "LOG REPORT",
+                        "ok=true",
+                        $"channel={(composed ? "mailto_fallback" : "path_only")}",
+                        $"copied={copied}",
+                        $"revealed={revealed}",
+                        $"bytes={package.ByteSize}",
+                        $"file={Path.GetFileName(finalPath)}");
+                    new LogArchiveReadyWindow(finalPath, mailClientOpened: composed) { Owner = owner }.ShowDialog();
+                    return;
+            }
         }
         finally
         {
-            owner.IsEnabled = true;
-            if (wasTopmost)
+            if (!keepStagedArchive)
             {
-                owner.Topmost = true;
-            }
-        }
-
-        var hasMailHandler = nativeOutcome == NativeMailOutcome.Unavailable && LogReportMailer.HasMailHandler();
-        var action = DiagnosticMailHandoff.DecideAfterReview(confirmed: true, nativeOutcome, hasMailHandler);
-
-        switch (action)
-        {
-            case DiagnosticHandoffAction.Completed:
-                _log.Event("LOG REPORT", "ok=true", "channel=mapi", $"bytes={package.ByteSize}", $"file={package.FileName}");
-                return;
-
-            case DiagnosticHandoffAction.DiscardedOnCancel:
                 DiagnosticArchiveBuilder.TryDiscardTemporaryArchive(package.ArchivePath);
-                _log.Event("LOG REPORT", "outcome=composer_cancelled", $"file={package.FileName}");
-                return;
-
-            case DiagnosticHandoffAction.FallbackWithMailto:
-            case DiagnosticHandoffAction.FallbackPathOnly:
-                var outputFolder = string.IsNullOrWhiteSpace(_state.FrameFolder)
-                    ? CaptureFolders.Downloads()
-                    : _state.FrameFolder.Trim();
-                string finalPath;
-                try
-                {
-                    finalPath = DiagnosticArchiveBuilder.PromoteToOutputFolder(package.ArchivePath, outputFolder, DateTimeOffset.UtcNow);
-                }
-                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException)
-                {
-                    // Keep the reviewed staged copy rather than losing it if the preferred save folder is unavailable.
-                    _log.Event("LOG REPORT", "promote=false", $"err={exception.GetType().Name}", $"msg={exception.Message}");
-                    finalPath = package.ArchivePath;
-                }
-
-                var copied = LogReportMailer.CopyFileToClipboard(finalPath);
-                var revealed = LogReportMailer.RevealFile(finalPath);
-
-                var composed = false;
-                if (action == DiagnosticHandoffAction.FallbackWithMailto)
-                {
-                    var mailPath = DiagnosticArchiveBuilder.DescribePathForMail(
-                        finalPath, DiagnosticPathRedactor.ForCurrentUser(_dataDirectory));
-                    composed = LogReportMailer.Compose(
-                        ProductInfo.AuthorEmail,
-                        subject,
-                        LocalizationService.Format("SendLogsBody", mailPath));
-                }
-
-                _log.Event(
-                    "LOG REPORT",
-                    "ok=true",
-                    $"channel={(composed ? "mailto_fallback" : "path_only")}",
-                    $"copied={copied}",
-                    $"revealed={revealed}",
-                    $"bytes={package.ByteSize}",
-                    $"file={Path.GetFileName(finalPath)}");
-                new LogArchiveReadyWindow(finalPath, mailClientOpened: composed) { Owner = owner }.ShowDialog();
-                return;
+            }
         }
     }
 
@@ -162,12 +182,15 @@ public partial class MainWindow
     /// the user's own choice, and whether traffic goes through a proxy. Shape only - never a device name or a
     /// proxy address, because the summary is mailed to a person (SP-0040 criterion 3).
     /// </summary>
-    private List<KeyValuePair<string, string>> HostFacts() =>
+    private static List<KeyValuePair<string, string>> HostFacts(
+        string audioDevice,
+        string audioChannelMode,
+        DateTimeOffset utcNow) =>
     [
         new("runtime", RuntimeInformation.FrameworkDescription),
         new("libvlc_version", Probe(() => StandardAudioPlayback.SharedLibVlcInstance.Version)),
-        new("audio_device", string.IsNullOrWhiteSpace(_state.AudioOutputDevice) ? "default" : "custom"),
-        new("audio_channel_mode", _state.AudioChannelMode.ToString()),
+        new("audio_device", audioDevice),
+        new("audio_channel_mode", audioChannelMode),
         new("system_proxy", Probe(() =>
         {
             if (!LaunchableAddress.TryParse("http://example.invalid/", out var probe))
@@ -177,7 +200,7 @@ public partial class MainWindow
 
             return System.Net.Http.HttpClient.DefaultProxy.GetProxy(probe) is { } via && via != probe ? "configured" : "none";
         })),
-        new("utc_offset", TimeZoneInfo.Local.GetUtcOffset(DateTimeOffset.UtcNow).ToString())
+        new("utc_offset", TimeZoneInfo.Local.GetUtcOffset(utcNow).ToString())
     ];
 
     // A fact that cannot be read is stated as unreadable; it must never cost the user the whole report.

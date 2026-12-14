@@ -80,7 +80,7 @@ internal static class AppDeviceCommands
             case KeepAwakeVerb:
                 return KeepAwake(requestId, parse);
             case BrightnessVerb:
-                return Brightness(requestId, parse);
+                return await BrightnessAsync(requestId, parse, cancellationToken).ConfigureAwait(false);
             case NotifyVerb:
                 return Notify(requestId, parse);
             case RingVerb:
@@ -96,10 +96,11 @@ internal static class AppDeviceCommands
     private static AppCommandResponse Status(string requestId)
     {
         var volume = AppDeviceVolume.Master();
+        var power = AppDeviceInterop.ReadPowerStatus();
         var data = new JsonObject
         {
-            ["batteryPercent"] = AppDeviceInterop.BatteryPercent(),
-            ["onExternalPower"] = AppDeviceInterop.OnExternalPower(),
+            ["batteryPercent"] = power.BatteryPercent,
+            ["onExternalPower"] = power.OnExternalPower,
             ["uptimeSeconds"] = AppDeviceInterop.UptimeSeconds(),
             ["idleSeconds"] = (long)(AppDeviceInterop.IdleMilliseconds() / 1000),
             ["locked"] = AppDeviceInterop.IsWorkstationLocked(),
@@ -235,7 +236,10 @@ internal static class AppDeviceCommands
             new JsonObject { ["keepAwake"] = WakeGuard.CommandHold });
     }
 
-    private static AppCommandResponse Brightness(string requestId, AppCommandParse parse)
+    private static readonly SemaphoreSlim BrightnessGate = new(1, 1);
+
+    private static async Task<AppCommandResponse> BrightnessAsync(string requestId, AppCommandParse parse,
+        CancellationToken cancellationToken)
     {
         if (!TryInt(requestId, parse, "level", 0, 100, out var level, out var hasLevel, out var levelError))
         {
@@ -248,12 +252,21 @@ internal static class AppDeviceCommands
                 AppCommandMessages.MissingOption("level", BrightnessVerb));
         }
 
-        // Rule 19 "where supported": a monitor that refuses the DDC code answers failed and nothing is set.
-        return AppDeviceInterop.SetBrightness(level)
-            ? AppCommandResponse.Done(requestId, "The screen brightness was set.",
-                new JsonObject { ["level"] = level })
-            : AppCommandResponse.Failed(requestId, AppCommandReason.Error, AppCommandExit.Failed,
-                "No monitor of this device takes a brightness command.");
+        await BrightnessGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var result = await Task.Run(() => AppDeviceInterop.SetBrightness(level), cancellationToken)
+                .ConfigureAwait(false);
+            return result.All
+                ? AppCommandResponse.Done(requestId, "The screen brightness was set.", new JsonObject { ["level"] = level })
+                : AppCommandResponse.Failed(requestId, AppCommandReason.Error, AppCommandExit.Failed, result.Any
+                    ? "Brightness was set on some monitors. At least one monitor could not be changed."
+                    : "Brightness could not be set on any monitor.");
+        }
+        finally
+        {
+            BrightnessGate.Release();
+        }
     }
 
     private static AppCommandResponse Notify(string requestId, AppCommandParse parse)

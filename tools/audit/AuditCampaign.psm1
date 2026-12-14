@@ -112,7 +112,8 @@ function Get-AuditFileSet {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string] $RepoRoot,
-        [switch] $IncludeClassB
+        [switch] $IncludeClassB,
+        [string[]] $TrackedPaths
     )
     $root = (Resolve-Path -LiteralPath $RepoRoot).Path
     $rules = @($script:ClassARules | ForEach-Object { $_ + @{ Class = 'A' } })
@@ -120,15 +121,24 @@ function Get-AuditFileSet {
 
     $seen = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
     foreach ($rule in $rules) {
-        $dir = Join-Path $root $rule.Root
-        if (-not (Test-Path -LiteralPath $dir -PathType Container)) { continue }
-        $items = Get-ChildItem -LiteralPath $dir -Filter $rule.Filter -File -Recurse:$rule.Recurse -ErrorAction Stop
-        foreach ($item in $items) {
+        $paths = if ($PSBoundParameters.ContainsKey('TrackedPaths')) {
+            $prefix = if ($rule.Root -eq '.') { '' } else { $rule.Root + '/' }
+            foreach ($path in $TrackedPaths) {
+                if (-not $path.StartsWith($prefix, [StringComparison]::Ordinal)) { continue }
+                if ($rule.Recurse -or -not $path.Substring($prefix.Length).Contains('/')) { $path }
+            }
+        } else {
+            $dir = Join-Path $root $rule.Root
+            if (-not (Test-Path -LiteralPath $dir -PathType Container)) { continue }
+            Get-ChildItem -LiteralPath $dir -Filter $rule.Filter -File -Recurse:$rule.Recurse -ErrorAction Stop |
+                ForEach-Object { ConvertTo-AuditRelativePath -Root $root -FullName $_.FullName }
+        }
+        foreach ($relative in $paths) {
+            $name = [IO.Path]::GetFileName($relative)
             # -Filter is the Win32 matcher, where '*.ps1' also matches '.ps1xml'; re-test with the exact one.
-            if (-not ($item.Name -like $rule.Filter)) { continue }
-            $relative = ConvertTo-AuditRelativePath -Root $root -FullName $item.FullName
+            if ($name -notlike $rule.Filter) { continue }
             if (Test-AuditExcludedPath $relative) { continue }
-            if ($rule.ContainsKey('ExcludeName') -and $item.Name -match $rule.ExcludeName) { continue }
+            if ($rule.ContainsKey('ExcludeName') -and $name -match $rule.ExcludeName) { continue }
             # Class B never re-claims a class-A file (a class-A rule is more specific by construction).
             if ($seen.ContainsKey($relative)) { continue }
             $seen[$relative] = [pscustomobject]@{ Path = $relative; Project = $rule.Project; Class = $rule.Class }

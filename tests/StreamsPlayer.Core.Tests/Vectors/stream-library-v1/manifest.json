@@ -1,0 +1,297 @@
+{
+  "contract": "STREAM-LIBRARY-BACKUP",
+  "contractVersion": "0.1",
+  "format": "sza-stream-library",
+  "wireVersion": {
+    "major": 1,
+    "minor": 0
+  },
+  "generatedAt": "2026-12-14T12:00:00Z",
+  "bounds": {
+    "bytes": 33554432,
+    "depth": 8,
+    "entriesPerSection": 50000,
+    "collections": 1000,
+    "collectionMembers": 200000,
+    "address": 8192,
+    "text": 1024,
+    "collectionName": 40,
+    "alternateUrls": 16
+  },
+  "publishedBank": [
+    {
+      "id": "30000000-0000-4000-8000-000000000001",
+      "url": "https://radio.example.org/jazz.mp3"
+    },
+    {
+      "id": "30000000-0000-4000-8000-000000000002",
+      "url": "https://radio.example.org/classic.mp3"
+    },
+    {
+      "id": "30000000-0000-4000-8000-000000000003",
+      "url": "https://radio.example.org/talk.mp3"
+    },
+    {
+      "id": "30000000-0000-4000-8000-000000000004",
+      "url": "https://tv.example.org/cinema.m3u8?key=public"
+    },
+    {
+      "id": "30000000-0000-4000-8000-000000000005",
+      "url": "https://radio.example.org/town.aac"
+    },
+    {
+      "id": "30000000-0000-4000-8000-000000000006",
+      "url": "https://radio.example.org/folk.mp3"
+    }
+  ],
+  "files": [
+    {
+      "file": "files/01-empty-library.json",
+      "verdict": "accept",
+      "summary": "An empty library is a valid file.",
+      "channels": 0,
+      "pins": 0,
+      "collections": 0,
+      "collectionMembers": 0,
+      "hidden": 0,
+      "schedulePairings": 0,
+      "preferences": 0,
+      "skippedEntries": 0,
+      "privateEntries": 0,
+      "sha256": "bbc9e2ebbb6824e150b8100eab7feac20c2d7897e6632f8152cc480e5f4feea4"
+    },
+    {
+      "file": "files/02-full-library.json",
+      "verdict": "accept",
+      "summary": "Every section, every origin, all 17 preferences, both kinds of reference, an explicit \"no schedule\".",
+      "channels": 5,
+      "pins": 3,
+      "collections": 2,
+      "collectionMembers": 3,
+      "hidden": 2,
+      "schedulePairings": 2,
+      "preferences": 17,
+      "skippedEntries": 0,
+      "privateEntries": 0,
+      "sha256": "510eb9aed548ad0806ccf53c9aeff2cd41320994e4e39130cc16982973d63c57"
+    },
+    {
+      "file": "files/03-preferences-omitted.json",
+      "verdict": "accept",
+      "summary": "The same library without preferences.",
+      "channels": 5,
+      "pins": 3,
+      "collections": 2,
+      "collectionMembers": 3,
+      "hidden": 2,
+      "schedulePairings": 2,
+      "preferences": 0,
+      "skippedEntries": 0,
+      "privateEntries": 0,
+      "sha256": "141db8d0ce81e999c0013d58bd2626b704adbd272c005638e52b1c6e6b09a3ef"
+    },
+    {
+      "file": "files/04-private-addresses.json",
+      "verdict": "accept",
+      "summary": "Seven private entries: a login, a query token, a login in the path, a shared resource, a relay address, request headers, and a hidden address the published bank does not list. The pinned bank address with ?key= is public and is not counted.",
+      "channels": 7,
+      "pins": 2,
+      "collections": 0,
+      "collectionMembers": 0,
+      "hidden": 1,
+      "schedulePairings": 0,
+      "preferences": 0,
+      "skippedEntries": 0,
+      "privateEntries": 7,
+      "sha256": "40f94ae5376e67400e2e123611971300e075465139f907f93da676c565b760c3"
+    },
+    {
+      "file": "files/05-merge-source.json",
+      "verdict": "accept",
+      "summary": "The file of the Merge and Replace transitions.",
+      "channels": 7,
+      "pins": 3,
+      "collections": 3,
+      "collectionMembers": 7,
+      "hidden": 2,
+      "schedulePairings": 3,
+      "preferences": 5,
+      "skippedEntries": 0,
+      "privateEntries": 0,
+      "sha256": "ff3ccdd3edba342b26cd15447c48b21f975cbb6259eddb496db3e658fb9bdc38"
+    },
+    {
+      "file": "files/06-entries-to-skip.json",
+      "verdict": "accept",
+      "summary": "Unknown tokens take their defaults, broken entries and the references to them are skipped, two spellings of one key are one channel.",
+      "channels": 2,
+      "pins": 1,
+      "collections": 1,
+      "collectionMembers": 1,
+      "hidden": 0,
+      "schedulePairings": 1,
+      "preferences": 2,
+      "skippedEntries": 9,
+      "privateEntries": 0,
+      "sha256": "02df2ff931e089dc10cc369df1b484a528a41cb588e70c33a93c262148866f94"
+    },
+    {
+      "file": "files/07-higher-minor.json",
+      "verdict": "accept",
+      "summary": "Version 1.7 with an unknown section: read, the unknown part left out.",
+      "channels": 5,
+      "pins": 3,
+      "collections": 2,
+      "collectionMembers": 3,
+      "hidden": 2,
+      "schedulePairings": 2,
+      "preferences": 17,
+      "skippedEntries": 0,
+      "privateEntries": 0,
+      "sha256": "3e796aeb7261679f76de553be960ebe67df7e79f2a4984b6085689adea91244d"
+    },
+    {
+      "file": "files/08-forbidden-members.json",
+      "verdict": "accept",
+      "summary": "Passwords, keys, history, a folder and a local-only switch are ignored; the origin \"catalog\" is unknown and reads as imported.",
+      "channels": 1,
+      "pins": 0,
+      "collections": 0,
+      "collectionMembers": 0,
+      "hidden": 0,
+      "schedulePairings": 0,
+      "preferences": 1,
+      "skippedEntries": 0,
+      "privateEntries": 0,
+      "sha256": "f50eb6893ae43bde70b4f0dfcf95d57f86dcc3f32f37044b3da655e1e5680587"
+    },
+    {
+      "file": "files/20-higher-major.json",
+      "verdict": "UnsupportedVersion",
+      "summary": "Version 2.0.",
+      "sha256": "473c643a282cfe8971acfd0ec30566aac0e041446348a2c8c99aedafe77be00d"
+    },
+    {
+      "file": "files/21-a-playlist.json",
+      "verdict": "NotALibraryBackup",
+      "summary": "A USER-PLAYLIST JSON file.",
+      "sha256": "961fe1311ab92a9afdecd4f4faad81e0b3135a912063f5a8cb61bed4f093060c"
+    },
+    {
+      "file": "files/22-a-settings-backup.json",
+      "verdict": "NotALibraryBackup",
+      "summary": "A SETTINGS-BACKUP file.",
+      "sha256": "809828487107f3bc308bcbb9154b4d883b7e8e14917f931a70fa6bfee8ff0a0d"
+    },
+    {
+      "file": "files/23-missing-section.json",
+      "verdict": "Damaged",
+      "summary": "No \"hidden\" array.",
+      "sha256": "2459e2119539ef36060b3dcc76410ae2c6dbd0399c98db088bbabd320490466f"
+    },
+    {
+      "file": "files/24-repeated-member.json",
+      "verdict": "Damaged",
+      "summary": "The member \"pins\" twice.",
+      "sha256": "2a1dc4c4e0d38f688443c0f74a1ae32a35679acacad5f3b6dc844febf34a8765"
+    },
+    {
+      "file": "files/25-repeated-channel-id.json",
+      "verdict": "Damaged",
+      "summary": "Two channels with one id.",
+      "sha256": "fc931c1c283088eb6ebcea4602d6949bf43e5279783363977538f31edd68a562"
+    },
+    {
+      "file": "files/26-too-deep.json",
+      "verdict": "Damaged",
+      "summary": "Nine levels.",
+      "sha256": "1ec3cda0ffa6a1af5ec28350429cd715baaace95dc6df680ddfef3e35a5b2a29"
+    },
+    {
+      "file": "files/27-cut-short.txt",
+      "verdict": "Damaged",
+      "summary": "The full library cut in the middle.",
+      "sha256": "3e6694f584dce437936fb6ff501d91665496af798406821ff3dfa0a5e0702a48"
+    }
+  ],
+  "madeByTheTest": [
+    {
+      "id": "file-over-the-size-bound",
+      "make": "a file of 33554433 bytes",
+      "verdict": "TooLarge"
+    },
+    {
+      "id": "too-many-channels",
+      "make": "50001 entries in \"channels\"",
+      "verdict": "TooLarge"
+    },
+    {
+      "id": "not-utf-8",
+      "make": "the empty library with the byte 0xFF in \"producer\"",
+      "verdict": "Damaged"
+    },
+    {
+      "id": "byte-order-mark",
+      "make": "the full library after the bytes EF BB BF",
+      "verdict": "accept"
+    }
+  ],
+  "transitions": [
+    {
+      "file": "transitions/01-new-pc-no-catalog.json",
+      "mode": "merge",
+      "summary": "A new PC with no bank: everything is restored, and the references to the published bank wait."
+    },
+    {
+      "file": "transitions/02-catalog-arrives.json",
+      "mode": "bankInstalled",
+      "summary": "The person then downloads the bank: every waiting reference is settled in its own place."
+    },
+    {
+      "file": "transitions/03-new-pc-with-catalog.json",
+      "mode": "merge",
+      "summary": "A new PC that has the bank already: the same library as after 01 and 02."
+    },
+    {
+      "file": "transitions/04-merge-conflicts.json",
+      "mode": "merge",
+      "summary": "One entry for each row of the table of rule 24."
+    },
+    {
+      "file": "transitions/05-merge-twice.json",
+      "mode": "merge",
+      "summary": "The same Merge again changes nothing."
+    },
+    {
+      "file": "transitions/06-replace.json",
+      "mode": "replace",
+      "summary": "The same library and file with Replace: nothing of the old library stays but the preferences the file lacks."
+    },
+    {
+      "file": "transitions/07-replace-cancelled.json",
+      "mode": "replaceCancelled",
+      "summary": "Cancel at the second question of Replace."
+    },
+    {
+      "file": "transitions/08-replace-with-empty.json",
+      "mode": "replace",
+      "summary": "Replace with an empty library, after the confirmation."
+    },
+    {
+      "file": "transitions/09-replace-preferences-omitted.json",
+      "mode": "replace",
+      "summary": "A file without preferences touches none."
+    },
+    {
+      "file": "transitions/10-refused-file.json",
+      "mode": "refused",
+      "summary": "Replace was wanted, the file is of a higher major: nothing changes."
+    },
+    {
+      "file": "transitions/11-private-addresses.json",
+      "mode": "replace",
+      "summary": "Private addresses come back exactly as they were written."
+    }
+  ],
+  "interruptions": "interruptions.json"
+}

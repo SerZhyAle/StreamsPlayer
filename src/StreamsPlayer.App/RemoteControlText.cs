@@ -189,39 +189,26 @@ internal static class RemoteControlText
     }
 
     /// <summary>Formats the C1 auto-probed state line under the device picker.</summary>
-    internal static string FormatDeviceState(RemoteDeviceStateInfo info)
+    internal static string FormatDeviceState(RemoteDeviceStateInfo info) =>
+        RemoteControlPanelModel.FormatDeviceState(info, GetStateLabel, FormatStateValue);
+
+    private static string GetStateLabel(string key) => key switch
     {
-        var parts = new List<string>();
-        if (info.IsRunning == true)
-        {
-            parts.Add(LocalizationService.Get("RemoteStateRunning"));
-        }
+        "RemoteStateRunning" => LocalizationService.Get("RemoteStateRunning"),
+        "RemoteStateLocked" => LocalizationService.Get("RemoteStateLocked"),
+        "RemoteStateScreenOn" => LocalizationService.Get("RemoteStateScreenOn"),
+        "RemoteStateScreenOff" => LocalizationService.Get("RemoteStateScreenOff"),
+        "RemoteStateMuted" => LocalizationService.Get("RemoteStateMuted"),
+        _ => LocalizationService.Get(key)
+    };
 
-        if (info.BatteryPercent is { } battery)
-        {
-            parts.Add(LocalizationService.Format("RemoteStateBattery", battery));
-        }
-
-        if (info.Locked == true)
-        {
-            parts.Add(LocalizationService.Get("RemoteStateLocked"));
-        }
-        else if (info.ScreenOn is { } screenOn)
-        {
-            parts.Add(LocalizationService.Get(screenOn ? "RemoteStateScreenOn" : "RemoteStateScreenOff"));
-        }
-
-        if (info.Muted == true)
-        {
-            parts.Add(LocalizationService.Get("RemoteStateMuted"));
-        }
-        else if (info.VolumeLevel is { } volume)
-        {
-            parts.Add(LocalizationService.Format("RemoteStateVolume", volume));
-        }
-
-        return string.Join(" · ", parts);
-    }
+    private static string FormatStateValue(string key, object[] args) => key switch
+    {
+        "RemoteStateConnectedTo" => LocalizationService.Format("RemoteStateConnectedTo", args[0]),
+        "RemoteStateBattery" => LocalizationService.Format("RemoteStateBattery", args[0]),
+        "RemoteStateVolume" => LocalizationService.Format("RemoteStateVolume", args[0]),
+        _ => LocalizationService.Format(key, args)
+    };
 
     /// <summary>Controller refusal message in the words of <c>DEVICE-EXCHANGE</c> item GE (never raw <c>answer.Message</c>).</summary>
     internal static string Refusal(string? reason) => LocalizationService.Get(reason switch
@@ -251,7 +238,9 @@ internal static class RemoteControlText
 
     internal static string Title(RemoteConsentQuestion question) =>
         LocalizationService.Format("RemotePromptTitle",
-            string.IsNullOrWhiteSpace(question.DeviceName) ? LocalizationService.Get("RemoteUnknownDevice") : question.DeviceName,
+            string.IsNullOrWhiteSpace(question.DeviceName)
+                ? LocalizationService.Get("RemoteUnknownDevice")
+                : VisibleText.Escape(question.DeviceName),
             LocalizationService.Get("ProductName"));
 
     /// <summary>

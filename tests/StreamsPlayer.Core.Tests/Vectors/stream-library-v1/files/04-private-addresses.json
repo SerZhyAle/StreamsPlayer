@@ -1,0 +1,85 @@
+{
+  "format": "sza-stream-library",
+  "version": {
+    "major": 1,
+    "minor": 0
+  },
+  "producer": "streams-win",
+  "producerVersion": "26.1214.1200",
+  "createdAt": "2026-12-14T12:00:00Z",
+  "privateAddressCount": 7,
+  "channels": [
+    {
+      "id": "10000000-0000-4000-8000-000000000021",
+      "url": "http://listener:not-a-real-password@radio.example.com/paid.mp3",
+      "title": "Login in the address",
+      "origin": "manual"
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000022",
+      "url": "https://cdn.example.com/live.m3u8?Token=not-a-real-token&quality=high",
+      "title": "Token in the query",
+      "origin": "imported"
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000023",
+      "url": "http://panel.example.net:8080/live/not-a-user/not-a-password/1001.ts",
+      "title": "Login in the path",
+      "origin": "imported"
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000024",
+      "url": "http://192.0.2.20:55272/b/not-a-real-token",
+      "title": "Shared film",
+      "origin": "imported",
+      "resource": {
+        "path": "/b/not-a-real-token",
+        "alternateUrls": [
+          "http://[2001:db8::20]:55272/b/not-a-real-token"
+        ],
+        "expiresAt": "2027-01-01T00:00:00Z",
+        "playlist": false,
+        "accessNote": "The PC is off."
+      }
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000025",
+      "url": "https://exchange.example.com/v2/b/not-a-real-broadcast/stream",
+      "title": "Broadcast by relay",
+      "origin": "imported",
+      "broadcast": {
+        "mode": "AUDIO_ONLY",
+        "sourceId": "example-device-2:screen"
+      }
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000026",
+      "url": "https://video.example.com/plain.m3u8",
+      "title": "Custom request headers",
+      "origin": "imported",
+      "httpUserAgent": "ExamplePlayer/1.0",
+      "httpReferrer": "https://www.example.com/member"
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000027",
+      "url": "https://radio.example.com/open.mp3?quality=high",
+      "title": "Nothing private",
+      "origin": "manual"
+    }
+  ],
+  "pins": [
+    {
+      "channel": "10000000-0000-4000-8000-000000000021"
+    },
+    {
+      "catalog": "https://tv.example.org/cinema.m3u8?key=public"
+    }
+  ],
+  "collections": [],
+  "hidden": [
+    {
+      "catalog": "https://old.example.net/member.mp3?password=not-a-real-password"
+    }
+  ],
+  "schedulePairings": []
+}

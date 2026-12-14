@@ -22,6 +22,7 @@ internal static class KitSettingsLibraryPage
                 BuildFiltersGroup(session),
                 BuildCatalogGroup(session),
                 BuildPlaylistsGroup(session),
+                BuildBackupGroup(session),
                 BuildTvScheduleGroup(session)
             ]
         };
@@ -183,6 +184,55 @@ internal static class KitSettingsLibraryPage
         return group;
     }
 
+    private static SettingGroup BuildBackupGroup(KitSettingsSession session)
+    {
+        var group = KitSettingsSession.Group(
+            "library.backup",
+            LocalizationService.Get("LibraryBackupTitle"),
+            ToolsActionRow(
+                session,
+                "library.backup-export",
+                "library.backup-export.run",
+                "LibraryBackupExport",
+                "LibraryBackupExportTip",
+                "LibraryBackupExportTip",
+                ToolsAction.ExportLibraryBackup,
+                glyph: "action.export",
+                helpAnchor: "e-export-backup",
+                keywords: [LocalizationService.Get("LibraryBackupTitle"), LocalizationService.Get("LibraryBackupExportTip")]),
+            ToolsActionRow(
+                session,
+                "library.backup-restore",
+                "library.backup-restore.run",
+                "LibraryBackupRestore",
+                "LibraryBackupRestoreTip",
+                "LibraryBackupRestoreTip",
+                ToolsAction.RestoreLibraryBackup,
+                glyph: "action.import",
+                helpAnchor: "e-restore-backup",
+                keywords: [LocalizationService.Get("LibraryBackupTitle"), LocalizationService.Get("LibraryBackupRestoreTip")]),
+            KitSettingsSession.InfoRow(
+                "library.backup-waiting",
+                LocalizationService.Get("LibraryBackupWaitingTitle"),
+                () => LocalizationService.Format("LibraryBackupWaitingStatus", session.MainWindow.WaitingCatalogReferenceCount),
+                tone: () => Tone.Info,
+                visibleWhen: () => session.MainWindow.WaitingCatalogReferenceCount > 0),
+            ToolsActionRow(
+                session,
+                "library.backup-clear-waiting",
+                "library.backup-clear-waiting.run",
+                "LibraryBackupClearWaiting",
+                "LibraryBackupClearWaitingTip",
+                "LibraryBackupClearWaitingTip",
+                ToolsAction.ClearWaitingCatalogReferences,
+                glyph: "action.delete",
+                rank: CommandRank.Destructive,
+                helpAnchor: "e-waiting-references",
+                visibleWhen: () => session.MainWindow.WaitingCatalogReferenceCount > 0));
+        group.Description = LocalizationService.Get("LibraryBackupHint");
+        return group;
+    }
+
     private static SettingGroup BuildTvScheduleGroup(KitSettingsSession session)
     {
         var group = KitSettingsSession.Group(
@@ -191,12 +241,13 @@ internal static class KitSettingsLibraryPage
             KitSettingsSession.TextRow(
                 "library.tv-address",
                 LocalizationService.Get("TvScheduleAddressName"),
-                description: null,
+                description: LocalizationService.Get("TvScheduleAddressesHint"),
                 () => session.TvScheduleAddress,
                 value => session.TvScheduleAddress = value,
                 ltrValue: true,
                 helpAnchor: "e-tv-address",
-                keywords: [LocalizationService.Get("TvScheduleHint")]),
+                keywords: [LocalizationService.Get("TvScheduleHint")],
+                lines: TvScheduleLimits.MaximumSources),
             KitSettingsSession.InfoRow(
                 "library.tv-status",
                 LocalizationService.Get("TvScheduleTitle"),

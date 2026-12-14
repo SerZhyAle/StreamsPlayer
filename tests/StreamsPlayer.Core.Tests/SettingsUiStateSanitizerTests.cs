@@ -63,4 +63,14 @@ public sealed class SettingsUiStateSanitizerTests
         Assert.Equal(state.Viewports, sanitized.Viewports);
         Assert.Equal(state.Window, sanitized.Window);
     }
+
+    [Fact]
+    public void TvScheduleAddressDraftTrimsValueAndTurnsWhitespaceToNull()
+    {
+        var blank = SettingsUiStateSanitizer.Sanitize(new SettingsUiState { TvScheduleAddressDraft = "   " });
+        Assert.Null(blank.TvScheduleAddressDraft);
+
+        var padded = SettingsUiStateSanitizer.Sanitize(new SettingsUiState { TvScheduleAddressDraft = "  https://epg.example/guide.xml  " });
+        Assert.Equal("https://epg.example/guide.xml", padded.TvScheduleAddressDraft);
+    }
 }

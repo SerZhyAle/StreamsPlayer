@@ -12,36 +12,38 @@ public partial class ExchangeFailureWindow : Window
     internal ExchangeFailureWindow(ExchangeFailureRow row)
     {
         _row = row;
-        InitializeComponent();
-        HappenedText.Text = LocalizationService.Get(row.MessageKey);
-        TryText.Text = row.Step is { } step ? LocalizationService.Get(ExchangeDiagnosisSteps.MessageKey(step)) : "";
-        TryText.Visibility = row.Step is null ? Visibility.Collapsed : Visibility.Visible;
-        CodeText.Text = LocalizationService.Format("ExchangeDiagnosisCodeLine", row.Code);
         HandlerBoundary.Record($"EXCHANGE FAILURE code={row.Code}");
     }
 
     public new bool? ShowDialog()
     {
-        var detail = _row.Step is { } step
-            ? LocalizationService.Get(ExchangeDiagnosisSteps.MessageKey(step))
-            : null;
-        var codeLine = LocalizationService.Format("ExchangeDiagnosisCodeLine", _row.Code);
-        var spec = new QuestionDialog(
-            "exchange-failure",
-            LocalizationService.Get("ExchangeTitle"),
-            LocalizationService.Get(_row.MessageKey))
+        try
         {
-            Detail = detail,
-            Details = () => [codeLine],
-            Width = DialogWidth.Medium,
-            Answers =
-            [
-                new DialogAnswer("close", LocalizationService.Get("Close"), AnswerRole.Cancel) { IsDefault = true }
-            ]
-        };
+            var detail = _row.Step is { } step
+                ? LocalizationService.Get(ExchangeDiagnosisSteps.MessageKey(step))
+                : null;
+            var codeLine = LocalizationService.Format("ExchangeDiagnosisCodeLine", _row.Code);
+            var spec = new QuestionDialog(
+                "exchange-failure",
+                LocalizationService.Get("ExchangeTitle"),
+                LocalizationService.Get(_row.MessageKey))
+            {
+                Detail = detail,
+                Details = () => [codeLine],
+                Width = DialogWidth.Medium,
+                Answers =
+                [
+                    new DialogAnswer("close", LocalizationService.Get("Close"), AnswerRole.Cancel) { IsDefault = true }
+                ]
+            };
 
-        KitDialogHelper.ShowDialog(Owner, spec);
-        return false;
+            KitDialogHelper.ShowDialog(Owner, spec);
+            return false;
+        }
+        finally
+        {
+            Close();
+        }
     }
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();

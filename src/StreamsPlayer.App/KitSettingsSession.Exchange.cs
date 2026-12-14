@@ -13,7 +13,7 @@ namespace StreamsPlayer.App;
 /// </summary>
 internal sealed partial class KitSettingsSession
 {
-    private readonly List<Action> _exchangeViewUpdaters = [];
+    private readonly Dictionary<string, Action> _exchangeViewUpdaters = new(StringComparer.Ordinal);
     private bool _exchangeBusy;
     private CancellationTokenSource? _exchangeCancellation;
     private ExchangeConnectionString? _importedExchange;
@@ -44,7 +44,7 @@ internal sealed partial class KitSettingsSession
     internal DriveSourceService Drive => ((App)Application.Current).Drive;
     internal static RemoteCommandTarget? RemoteTarget => ((App)Application.Current).RemoteTarget;
 
-    internal bool IsExchangeBusy => _exchangeBusy;
+    internal bool IsExchangeBusy => _exchangeBusy || IsActionRunning;
     internal bool IsExchangeConnecting => _exchangeCancellation is not null;
     internal bool CanCancelExchangeEnroll => _exchangeCancellation is { IsCancellationRequested: false };
     internal bool CanTrustExchangeServer => _importedExchange?.Fingerprint is null && Exchange.Account.Token is not null && Exchange.PresentedFingerprint is not null;
@@ -208,28 +208,40 @@ internal sealed partial class KitSettingsSession
         _exchangePageRefresh = refresh;
         return new ExchangeSubscription(() =>
         {
-            if (ReferenceEquals(_exchangePageRefresh, refresh))
+            if (!ReferenceEquals(_exchangePageRefresh, refresh))
             {
-                _exchangePageRefresh = null;
+                return;
             }
 
+            _exchangePageRefresh = null;
             _exchangeViewUpdaters.Clear();
             _exchangeSecretBox = null;
         });
     }
 
-    internal void RegisterExchangeViewUpdater(Action update)
+    internal void RegisterExchangeViewUpdater(string key, Action update)
     {
+        ArgumentException.ThrowIfNullOrEmpty(key);
         ArgumentNullException.ThrowIfNull(update);
-        _exchangeViewUpdaters.Add(update);
+        _exchangeViewUpdaters[key] = update;
         update();
+    }
+
+    internal void ClearExchangeGuestUpdaters()
+    {
+        foreach (var key in _exchangeViewUpdaters.Keys
+            .Where(key => key.StartsWith("exchange.guests.", StringComparison.Ordinal))
+            .ToArray())
+        {
+            _exchangeViewUpdaters.Remove(key);
+        }
     }
 
     internal void BindExchangeSecretBox(PasswordBox box)
     {
         ArgumentNullException.ThrowIfNull(box);
         _exchangeSecretBox = box;
-        RegisterExchangeViewUpdater(() => box.IsEnabled = !_exchangeBusy);
+        RegisterExchangeViewUpdater("exchange.secret", () => box.IsEnabled = !IsExchangeBusy);
         if (FocusExchangeSignIn || (Exchange.Account is { Token: null } && Exchange.HasAccount))
         {
             box.Loaded += (_, _) => TryFocusExchangeSecret();
@@ -260,6 +272,31 @@ internal sealed partial class KitSettingsSession
 
     private void OnExchangeServiceChanged() => NotifyExchangeChanged();
 
+    internal void RefreshExchangeViewUpdaters()
+    {
+        var window = ActiveWindow;
+        if (IsClosed || window is null || window.Dispatcher.HasShutdownStarted)
+        {
+            return;
+        }
+
+        if (!window.Dispatcher.CheckAccess())
+        {
+            window.Dispatcher.BeginInvoke(RefreshExchangeViewUpdaters);
+            return;
+        }
+
+        if (IsClosed)
+        {
+            return;
+        }
+
+        foreach (var update in _exchangeViewUpdaters.Values.ToArray())
+        {
+            update();
+        }
+    }
+
     internal void NotifyExchangeChanged()
     {
         var window = ActiveWindow;
@@ -279,9 +316,9 @@ internal sealed partial class KitSettingsSession
             return;
         }
 
-        for (var i = 0; i < _exchangeViewUpdaters.Count; i++)
+        foreach (var update in _exchangeViewUpdaters.Values.ToArray())
         {
-            _exchangeViewUpdaters[i]();
+            update();
         }
 
         RefreshStatusBand();

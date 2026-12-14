@@ -86,6 +86,53 @@ public sealed class StreamCatalogStore
     /// </summary>
     public bool HasStoredState => File.Exists(_statePath);
 
+    /// <summary>STRWIN-0402: true when the catalog state file could not be read or startup restore recovery failed.</summary>
+    public bool IsUnreadable => _stateUnreadable;
+
+    /// <summary>STRWIN-0402 / <c>STREAM-LIBRARY-BACKUP</c> rule 28: fail closed when startup recovery cannot finish.</summary>
+    public void MarkUnreadable() => _stateUnreadable = true;
+
+    /// <summary>
+    /// STRWIN-0402 / <c>STREAM-LIBRARY-BACKUP</c> rules 27-28: commits a restored catalog state and TV schedule
+    /// bindings together as one atomic transaction under this store's save gate.
+    /// </summary>
+    public async Task<CatalogState> CommitLibraryRestoreAsync(
+        CatalogState restoredState,
+        IReadOnlyList<TvScheduleBinding> restoredBindings,
+        TvScheduleStore scheduleStore,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(restoredState);
+        ArgumentNullException.ThrowIfNull(restoredBindings);
+        ArgumentNullException.ThrowIfNull(scheduleStore);
+
+        await _saveGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (_stateUnreadable || scheduleStore.IsBindingsUnreadable)
+            {
+                throw new IOException(UnreadableStateMessage);
+            }
+
+            var catalogBytes = SerializeState(restoredState);
+            var bindingsBytes = scheduleStore.SerializeBindings(restoredBindings);
+            await LibraryRestoreCommitter.CommitAsync(
+                _directory,
+                catalogBytes,
+                bindingsBytes,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+            RemoveUnreferencedFiles(restoredState);
+            return restoredState;
+        }
+        finally
+        {
+            _saveGate.Release();
+        }
+    }
+
+    internal byte[] SerializeState(CatalogState state) =>
+        JsonSerializer.SerializeToUtf8Bytes(state, _jsonOptions);
+
     public string? ResolveAtlasPath(CatalogState state, AtlasSlot slot = AtlasSlot.Catalog)
     {
         var fileName = FileNameOf(state, slot);

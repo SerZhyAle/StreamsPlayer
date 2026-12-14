@@ -243,4 +243,30 @@ public sealed class SettingsUiStateStoreTests
         Assert.False(new SettingsWindowRectangle(0, 0, 10, 5000).IsUsable);
         Assert.True(new SettingsWindowRectangle(-800, -100, 1280, 720).IsUsable);
     }
+
+    [Fact]
+    public async Task TvScheduleAddressDraftRoundTripsAndIsOmittedWhenNull()
+    {
+        var directory = TempDirectory();
+        try
+        {
+            var store = new SettingsUiStateStore(directory);
+            Assert.True(await store.SaveAsync(new SettingsUiState
+            {
+                TvScheduleAddressDraft = "https://guide.example/xmltv.xml"
+            }));
+
+            var loaded = await new SettingsUiStateStore(directory).LoadAsync();
+            Assert.Equal("https://guide.example/xmltv.xml", loaded.TvScheduleAddressDraft);
+
+            Assert.True(await store.SaveAsync(new SettingsUiState { TvScheduleAddressDraft = null }));
+            var json = await File.ReadAllTextAsync(store.FilePath);
+            Assert.DoesNotContain("tvScheduleAddressDraft", json, StringComparison.OrdinalIgnoreCase);
+            Assert.Null((await new SettingsUiStateStore(directory).LoadAsync()).TvScheduleAddressDraft);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
 }

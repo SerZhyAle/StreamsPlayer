@@ -147,6 +147,18 @@
       "next": "The My broadcasts window opens, and this window stays usable."
     },
     {
+      "id": "tv-guide",
+      "nameKey": "TvGuideTitle",
+      "control": "TvGuideButton",
+      "one": "Opens the searchable 36-hour TV guide from the schedule stored on this computer.",
+      "full": [
+        "Appears on the toolbar once a TV schedule is loaded; you can also open the guide from a TV channel's {@more} menu or from the Actions menu inside a video window.",
+        "Shows upcoming programmes for the next 36 hours for the selected channel with a one-click switch to all pinned channels, a search box to filter programmes by title, and a **Watch channel** button. If no schedule is loaded yet, the window explains why and offers a direct button to TV schedule settings."
+      ],
+      "next": "The TV guide window opens beside this window.",
+      "tip": "Nothing is ever downloaded automatically: programmes come solely from the XMLTV sources you downloaded in Settings."
+    },
+    {
       "id": "settings",
       "nameKey": "Settings",
       "control": "SettingsButton",
@@ -369,6 +381,7 @@
       "one": "Opens the menu of everything else you can do with this channel.",
       "full": [
         "The menu holds: **Open** (the same as play); **Open fullscreen** and **Open in new window** (video and RTSP only); **Create desktop shortcut**; **Copy PowerShell launch command**; **Copy share text**; **Edit**; **About channel**; **Pin** or **Unpin**; **Add to collection**, with your collections to tick, a field for a new one and **Manage collections..**; and **TV schedule channel..**, which lets you choose by hand which TV schedule channel belongs to this one, when a TV schedule is loaded.",
+        "In the channel editor, open **Advanced** to set the TV guide ID, browser identity (User-Agent) or referring page (Referer). The two headers are used when playing that HTTP(S) channel.",
         "**Copy share text** puts the channel on the clipboard as plain text that another person can add with **Paste channel**; if the address contains a password or a token, the app warns you first. **Edit** opens the Add stream window for this channel, and editing a catalog channel makes it yours, so a later import does not overwrite your changes. **About channel** shows what the app knows about it."
       ],
       "tip": "On a tile of the smallest size this button appears when you point at the tile or select it."

@@ -4,6 +4,7 @@ using System.Net.NetworkInformation;
 using System.Text;
 using System.Windows;
 using Microsoft.Win32;
+using Sza.UiKit.Model;
 using StreamsPlayer.Core;
 
 namespace StreamsPlayer.App;
@@ -30,7 +31,10 @@ public enum ToolsAction
     InstallVideoComponents,
     RemoveVideoComponents,
     DownloadTvSchedule,
-    RemoveTvSchedule
+    RemoveTvSchedule,
+    ExportLibraryBackup,
+    RestoreLibraryBackup,
+    ClearWaitingCatalogReferences
 }
 
 // SP-0016: M3U import/export portability. Import is additive and atomic - it only ever inserts Imported rows
@@ -97,6 +101,15 @@ public partial class MainWindow
                     break;
                 case ToolsAction.RemoveTvSchedule:
                     await RemoveTvScheduleAsync(owner);
+                    break;
+                case ToolsAction.ExportLibraryBackup:
+                    await ExportLibraryBackupAsync(owner);
+                    break;
+                case ToolsAction.RestoreLibraryBackup:
+                    await RestoreLibraryBackupAsync(owner);
+                    break;
+                case ToolsAction.ClearWaitingCatalogReferences:
+                    await ClearWaitingCatalogReferencesAsync(owner);
                     break;
             }
         }
@@ -264,10 +277,10 @@ public partial class MainWindow
             return;
         }
 
-        await ApplyImportAsync(preview);
+        await ApplyImportAsync(preview, window.CreateGroupCollections);
     }
 
-    private async Task ApplyImportAsync(M3uImportPreview preview)
+    private async Task ApplyImportAsync(M3uImportPreview preview, bool createGroupCollections)
     {
         var now = DateTimeOffset.UtcNow;
         var nextOrder = _state.Channels.Count == 0 ? 0 : _state.Channels.Max(channel => channel.SortIndex) + 1;
@@ -279,16 +292,29 @@ public partial class MainWindow
             MediaKind = entry.MediaKind,
             SourceOrigin = SourceOrigin.Imported,
             SortIndex = nextOrder + offset,
-            AddedAt = now
+            AddedAt = now,
+            Category = entry.Category,
+            TvgId = entry.TvgId,
+            HttpHeaders = entry.HttpHeaders
         }).ToList();
 
         // SP-0184 A11-3: an unsaved import is not reported as one - the failed-save status stays on the line.
-        if (!await TryPersistAsync(state => state with { Channels = [.. state.Channels, .. additions] }))
+        if (!await TryPersistAsync(state => state with
+        {
+            Channels = [.. state.Channels, .. additions],
+            Collections = createGroupCollections
+                ? ChannelCollections.AddPlaylistGroups(state.Collections, additions)
+                : state.Collections
+        }))
         {
             return;
         }
 
         _log.Event("IMPORT APPLY", $"count={additions.Count}");
+        if (createGroupCollections)
+        {
+            PopulateCollectionFilter();
+        }
         PopulateFacets();
         ApplyFilter();
         SetStatus("ImportResult", additions.Count);
@@ -356,8 +382,9 @@ public partial class MainWindow
                             TargetOrigin: SourceOrigin.LocalCatalog,
                             ReplacesAtlas: bankCarriedAtlas),
                         channelsWithUserData: UserAuthoredChannels.Identify(state));
-                    return FaviconAtlasReferences.ReleaseUnreferenced(
+                    var nextState = FaviconAtlasReferences.ReleaseUnreferenced(
                         state with { Channels = merge.Channels.ToList() }, AtlasSlot.Imported);
+                    return LibraryBackupRestorer.SettlePendingCatalogState(nextState);
                 },
                 (state, cancellationToken) => store.SaveAsync(
                     state,
@@ -385,6 +412,7 @@ public partial class MainWindow
                 $"retired={merge.Retired}");
 
             await PruneCollectionsAsync();
+            await SettleTvScheduleBindingsAfterBankAsync();
             PopulateFacets();
             ApplyFilter();
             SetStatus("ImportCatalogResult", merge.Added, merge.Updated, merge.Removed);
@@ -464,6 +492,31 @@ public partial class MainWindow
             }
         }
 
+        var includeHttpHeaders = false;
+        if (rows.Any(channel => StreamHttpHeaders.ForChannel(channel) is not null))
+        {
+            var options = new QuestionDialog("playlist-export-options", LocalizationService.Get("ExportListPlain"),
+                LocalizationService.Get("PlaylistExportHeaderWarning"))
+            {
+                HelpSurface = "settings",
+                HelpAnchor = pinnedOnly ? "e-export-pinned" : "e-export-all",
+                Severity = Tone.Warning,
+                Option = new DialogOption(LocalizationService.Get("PlaylistIncludeHeaders")),
+                Answers =
+                [
+                    new DialogAnswer("cancel", LocalizationService.Get("Cancel"), AnswerRole.Cancel),
+                    new DialogAnswer("continue", LocalizationService.Get("Save"), AnswerRole.Affirmative) { IsDefault = true }
+                ]
+            };
+            var outcome = KitDialogHelper.ShowDialog(owner, options);
+            if (!outcome.IsAffirmative)
+            {
+                return;
+            }
+
+            includeHttpHeaders = outcome.OptionChecked;
+        }
+
         var dialog = new SaveFileDialog
         {
             Filter = LocalizationService.Get("ImportFileFilter"),
@@ -479,7 +532,7 @@ public partial class MainWindow
         try
         {
             // SP-0177: written beside the target and moved into place, so a failure keeps the previous export.
-            await M3uPlaylistFile.WriteAsync(dialog.FileName, rows);
+            await M3uPlaylistFile.WriteAsync(dialog.FileName, rows, includeHttpHeaders: includeHttpHeaders);
             _log.Event("EXPORT", $"count={rows.Count}", $"pinnedOnly={pinnedOnly}");
             SetStatus("ExportResult", rows.Count);
         }

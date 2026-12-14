@@ -38,6 +38,10 @@ public sealed record SettingsUiState
 
     /// <summary>The window's last normal rectangle, or null when it was never remembered.</summary>
     public SettingsWindowRectangle? Window { get; init; }
+
+    /// <summary>Unsaved TV schedule address entered in Settings before a download succeeds.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? TvScheduleAddressDraft { get; init; }
 }
 
 /// <summary>A viewport anchor: the topmost visible group's stable ID and the offset into that group.</summary>

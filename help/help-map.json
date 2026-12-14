@@ -39,6 +39,8 @@
 
     { "id": "import-url", "name": "Import from URL", "nameKey": "ImportFromUrlTitle", "form": "inherit", "parent": "main", "class": "ImportUrlWindow",
       "reason": "A one-field dialog opened from the Operations menu of the main window; the main page explains importing in its own entry." },
+    { "id": "tv-guide", "name": "TV guide", "nameKey": "TvGuideTitle", "form": "inherit", "parent": "main", "anchor": "e-tv-guide", "class": "TvGuideWindow",
+      "reason": "Opened from the main toolbar, channel menu or video player actions menu; the TV guide entry of the main window page explains the 36-hour viewer, search, pinned switch and empty state." },
     { "id": "exchange-password", "name": "Change the account password", "nameKey": "ExchangePasswordTitle", "form": "inherit", "parent": "settings", "anchor": "exchange", "class": "ExchangePasswordWindow",
       "reason": "Opened from the exchange account section of Settings, Exchange server; that section of the Settings page explains the account and its password." },
     { "id": "exchange-camera-scan", "name": "Scan the connection QR", "nameKey": "ExchangeCameraTitle", "form": "inherit", "parent": "settings", "anchor": "exchange", "class": "ExchangeCameraScanWindow",

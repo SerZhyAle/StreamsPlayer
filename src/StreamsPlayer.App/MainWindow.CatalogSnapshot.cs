@@ -163,6 +163,7 @@ public partial class MainWindow
             }
             _log.Event("CATALOG SNAPSHOT", $"added={result.Added}", $"updated={result.Updated}",
                 $"date={result.SourceDate:yyyy-MM-dd}");
+            await SettleTvScheduleBindingsAfterBankAsync();
             PopulateFacets();
             ApplyFilter();
             // Carries the snapshot's date and the fact that no download has happened, so the outcome

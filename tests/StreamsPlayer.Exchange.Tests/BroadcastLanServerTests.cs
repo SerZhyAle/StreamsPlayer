@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
@@ -203,6 +205,81 @@ public sealed class BroadcastLanServerTests
         await server.StopAsync();
         Assert.Equal("0", await ReadLine(stream));
     }
+
+    [Fact]
+    public async Task ConcurrentLanAdmissionNeverExceedsMaxListenersAndSettlesCount()
+    {
+        var port = FreePort();
+        await using var server = new BroadcastLanServer(new BroadcastLanServerOptions(
+            "Test broadcast", 128, MaxListeners: 2, ["/live-audio.aac"], "audio/aac", IsVideo: false));
+        var observedCounts = new ConcurrentQueue<int>();
+        var currentCount = 0;
+        server.LanListenerCountChanged += count =>
+        {
+            Volatile.Write(ref currentCount, count);
+            observedCounts.Enqueue(count);
+        };
+        server.StartLoopbackCountedForTest(port);
+
+        var clients = new ConcurrentBag<TcpClient>();
+        try
+        {
+            var tasks = Enumerable.Range(0, 8).Select(async _ =>
+            {
+                var client = new TcpClient();
+                clients.Add(client);
+                await client.ConnectAsync(IPAddress.Loopback, port);
+                var stream = client.GetStream();
+                await stream.WriteAsync(Encoding.UTF8.GetBytes("GET /live-audio.aac HTTP/1.1\r\nHost: localhost\r\n\r\n"));
+                return await ReadUntil(stream, "\r\n\r\n");
+            });
+
+            var heads = await Task.WhenAll(tasks);
+            Assert.Equal(2, heads.Count(head => head.StartsWith("HTTP/1.1 200 OK\r\n", StringComparison.Ordinal)));
+            Assert.Equal(6, heads.Count(head => head.StartsWith("HTTP/1.1 503 Service Unavailable\r\n", StringComparison.Ordinal)));
+            Assert.All(observedCounts, count => Assert.InRange(count, 0, 2));
+        }
+        finally
+        {
+            foreach (var client in clients)
+            {
+                client.Dispose();
+            }
+        }
+
+        // Wait for the remaining live sessions to notice socket close and drop the count back to zero.
+        var deadline = Stopwatch.StartNew();
+        while (Volatile.Read(ref currentCount) != 0 && deadline.Elapsed < TimeSpan.FromSeconds(5))
+        {
+            await Task.Delay(20);
+        }
+
+        Assert.Equal(0, Volatile.Read(ref currentCount));
+    }
+
+    [Fact]
+    public async Task StopAsyncDoesNotWaitForIdleOrPartialRequestClients()
+    {
+        var port = FreePort();
+        var server = new BroadcastLanServer(new BroadcastLanServerOptions(
+            "Test broadcast", 128, 0, ["/live-audio.aac"], "audio/aac", IsVideo: false));
+        server.Start(null, port);
+
+        using var idle = new TcpClient();
+        await idle.ConnectAsync(IPAddress.Loopback, port);
+        using var partial = new TcpClient();
+        await partial.ConnectAsync(IPAddress.Loopback, port);
+        await partial.GetStream().WriteAsync(Encoding.UTF8.GetBytes("GET /live-audio.aac"));
+
+        await Task.Delay(50);
+
+        var elapsed = Stopwatch.StartNew();
+        await server.StopAsync();
+        elapsed.Stop();
+
+        Assert.True(elapsed.Elapsed < TimeSpan.FromSeconds(2), $"StopAsync waited {elapsed.Elapsed.TotalMilliseconds:F0} ms");
+    }
+
     private static async Task<string> ReadLine(Stream stream)
     {
         var builder = new StringBuilder();

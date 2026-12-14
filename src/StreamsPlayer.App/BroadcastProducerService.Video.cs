@@ -64,29 +64,53 @@ internal sealed partial class BroadcastProducerService
                 encoder = await Task.Run(() => new WindowsAacEncoder(settings.SampleRate, channels, settings.BitrateKbps)).ConfigureAwait(false);
         }
         catch (InvalidOperationException) { return FailStart(source, "BroadcastEncoderMissing"); }
-        var video = new WindowsVideoBroadcast(monitor, camera?.Id, companion is not null);
-        var token = ExchangeProtocol.NewDeviceId();
-        var title = LocalizationService.Format("BroadcastSourceDevice", TitleOf(source), monitor?.Name ?? camera!.Name);
-        var lan = new BroadcastLanServer(new(title, settings.BitrateKbps, settings.MaxListeners,
-            [BroadcastDescriptorWriter.LanPath(source, token)], BroadcastDescriptorWriter.VideoContentType, true));
-        try { lan.Start(lanAddress, port); LogBinds(source, lanAddress, port); }
-        catch (SocketException)
+        WindowsVideoBroadcast? video = null;
+        BroadcastLanServer? lan = null;
+        BroadcastRunningSource? state = null;
+        var registered = false;
+        try
         {
-            await lan.StopAsync().ConfigureAwait(false);
-            await video.DisposeAsync().ConfigureAwait(false);
-            encoder?.Dispose();
-            return FailStart(source, "BroadcastPortTaken");
+            video = new WindowsVideoBroadcast(monitor, camera?.Id, companion is not null);
+            var token = ExchangeProtocol.NewDeviceId();
+            var title = LocalizationService.Format("BroadcastSourceDevice", TitleOf(source), monitor?.Name ?? camera!.Name);
+            lan = new BroadcastLanServer(new(title, settings.BitrateKbps, settings.MaxListeners,
+                [BroadcastDescriptorWriter.LanPath(source, token)], BroadcastDescriptorWriter.VideoContentType, true));
+            try { lan.Start(lanAddress, port); LogBinds(source, lanAddress, port); }
+            catch (SocketException)
+            {
+                return FailStart(source, "BroadcastPortTaken");
+            }
+            state = new BroadcastRunningSource
+            {
+                Source = source, BroadcastId = ExchangeProtocol.NewDeviceId(), Title = title, StartedAt = DateTimeOffset.Now,
+                Encoder = encoder, Video = video, OpaqueToken = token, AudioSource = companion,
+                Capture = companion is null ? null : new WindowsAudioCapture(companion == BroadcastSource.SystemSound,
+                    companion == BroadcastSource.Microphone ? settings.MicrophoneDeviceId : null, settings.SampleRate, channels),
+                Frames = new AdtsFrameStream(), SampleRate = settings.SampleRate, Channels = channels, AudioBitrate = settings.BitrateKbps,
+                LanServer = lan, LanAddress = lanAddress, LocalPort = port, FormatHeader = video.Header
+            };
+            lock (_gate)
+            {
+                _running[source] = state;
+                registered = true;
+            }
         }
-        var state = new BroadcastRunningSource
+        finally
         {
-            Source = source, BroadcastId = ExchangeProtocol.NewDeviceId(), Title = title, StartedAt = DateTimeOffset.Now,
-            Encoder = encoder, Video = video, OpaqueToken = token, AudioSource = companion,
-            Capture = companion is null ? null : new WindowsAudioCapture(companion == BroadcastSource.SystemSound,
-                companion == BroadcastSource.Microphone ? settings.MicrophoneDeviceId : null, settings.SampleRate, channels),
-            Frames = new AdtsFrameStream(), SampleRate = settings.SampleRate, Channels = channels, AudioBitrate = settings.BitrateKbps,
-            LanServer = lan, LanAddress = lanAddress, LocalPort = port, FormatHeader = video.Header
-        };
-        lock (_gate) _running[source] = state;
+            if (!registered)
+            {
+                try { state?.Capture?.Dispose(); }
+                finally
+                {
+                    try { if (lan is not null) await lan.StopAsync().ConfigureAwait(false); }
+                    finally
+                    {
+                        try { if (video is not null) await video.DisposeAsync().ConfigureAwait(false); }
+                        finally { encoder?.Dispose(); }
+                    }
+                }
+            }
+        }
         state.LinkPair = NewLinkPair(out var generatedLink);
         state.LinkIsGenerated = generatedLink;
         await ApplyProtectionAsync(state).ConfigureAwait(false);
@@ -112,12 +136,13 @@ internal sealed partial class BroadcastProducerService
         // S17-1: the worker hands its exception to StartAsync, so the filter covers all of IsCaptureFailure (permission refusals too).
         // SP-0252: the wait ends on the person's cancel; the worker that opens the device is torn down with the source.
         try { await video.StartAsync().WaitAsync(cancel).ConfigureAwait(false); }
-        catch (Exception exception) when (!cancel.IsCancellationRequested && (exception is TimeoutException or OperationCanceledException
-            || WindowsVideoBroadcast.IsCaptureFailure(exception)))
+        catch (OperationCanceledException) when (cancel.IsCancellationRequested) { throw; }
+        catch (Exception exception)
         {
             await StopCoreAsync(source).ConfigureAwait(false);
-            Diagnose(source, "capture-unavailable", "code=" + CaptureFailureKey(WindowsVideoBroadcast.Failure(exception)));
-            return FailStart(source, CaptureFailureKey(WindowsVideoBroadcast.Failure(exception)));
+            var key = CaptureFailureKey(WindowsVideoBroadcast.Failure(exception));
+            Diagnose(source, "capture-unavailable", "code=" + key);
+            return FailStart(source, key);
         }
         Diagnose(source, "capture-opened");
         state.AudioTime100ns = video.CurrentTime100ns;

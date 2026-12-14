@@ -9,6 +9,9 @@ public enum PlayerKey
     M,
     A,
     R,
+    V,
+    D,
+    I,
     Up,
     Down,
     Escape
@@ -35,7 +38,10 @@ public enum PlayerKeyCommand
     ToggleMute,
     VolumeUp,
     VolumeDown,
-    OpenAudioTracks
+    OpenAudioTracks,
+    CycleAspectRatio,
+    ToggleDeinterlace,
+    ToggleStreamStats
 }
 
 /// <summary>One key press, reduced to the facts the decision needs.</summary>
@@ -85,6 +91,9 @@ public static class PlayerKeys
             PlayerKey.R when bare => PlayerKeyCommand.ToggleRecording,
             PlayerKey.M when bare => PlayerKeyCommand.ToggleMute,
             PlayerKey.A when bare => PlayerKeyCommand.OpenAudioTracks,
+            PlayerKey.V when bare => PlayerKeyCommand.CycleAspectRatio,
+            PlayerKey.D when bare => PlayerKeyCommand.ToggleDeinterlace,
+            PlayerKey.I when bare => PlayerKeyCommand.ToggleStreamStats,
             PlayerKey.Up when ctrlOnly => PlayerKeyCommand.VolumeUp,
             PlayerKey.Down when ctrlOnly => PlayerKeyCommand.VolumeDown,
             PlayerKey.Escape when input.Fullscreen => PlayerKeyCommand.ExitFullscreen,

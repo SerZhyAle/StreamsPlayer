@@ -32,10 +32,11 @@ internal sealed class KitSettingsLook
     internal static readonly object BesideCaption = new();
 
     private readonly KitWindow _window;
+    private bool _detached;
 
     private KitSettingsLook(KitWindow window) => _window = window;
 
-    internal static void Attach(KitWindow window)
+    internal static IDisposable Attach(KitWindow window)
     {
         ArgumentNullException.ThrowIfNull(window);
 
@@ -49,14 +50,30 @@ internal sealed class KitSettingsLook
         var look = new KitSettingsLook(window);
         window.LayoutUpdated += look.OnLayoutUpdated;
         window.Closed += look.OnClosed;
+        return new Attachment(look.Detach);
     }
 
     private void OnLayoutUpdated(object? sender, EventArgs e) => Visit(_window);
 
-    private void OnClosed(object? sender, EventArgs e)
+    private void OnClosed(object? sender, EventArgs e) => Detach();
+
+    private void Detach()
     {
+        if (_detached)
+        {
+            return;
+        }
+
+        _detached = true;
         _window.LayoutUpdated -= OnLayoutUpdated;
         _window.Closed -= OnClosed;
+    }
+
+    private sealed class Attachment(Action detach) : IDisposable
+    {
+        private Action? _detach = detach;
+
+        public void Dispose() => Interlocked.Exchange(ref _detach, null)?.Invoke();
     }
 
     private static void Visit(DependencyObject node)

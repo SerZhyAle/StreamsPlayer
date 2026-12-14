@@ -51,6 +51,8 @@ public partial class PlayerWindow
     /// <summary>The engine's file check lists a staging directory on the UI thread; the stats tick does it every 2 s, so this is gentle.</summary>
     private static readonly TimeSpan RecordingConfirmPoll = TimeSpan.FromMilliseconds(250);
 
+    private bool _suppressVolumeSave;
+
     /// <summary>The folder this window's recording writes into, or <see langword="null"/> when it records nothing or is finishing.</summary>
     internal string? RecordingFolderForCommand =>
         _recordingSession is { } session && !_recordingEnding ? session.Target.Folder : null;
@@ -116,6 +118,7 @@ public partial class PlayerWindow
     /// <summary>The state <c>playback status</c> reports for this window.</summary>
     internal string CommandState =>
         _failureShown ? AppPlaybackState.Failed
+        : _sleepTimerStopped ? AppPlaybackState.Paused
         : _reachedLive && !_buffering && !_isStalled ? AppPlaybackState.Playing
         : AppPlaybackState.Buffering;
 
@@ -126,16 +129,34 @@ public partial class PlayerWindow
     internal bool IsRecordingForCommand => _recordingSession is not null;
 
     /// <summary>
-    /// Applies a level and the final mute state. The slider carries the level to the engine (and schedules the same
-    /// save the window always makes); the mute state is asserted after it, because moving the slider above zero
-    /// unmutes by itself and a command that said "muted" must stay muted.
+    /// Applies a level and the final mute state. The slider carries the level to the engine (and schedules the
+    /// preference save unless <paramref name="persist"/> is false); the mute state is asserted after it, because
+    /// moving the slider above zero unmutes by itself and a command that said "muted" must stay muted.
     /// </summary>
-    internal void ApplyVolumeFromCommand(int level, bool muted)
+    internal void ApplyVolumeFromCommand(int level, bool muted, bool persist = true)
     {
-        VolumeSlider.Value = level;
-        _isMuted = muted;
-        _backend.Mute = muted;
-        UpdateMuteButton();
+        var clamped = Math.Clamp(level, 0, 100);
+        if (!persist)
+        {
+            _volumeSaveTimer.Stop();
+            _suppressVolumeSave = true;
+        }
+
+        try
+        {
+            VolumeSlider.Value = clamped;
+            _backend.Volume = clamped;
+            _isMuted = muted;
+            _backend.Mute = muted;
+            UpdateMuteButton();
+        }
+        finally
+        {
+            if (!persist)
+            {
+                _suppressVolumeSave = false;
+            }
+        }
     }
 
     /// <summary>STRWIN-0342, <c>window set --id</c>: full screen holds the window maximized, so it is left first.</summary>

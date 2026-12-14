@@ -65,6 +65,7 @@ public partial class MainWindow
         }
 
         ForgetRow(channel.Id);
+        TryForgetBroadcastPassword(channel.Id);
         _log.Event("CHANNEL DELETE", $"url={channel.Url}");
         PopulateFacets();
         ApplyFilter();
@@ -83,6 +84,7 @@ public partial class MainWindow
         var rows = _state.Channels
             .Where(channel => IsHiddenBySet(hiddenIdentities, channel))
             .Select(channel => new HiddenChannelView(
+                channel.Id,
                 StreamTitleFormatter.Display(channel.Title),
                 CatalogUrlIdentity.Redact(channel.Url),
                 channel.Url))
@@ -93,19 +95,20 @@ public partial class MainWindow
     }
 
     /// <summary>Restore a hidden catalog channel. Only the hidden set changes; the channel record is untouched.</summary>
-    private async Task UnhideAsync(string url)
+    private async Task<bool> UnhideAsync(string url)
     {
         if (!await TryPersistAsync(state => state with
             {
                 HiddenCatalogUrls = state.HiddenCatalogUrls.Where(hidden => !CatalogUrlIdentity.SameIdentity(hidden, url)).ToList()
             }))
         {
-            return;
+            return false;
         }
 
         _log.Event("CHANNEL UNHIDE", $"url={url}");
         PopulateFacets();
         ApplyFilter();
+        return true;
     }
 
     /// <summary>

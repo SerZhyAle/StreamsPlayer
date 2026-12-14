@@ -213,3 +213,28 @@ it:RemoteStateVolume      # "Volume" is Italian; only the percentage follows.
 pt:RemoteGroupTerminal    # "Terminal" is Portuguese.
 pt:RemoteDoVolume         # "Volume" is Portuguese.
 pt:RemoteStateVolume      # "Volume" is Portuguese; only the percentage follows.
+
+# STRWIN-0385 (S07-7): Sza.UiKit strings identical to English as standard loanwords.
+de:KitOk                  # "OK" is the standard German button label.
+es:KitOk                  # "OK" is the standard Spanish button label.
+fr:KitOk                  # "OK" is the standard French button label.
+it:KitOk                  # "OK" is the standard Italian button label.
+pt:KitOk                  # "OK" is the standard Portuguese button label.
+de:KitFilter              # "Filter" is the ordinary German word.
+de:KitOptionalStep        # "Optional" is the ordinary German word.
+
+# STRWIN-0402: library backup preview labels identical to English as established glossary terms.
+fr:LibraryBackupCountCollections # Plural of the French glossary term for collection (same as fr:CollectionManageTitle).
+
+# STRWIN-0401: video picture controls and stats units identical to English as standard technical terms or SI symbols.
+de:PlayerDeinterlaceAuto # "Auto" is the usual German abbreviation for automatic (same as de:MediaKindAuto).
+es:PlayerDeinterlaceAuto # "Auto" is the usual Spanish abbreviation for automatic (same as es:MediaKindAuto).
+fr:PlayerDeinterlaceAuto # "Auto" is the usual French abbreviation for automatique (same as fr:MediaKindAuto).
+it:PlayerDeinterlaceAuto # "Auto" is the usual Italian abbreviation for automatic (same as it:MediaKindAuto).
+it:PlayerStatsBuffer     # "Buffer" is the standard Italian media term (matching it:Buffering).
+pt:PlayerStatsBuffer     # "Buffer" is the standard Brazilian Portuguese media term.
+de:PlayerStatsSeconds    # SI symbol "s" for seconds (matching de:PlayingLive).
+es:PlayerStatsSeconds    # SI symbol "s" for seconds (matching es:PlayingLive).
+fr:PlayerStatsSeconds    # SI symbol "s" for seconds (matching fr:PlayingLive).
+it:PlayerStatsSeconds    # SI symbol "s" for seconds (matching it:PlayingLive).
+pt:PlayerStatsSeconds    # SI symbol "s" for seconds (matching pt:PlayingLive).

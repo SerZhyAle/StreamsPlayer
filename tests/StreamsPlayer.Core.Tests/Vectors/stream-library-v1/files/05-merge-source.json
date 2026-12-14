@@ -1,0 +1,147 @@
+{
+  "format": "sza-stream-library",
+  "version": {
+    "major": 1,
+    "minor": 0
+  },
+  "producer": "streams-win",
+  "producerVersion": "26.1214.1200",
+  "createdAt": "2026-12-14T12:00:00Z",
+  "privateAddressCount": 0,
+  "channels": [
+    {
+      "id": "10000000-0000-4000-8000-000000000031",
+      "url": "HTTP://Stream.Example.com:80/shared.mp3",
+      "title": "Title in the file",
+      "origin": "manual",
+      "category": "Music"
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000032",
+      "url": "https://radio.example.org/jazz.mp3",
+      "title": "My jazz",
+      "origin": "manual"
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000033",
+      "url": "https://radio.example.org/talk.mp3",
+      "title": "My talk",
+      "origin": "manual"
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000034",
+      "url": "http://radio.example.org/town.aac",
+      "title": "Town by http",
+      "origin": "localCatalog"
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000042",
+      "url": "https://new.example.com/one.mp3",
+      "title": "Its id is taken here",
+      "origin": "imported"
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000036",
+      "url": "https://new.example.com/two.mp3",
+      "title": "New one",
+      "origin": "imported"
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000037",
+      "url": "http://192.0.2.99:8080/live-audio.aac",
+      "title": "Phone, new address",
+      "origin": "imported",
+      "broadcast": {
+        "mode": "AUDIO_ONLY",
+        "sourceId": "example-device-1:microphone"
+      }
+    }
+  ],
+  "pins": [
+    {
+      "channel": "10000000-0000-4000-8000-000000000036"
+    },
+    {
+      "channel": "10000000-0000-4000-8000-000000000031"
+    },
+    {
+      "catalog": "https://gone.example.org/later.mp3"
+    }
+  ],
+  "collections": [
+    {
+      "id": "20000000-0000-4000-8000-000000000011",
+      "name": "Name in the file",
+      "members": [
+        {
+          "channel": "10000000-0000-4000-8000-000000000036"
+        },
+        {
+          "channel": "10000000-0000-4000-8000-000000000031"
+        },
+        {
+          "channel": "10000000-0000-4000-8000-000000000034"
+        }
+      ]
+    },
+    {
+      "id": "20000000-0000-4000-8000-000000000012",
+      "name": "EVENING",
+      "members": [
+        {
+          "channel": "10000000-0000-4000-8000-000000000042"
+        },
+        {
+          "channel": "10000000-0000-4000-8000-000000000033"
+        }
+      ]
+    },
+    {
+      "id": "20000000-0000-4000-8000-000000000013",
+      "name": "Only in the file",
+      "members": [
+        {
+          "catalog": "http://radio.example.org/folk.mp3"
+        },
+        {
+          "channel": "10000000-0000-4000-8000-000000000032"
+        }
+      ]
+    }
+  ],
+  "hidden": [
+    {
+      "catalog": "https://radio.example.org/classic.mp3"
+    },
+    {
+      "catalog": "http://radio.example.org/folk.mp3"
+    }
+  ],
+  "schedulePairings": [
+    {
+      "channel": "10000000-0000-4000-8000-000000000031",
+      "scheduleChannelId": "from.file"
+    },
+    {
+      "channel": "10000000-0000-4000-8000-000000000036",
+      "scheduleChannelId": "new.example"
+    },
+    {
+      "channel": "10000000-0000-4000-8000-000000000037",
+      "scheduleChannelId": null
+    }
+  ],
+  "preferences": {
+    "appearance": {
+      "theme": "Light",
+      "tileSize": "Large"
+    },
+    "playback": {
+      "videoVolume": 80,
+      "videoMuted": false
+    },
+    "interface": {
+      "language": "German"
+    }
+  }
+}

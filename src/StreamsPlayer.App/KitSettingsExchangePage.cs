@@ -167,7 +167,9 @@ internal static partial class KitSettingsExchangePage
                 session.SetExchangeEnabledAsync,
                 helpAnchor: "e-exchange-enabled",
                 enabledWhen: () => !session.IsExchangeBusy && session.Exchange.Account.Token is not null,
-                disabledReason: () => LocalizationService.Get("ExchangeNeedsSignIn")),
+                disabledReason: () => session.IsExchangeBusy
+                    ? LocalizationService.Get("ExchangeBusy")
+                    : LocalizationService.Get("ExchangeNeedsSignIn")),
             session.AsyncBoolRow(
                 "exchange.auto-accept",
                 LocalizationService.Get("ExchangeAutoAcceptCasts"),
@@ -176,7 +178,9 @@ internal static partial class KitSettingsExchangePage
                 session.SetExchangeAutoAcceptCastsAsync,
                 helpAnchor: "e-exchange-auto-accept",
                 enabledWhen: () => !session.IsExchangeBusy && session.Exchange.Account.Token is not null,
-                disabledReason: () => LocalizationService.Get("ExchangeNeedsSignIn")),
+                disabledReason: () => session.IsExchangeBusy
+                    ? LocalizationService.Get("ExchangeBusy")
+                    : LocalizationService.Get("ExchangeNeedsSignIn")),
             KitSettingsSession.ActionRow(
                 "exchange.trust",
                 LocalizationService.Get("ExchangeTrust"),
@@ -187,6 +191,7 @@ internal static partial class KitSettingsExchangePage
                         LocalizationService.Get("ExchangeTrust"),
                         _ => session.AcceptExchangeTrustAsync(),
                         glyph: "action.confirm",
+                        canRun: _ => !session.IsExchangeBusy,
                         helpAnchor: "e-exchange-trust")
                 ],
                 helpAnchor: "e-exchange-trust",
@@ -244,7 +249,7 @@ internal static partial class KitSettingsExchangePage
                 helpAnchor: "e-exchange-enroll"),
             new CustomSetting("exchange.status", string.Empty)
             {
-                Create = () => CreateStatusBanner(session.ExchangeStatusText, session.RegisterExchangeViewUpdater)
+                Create = () => CreateStatusBanner("exchange.status", session.ExchangeStatusText, session.RegisterExchangeViewUpdater)
             });
 
         group.HeaderCommands = [session.GuideCommand("exchange.guide", GuideSection.Exchange)];

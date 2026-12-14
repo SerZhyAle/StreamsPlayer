@@ -480,6 +480,7 @@ public partial class MainWindow
             StopFastMediaSorterAudioPlayback();
             StopNowPlayingMetadata();
             DisposeSystemMediaControls(); // SP-0021: end the Windows media session with the window
+            DisposeTrayIcon(); // STRWIN-0398: idempotent safety net for tray icon removal
         });
         RunCloseStep("dispose-http-clients", () =>
         {

@@ -35,6 +35,24 @@ public partial class MainWindow
             return;
         }
 
+        if (_preferencesStore.IsUnreadable)
+        {
+            var reloaded = await _preferencesStore.LoadAsync();
+            if (_preferencesStore.IsUnreadable)
+            {
+                SetStatus("MainLoadFailed");
+                MessageBox.Show(
+                    owner,
+                    LocalizationService.Get("MainLoadFailedBody"),
+                    LocalizationService.Get("StreamPreferencesTitle"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+                return;
+            }
+
+            _streamPreferences = reloaded;
+        }
+
         await ShowStreamPreferencesDialogAsync(owner, isLaunchPrompt: false);
     }
 
@@ -54,8 +72,10 @@ public partial class MainWindow
         {
             if (isLaunchPrompt && !_streamPreferences.PromptCompleted)
             {
-                await SaveStreamPreferencesAsync(_streamPreferences with { PromptCompleted = true });
-                _log.Event("STREAM PREFERENCES", "op=launch_prompt", "result=skipped");
+                if (await SaveStreamPreferencesAsync(_streamPreferences with { PromptCompleted = true }))
+                {
+                    _log.Event("STREAM PREFERENCES", "op=launch_prompt", "result=skipped");
+                }
             }
             return;
         }
@@ -66,7 +86,11 @@ public partial class MainWindow
             PromptCompleted = true
         }.Normalize();
 
-        await SaveStreamPreferencesAsync(updated);
+        if (!await SaveStreamPreferencesAsync(updated))
+        {
+            return;
+        }
+
         _log.Event("STREAM PREFERENCES",
             isLaunchPrompt ? "op=launch_prompt" : "op=settings_edit",
             $"count={updated.PreferredTopics.Count}");
@@ -89,16 +113,19 @@ public partial class MainWindow
         ScheduleBrowsingSessionSave();
     }
 
-    private async Task SaveStreamPreferencesAsync(StreamPreferences updated)
+    private async Task<bool> SaveStreamPreferencesAsync(StreamPreferences updated)
     {
-        _streamPreferences = updated;
         try
         {
             await _preferencesStore.SaveAsync(updated);
+            _streamPreferences = updated;
+            return true;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             _log.Event("STREAM PREFERENCES", "op=save", "ok=false", $"err={exception.GetType().Name}");
+            SetStatus("StateSaveFailed");
+            return false;
         }
     }
 }

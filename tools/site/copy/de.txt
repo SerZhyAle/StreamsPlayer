@@ -131,6 +131,9 @@ STREAMS Player ist eine unabhängige Windows-Desktop-App für Internetradio, Liv
 @@what-p2
 Der Sinn ist Ruhe: ein Player, der ein Player bleibt. Der Katalog wird nur aktualisiert, wenn Sie es verlangen, Ihre manuell hinzugefügten und importierten Streams werden von einer Aktualisierung nie überschrieben, und es gibt keine Kontopflicht, keine Werbung, keine Analyse und keinen vom Autor betriebenen Dienst. Auf Ihrem PC läuft nur, was Sie gestartet haben.
 
+@@demo-caption
+Kurze Demo ohne Ton: den Katalog durchstöbern, Radio und Live-Video abspielen und die Oberfläche auf eine Sprache umschalten, die von rechts nach links geschrieben wird.
+
 @@streams-note
 Der Katalog listet Streams, die andere Personen betreiben - um die Entfernung eines Eintrags zu bitten, schreiben Sie an [[email]].
 
@@ -247,6 +250,12 @@ Ein privater Verlauf „Zuletzt abgespielt“ Ihrer letzten 100 Kanäle mit dem 
 
 @@cap-yours-7
 Importieren Sie Kanäle aus einer M3U-Datei oder von einer Wiedergabelisten-URL, mit einer Vorschau, bevor etwas hinzugefügt wird, und exportieren Sie Ihre eigenen oder angehefteten Kanäle als M3U.
+
+@@guide-playlist-details
+Importieren Sie unter Einstellungen und Bibliothek eine M3U-Datei oder -URL, um Gruppen und Programmführer-IDs zu übernehmen. Die Vorschau zählt diese Felder und eigene Header, meldet übersprungene Header und bietet Sammlungen aus Gruppen an. Unter Erweitert im Kanaleditor ändern Sie Programmführer-ID, User-Agent und Referer. Der Export behält Gruppen und IDs bei. Aktivieren Sie nach dem Datenschutzhinweis Eigene Header einschließen, um diese mitzuspeichern.
+
+@@privacy-playlist-headers
+Eigene User-Agent- und Referer-Werte werden auf diesem PC gespeichert und in HTTP-Anfragen gesendet, wenn Sie den zugehörigen Stream abspielen. Beim Export werden sie erst nach einem Datenschutzhinweis und Ihrer ausdrücklichen Wahl übernommen.
 
 @@cap-yours-8
 Melden Sie sich bei einem eigenen Austauschserver an: Das Fenster „Eigene Übertragungen“ listet auf, was Ihre anderen Geräte übertragen, jede Übertragung läuft in einem eigenen Fenster, und „Verbindung prüfen“ nennt den ersten Schritt, der fehlschlägt. Die Google-Anmeldung zum Finden von Übertragungen ist freiwillig, und die Medien laufen nie über Drive.
@@ -626,6 +635,9 @@ Portfolio
 
 @@type-storage-cli
 Speicher-Kommandozeilenwerkzeug für Windows
+
+@@type-survival-puzzle
+Rundenbasiertes Überlebensrätsel
 
 @@type-tray-launcher
 Tray-Starter für Windows

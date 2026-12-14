@@ -12,6 +12,10 @@ internal static class ExchangeConnectionImport
 
     internal static ExchangeImportResult ReadText(string text) => Convert(ExchangeConnectionStringCodec.Parse(text));
 
+    internal static bool IsExchangeFileExtension(string? path) =>
+        !string.IsNullOrEmpty(path) &&
+        Path.GetExtension(path).Equals(".fmsexch", StringComparison.OrdinalIgnoreCase);
+
     internal static bool RecognizesFile(string path)
     {
         try

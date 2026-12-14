@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
@@ -51,6 +52,9 @@ public class BooleanOptionRow : Control
 
     public static readonly DependencyProperty DisabledReasonProperty = DependencyProperty.Register(
         nameof(DisabledReason), typeof(string), typeof(BooleanOptionRow), new PropertyMetadata(string.Empty, OnPartTextChanged));
+
+    public static readonly DependencyProperty ExplanationAutomationIdProperty = DependencyProperty.Register(
+        nameof(ExplanationAutomationId), typeof(string), typeof(BooleanOptionRow), new PropertyMetadata(string.Empty, OnPartTextChanged));
 
     public static readonly RoutedEvent ToggledEvent = EventManager.RegisterRoutedEvent(
         nameof(Toggled), RoutingStrategy.Bubble, typeof(RoutedEventHandler), typeof(BooleanOptionRow));
@@ -120,6 +124,13 @@ public class BooleanOptionRow : Control
     {
         get => (string)GetValue(DisabledReasonProperty);
         set => SetValue(DisabledReasonProperty, value);
+    }
+
+    /// <summary>Optional UI Automation identifier forwarded to the explanation text element.</summary>
+    public string ExplanationAutomationId
+    {
+        get => (string)GetValue(ExplanationAutomationIdProperty);
+        set => SetValue(ExplanationAutomationIdProperty, value);
     }
 
     /// <summary>Puts the keyboard focus on the option's checkbox - the one editor of the row.</summary>
@@ -249,9 +260,22 @@ public class BooleanOptionRow : Control
             glyph.Visibility = Glyph is null ? Visibility.Collapsed : Visibility.Visible;
         }
 
+        if (_check is not null)
+        {
+            var rowId = AutomationProperties.GetAutomationId(this);
+            if (!string.IsNullOrWhiteSpace(rowId))
+            {
+                AutomationProperties.SetAutomationId(_check, rowId);
+            }
+        }
+
         if (GetTemplateChild("PART_Explanation") is UIElement explanation)
         {
             explanation.Visibility = string.IsNullOrWhiteSpace(Explanation) ? Visibility.Collapsed : Visibility.Visible;
+            if (!string.IsNullOrWhiteSpace(ExplanationAutomationId))
+            {
+                AutomationProperties.SetAutomationId(explanation, ExplanationAutomationId);
+            }
         }
 
         // Shown from IsEnabledChanged, not a template trigger: the reason must appear when a whole panel goes

@@ -57,11 +57,12 @@ internal sealed class WindowsVideoBroadcast : IAsyncDisposable
         }
     }
 
-    internal static Task<bool> EncoderAvailableAsync() => Task.Run(() =>
+    internal static Task<bool> EncoderAvailableAsync() => EncoderAvailableAsync(() => new WindowsH264Encoder(1280, 720));
+
+    internal static Task<bool> EncoderAvailableAsync(Func<IDisposable> createEncoder) => Task.Run(() =>
     {
-        try { using var encoder = new WindowsH264Encoder(1280, 720); return true; }
-        catch (Exception exception) when (exception is COMException or InvalidOperationException or DllNotFoundException)
-        { return false; }
+        try { using var encoder = createEncoder(); return true; }
+        catch (Exception) { return false; }
     });
 
     private void Run()
@@ -102,7 +103,7 @@ internal sealed class WindowsVideoBroadcast : IAsyncDisposable
                 }
             }
         }
-        catch (Exception exception) when (IsCaptureFailure(exception))
+        catch (Exception exception)
         {
             if (!_stop.IsCancellationRequested)
             {
@@ -120,8 +121,9 @@ internal sealed class WindowsVideoBroadcast : IAsyncDisposable
     }
 
     /// <summary>
-    /// Every failure the capture and encoder callees raise (S17-1). The worker and the start-up path in
-    /// <c>BroadcastProducerService</c> share this one list, so neither can let an exception reach the unhandled-exception handler.
+    /// Known capture and encoder failure types (S17-1). <see cref="Run"/> catches every <see cref="Exception"/> on the
+    /// worker thread and <see cref="Failure"/> classifies them; this predicate lets start-up callers distinguish
+    /// expected capture faults where needed.
     /// </summary>
     internal static bool IsCaptureFailure(Exception exception) =>
         exception is COMException or InvalidOperationException or IOException or Win32Exception or ArgumentException

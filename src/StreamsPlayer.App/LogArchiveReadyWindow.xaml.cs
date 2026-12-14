@@ -15,64 +15,61 @@ public partial class LogArchiveReadyWindow : Window
 
     public LogArchiveReadyWindow(string archivePath, bool mailClientOpened = true)
     {
-        InitializeComponent();
         _archivePath = archivePath;
         _mailClientOpened = mailClientOpened;
-        ArchivePathBox.Text = archivePath;
-        HintText.Text = mailClientOpened
-            ? LocalizationService.Get("SendLogsFallbackHint")
-            : LocalizationService.Get("SendLogsNoMailClientFallback");
-        Loaded += (_, _) =>
-        {
-            ArchivePathBox.Focus();
-            ArchivePathBox.SelectAll();
-        };
     }
 
     public new bool? ShowDialog()
     {
-        var hintText = _mailClientOpened
-            ? LocalizationService.Get("SendLogsFallbackHint")
-            : LocalizationService.Get("SendLogsNoMailClientFallback");
-        var spec = new ReportDialog("log-archive-ready", LocalizationService.Get("SendLogs"), LocalizationService.Get("LogArchiveReady"))
+        try
         {
-            Width = DialogWidth.Medium,
-            Sections =
-            [
-                new ReportSection(
-                    LocalizationService.Get("SendLogs"),
-                    [
-                        new ReportLine(string.Empty, _archivePath),
-                        new ReportLine(string.Empty, hintText)
-                    ])
-            ],
-            Commands =
-            [
-                new KitCommand("guide", LocalizationService.Get("Documentation"), _ =>
-                {
-                    GuideHelp.Open(Owner, GuideSection.Logs);
-                    return Task.CompletedTask;
-                })
-                {
-                    Glyph = "nav.open-external"
-                },
-                new KitCommand("open-folder", LocalizationService.Get("LogArchiveOpenFolder"), ctx =>
-                {
-                    OpenFolderForSession(ctx.Session);
-                    return Task.CompletedTask;
-                })
-                {
-                    Glyph = "nav.open-external"
-                }
-            ],
-            Answers =
-            [
-                new DialogAnswer("close", LocalizationService.Get("Close"), AnswerRole.Cancel) { IsDefault = true }
-            ]
-        };
+            var hintText = _mailClientOpened
+                ? LocalizationService.Get("SendLogsFallbackHint")
+                : LocalizationService.Get("SendLogsNoMailClientFallback");
+            var spec = new ReportDialog("log-archive-ready", LocalizationService.Get("SendLogs"), LocalizationService.Get("LogArchiveReady"))
+            {
+                Width = DialogWidth.Medium,
+                Sections =
+                [
+                    new ReportSection(
+                        LocalizationService.Get("SendLogs"),
+                        [
+                            new ReportLine(string.Empty, _archivePath),
+                            new ReportLine(string.Empty, hintText)
+                        ])
+                ],
+                Commands =
+                [
+                    new KitCommand("guide", LocalizationService.Get("Documentation"), _ =>
+                    {
+                        GuideHelp.Open(Owner, GuideSection.Logs);
+                        return Task.CompletedTask;
+                    })
+                    {
+                        Glyph = "nav.open-external"
+                    },
+                    new KitCommand("open-folder", LocalizationService.Get("LogArchiveOpenFolder"), ctx =>
+                    {
+                        OpenFolderForSession(ctx.Session);
+                        return Task.CompletedTask;
+                    })
+                    {
+                        Glyph = "nav.open-external"
+                    }
+                ],
+                Answers =
+                [
+                    new DialogAnswer("close", LocalizationService.Get("Close"), AnswerRole.Cancel) { IsDefault = true }
+                ]
+            };
 
-        KitDialogHelper.ShowDialog(Owner, spec);
-        return false;
+            KitDialogHelper.ShowDialog(Owner, spec);
+            return false;
+        }
+        finally
+        {
+            Close();
+        }
     }
 
     private void OpenFolderForSession(IPageSession? session)

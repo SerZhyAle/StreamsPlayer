@@ -139,6 +139,30 @@ internal sealed partial class ExchangeSourceService
                 }
                 ClearDirectory();
             }
+            catch (Exception exception)
+            {
+                // S16-6: an unexpected fault on the read loop must never leave the loop dead and status stuck online.
+                var type = exception.GetType().Name;
+                HandlerBoundary.Record($"EXCHANGE LOOP FAULT | type={type}");
+                _diagnostic?.Invoke($"EXCHANGE LOOP FAULT type={type}");
+                try
+                {
+                    SetStatus("ExchangeUnavailable");
+                }
+                catch (Exception statusException)
+                {
+                    HandlerBoundary.Record($"EXCHANGE LOOP STATUS FAULT | type={statusException.GetType().Name}");
+                }
+
+                try
+                {
+                    ClearDirectory();
+                }
+                catch (Exception clearException)
+                {
+                    HandlerBoundary.Record($"EXCHANGE LOOP CLEAR FAULT | type={clearException.GetType().Name}");
+                }
+            }
             finally
             {
                 if (connection is not null)
@@ -270,7 +294,7 @@ internal sealed partial class ExchangeSourceService
                             await SendAsync(posted.Envelope, cancellationToken).ConfigureAwait(false);
                             posted.Written.TrySetResult(true);
                         }
-                        catch (Exception exception) when (IsConnectionFailure(exception))
+                        catch (Exception)
                         {
                             posted.Written.TrySetResult(false);
                             throw;
@@ -335,7 +359,7 @@ internal sealed partial class ExchangeSourceService
                 {
                     (await pending.ConfigureAwait(false)).Dispose();
                 }
-                catch (Exception exception) when (IsConnectionFailure(exception))
+                catch (Exception)
                 {
                     // The owning loop handles the failure; this is only the cancelled outstanding read.
                 }

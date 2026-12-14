@@ -131,6 +131,9 @@ O STREAMS Player é um aplicativo de desktop independente para Windows, feito pa
 @@what-p2
 A ideia é a calma: um player que continua sendo um player. O catálogo só é atualizado quando você pede, suas transmissões adicionadas manualmente e importadas nunca são sobrescritas por uma atualização, e não existe conta, publicidade, análise de uso nem serviço operado pelo autor. No seu PC roda só o que você iniciou.
 
+@@demo-caption
+Demonstração curta e sem som: navegar pelo catálogo, ouvir rádio, ver vídeo ao vivo e mudar a interface para um idioma escrito da direita para a esquerda.
+
 @@streams-note
 O catálogo lista transmissões geridas por outras pessoas - para pedir a remoção de uma delas, escreva para [[email]].
 
@@ -247,6 +250,12 @@ Um histórico privado, Reproduzidos recentemente, com os seus últimos 100 canai
 
 @@cap-yours-7
 Importe canais de um arquivo M3U ou de uma URL de lista de reprodução, com uma pré-visualização antes de qualquer coisa ser adicionada, e exporte para M3U os seus próprios canais ou os fixados.
+
+@@guide-playlist-details
+Em Biblioteca, nas Definições, importe um ficheiro M3U ou URL para manter os grupos e os identificadores do guia de TV. A pré-visualização conta estes campos e os cabeçalhos personalizados, assinala os cabeçalhos ignorados e permite criar coleções a partir dos grupos. No editor do canal, abra Avançado para definir o ID do guia de TV, User-Agent ou Referer. A exportação conserva os grupos e os identificadores. Selecione Incluir cabeçalhos personalizados depois de ler o aviso de privacidade para os guardar.
+
+@@privacy-playlist-headers
+Os valores personalizados de User-Agent e Referer são guardados neste PC e enviados nos pedidos HTTP quando reproduz a transmissão associada. Só são exportados se escolher incluí-los após um aviso de privacidade.
 
 @@cap-yours-8
 Entre em um servidor de troca próprio: a janela «Minhas transmissões» lista o que os seus outros dispositivos transmitem, cada transmissão toca na sua própria janela, e «Verificar a conexão» indica o primeiro passo que falha. A entrada com Google para encontrar transmissões é opcional, e a mídia nunca passa pelo Drive.
@@ -626,6 +635,9 @@ Portfólio
 
 @@type-storage-cli
 Ferramenta de linha de comando de armazenamento para Windows
+
+@@type-survival-puzzle
+Quebra-cabeça de sobrevivência por turnos
 
 @@type-tray-launcher
 Inicializador na bandeja para Windows

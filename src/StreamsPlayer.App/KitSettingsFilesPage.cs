@@ -172,7 +172,7 @@ internal static class KitSettingsFilesPage
     private static void OpenFolder(KitSettingsSession session, CaptureKind kind)
     {
         var folder = ResolvedFolder(session.State, kind);
-        if (!LogReportMailer.OpenFolder(folder))
+        if (!TryEnsureDirectory(folder) || !LogReportMailer.OpenFolder(folder))
         {
             KitDialogHelper.ShowQuestion(
                 session.ActiveWindow ?? (Window)session.MainWindow,
@@ -181,6 +181,29 @@ internal static class KitSettingsFilesPage
                 LocalizationService.Format("LogArchiveOpenFolderFailed", folder),
                 Tone.Warning,
                 [new DialogAnswer("ok", KitApp.Host?.Strings.Ok ?? "OK", AnswerRole.Cancel) { IsDefault = true }]);
+        }
+    }
+
+    private static bool TryEnsureDirectory(string folder)
+    {
+        if (string.IsNullOrWhiteSpace(folder))
+        {
+            return false;
+        }
+
+        if (Directory.Exists(folder))
+        {
+            return true;
+        }
+
+        try
+        {
+            Directory.CreateDirectory(folder);
+            return true;
+        }
+        catch (Exception exception) when (CaptureFolders.IsFolderRefusal(exception))
+        {
+            return false;
         }
     }
 }

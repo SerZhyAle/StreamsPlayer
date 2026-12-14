@@ -92,7 +92,7 @@ public partial class PlayerWindow
     /// such a broadcast has, read from the window's own flags and never from the network. Read on the UI thread.
     /// </summary>
     internal BroadcastLegState BroadcastState =>
-        _closing ? BroadcastLegState.Stopped
+        _closing || _sleepTimerStopped ? BroadcastLegState.Stopped
         : _broadcastEnded ? BroadcastLegState.Ended
         : _failureShown ? BroadcastLegState.Failed
         : _recoveryInFlight ? BroadcastLegState.Reconnecting

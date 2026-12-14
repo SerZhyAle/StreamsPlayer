@@ -28,44 +28,8 @@ public partial class App
     /// <summary>SP-0279, item J: shorter than the delivery bound, so a busy answer reaches the caller inside it.</summary>
     private static readonly TimeSpan CommandStartBound = AppCommandLimits.StartBound;
 
-    /// <summary>SP-0271: the single-instance lock <see cref="Program"/> already took, when it did.</summary>
+    /// <summary>SP-0271: the single-instance lock <see cref="Program"/> already took on a bare start, when it did.</summary>
     internal SingleInstanceLock? HandedLock { get; init; }
-
-    /// <summary>SP-0271: the launch target arguments when they are not the process's own (a verb started this copy).</summary>
-    internal IReadOnlyList<string>? LaunchArguments { get; init; }
-
-    /// <summary>
-    /// SP-0274: a start verb other than <c>show</c> and <c>play</c> that started this copy. The window runs it once its catalog
-    /// has loaded, through the same path a forwarded command takes.
-    /// </summary>
-    internal AppStartCommand? StartCommand { get; init; }
-
-    /// <summary>The exit code of <see cref="StartCommand"/> once it has answered; <see langword="null"/> before that.</summary>
-    internal int? StartCommandExitCode { get; private set; }
-
-    /// <summary>
-    /// Runs <paramref name="start"/> on the UI thread as the window's first command, then reports it the way a second
-    /// process would: on standard output, and to <c>--result</c>.
-    /// </summary>
-    internal async Task RunStartCommandAsync(AppStartCommand start)
-    {
-        ArgumentNullException.ThrowIfNull(start);
-        AppCommandResponse response;
-        try
-        {
-            response = await OnCommandAsync(start.Request, CancellationToken.None);
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            // SP-0291 (S6-2): the same answer the pipe listener gives a faulting command (rule 16): the throw reaches
-            // the owner instead of a silent success - an output line, the failed exit code, never a green process.
-            response = Logged(start.Request, AppCommandResponse.Failed(start.Request.RequestId, AppCommandReason.Error,
-                AppCommandExit.Failed, AppCommandMessages.Failed));
-            _log?.Error("Command failed", exception);
-        }
-
-        StartCommandExitCode = CommandConsole.Report(response, start.Json, start.ResultPath);
-    }
 
     private Task<AppCommandResponse> OnCommandAsync(AppCommandRequest request, CancellationToken cancellationToken) =>
         OnCommandAsync(request, remote: false, cancellationToken);
@@ -212,9 +176,25 @@ public partial class App
                 return AppDeviceCommands.RunAsync(device, requestId, parse, request, Power, cancellationToken);
             case "commands" when remote:
                 return Task.FromResult(RunRemoteCommands(requestId, parse, request));
+            case "show":
+                return ShowForCommandAsync(requestId, parse, window);
             default:
                 return Task.FromResult(RunBase(verb, requestId, window));
         }
+    }
+
+    private async Task<AppCommandResponse> ShowForCommandAsync(string requestId, AppCommandParse parse, MainWindow window)
+    {
+        if (string.Equals(parse.Value(RemoteCommandArguments.PageOption), "external-control", StringComparison.OrdinalIgnoreCase))
+        {
+            await window.OpenExternalControlForCommandAsync();
+            _log?.Event("COMMAND SHOW", "page=external-control");
+            return AppCommandResponse.Done(requestId, AppCommandMessages.Shown);
+        }
+
+        var foreground = window.BringForwardForCommand();
+        _log?.Event("COMMAND SHOW", $"foreground={foreground}");
+        return AppCommandResponse.Done(requestId, AppCommandMessages.Shown);
     }
 
     private AppCommandResponse RunRemoteCommands(string requestId, AppCommandParse parse, AppCommandRequest request)
@@ -227,7 +207,7 @@ public partial class App
             AppCommandManifest.EmbeddedBytes.Span,
             AppRemoteSurface.Offers,
             verb => AppRemoteSurface.Manifest.Find(verb) is { } entry
-                ? RemoteControlPolicy.AccessFor(settings, request.RemoteControllerId, entry)
+                ? RemoteControlPolicy.AccessFor(settings, request.RemoteControllerId, entry, AppRemoteSurface.Manifest)
                 : null,
             verb => RemoteControlText.TargetTitle(language, verb),
             (verb, argName) => RemoteControlText.TargetArgTitle(language, verb, argName));
@@ -249,10 +229,6 @@ public partial class App
                     // STRWIN-0303 / REMOTE-CONTROL rule 8: the state of the listening switch is part of the answer.
                     ["remoteListening"] = RemoteTarget?.Settings.Listening ?? false
                 });
-            case "show":
-                var foreground = window.BringForwardForCommand();
-                _log?.Event("COMMAND SHOW", $"foreground={foreground}");
-                return AppCommandResponse.Done(requestId, AppCommandMessages.Shown);
             case "quit":
                 // Answered first: the close takes the listener down with it, and nothing cancels the close (SP-0120).
                 Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
@@ -321,9 +297,3 @@ public partial class App
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool IsWindowEnabled(IntPtr window);
 }
-
-/// <summary>
-/// SP-0274: a command that started this copy (cold start <c>start</c>, not <c>show</c> or <c>play</c>). <see cref="Json"/> and
-/// <see cref="ResultPath"/> are the caller's output options, as the second process would have applied them.
-/// </summary>
-internal sealed record AppStartCommand(AppCommandRequest Request, bool Json, string? ResultPath);

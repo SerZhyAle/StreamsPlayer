@@ -76,7 +76,14 @@ internal static class KitSettingsGeneralPage
                         LocalizationService.Get("AnimatedBackdropHint"),
                         () => session.State.AnimatedBackdrop,
                         value => session.MainWindow.ApplyAnimatedBackdropFromSettingsAsync(value),
-                        helpAnchor: "e-animated-backdrop")),
+                        helpAnchor: "e-animated-backdrop"),
+                    session.AsyncBoolRow(
+                        "general.minimize-to-tray",
+                        LocalizationService.Get("MinimizeToTray"),
+                        LocalizationService.Get("MinimizeToTrayHint"),
+                        () => session.State.MinimizeToTray,
+                        value => session.MainWindow.ApplyMinimizeToTrayFromSettingsAsync(value),
+                        helpAnchor: "e-minimize-to-tray")),
                 KitSettingsSession.Group(
                     "general.commands",
                     LocalizationService.Get("SettingsGeneralCommands"),

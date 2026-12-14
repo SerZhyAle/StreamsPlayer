@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 
 namespace StreamsPlayer.Core;
@@ -65,7 +66,22 @@ public sealed record RemoteDeviceStateInfo(
     bool? Locked,
     int? VolumeLevel,
     bool? Muted,
-    bool? KeepAwake);
+    bool? KeepAwake,
+    bool? ExchangeConnected = null,
+    string? ExchangeServerHost = null,
+    IReadOnlyList<string>? ExchangeFunctions = null);
+
+public enum RemoteDeviceSelectionAction
+{
+    None,
+    SelectOnline,
+    KeepUnavailable
+}
+
+public sealed record RemoteDeviceSelectionResult(
+    RemoteDeviceSelectionAction Action,
+    ExchangeDeviceRecord? Device,
+    bool ShouldLoad);
 
 /// <summary>
 /// STRWIN-0370: pure Core layout, sorting, and response-parsing rules for the C1-C2 controller panel
@@ -509,6 +525,119 @@ public static class RemoteControlPanelModel
         return rows;
     }
 
+    private static readonly HashSet<string> KnownExchangeFunctions = new(StringComparer.Ordinal)
+    {
+        "commands", "share", "broadcast", "receive", "cast", "clipboard", "notes", "schedules", "settings-standard"
+    };
+
+    /// <summary>
+    /// STRWIN-0403 (<c>REMOTE-CONTROL</c> 0.23 rule 29 / <c>WINDOW.md</c> section 4 C1): extracts the server host
+    /// without the port and without IPv6 square brackets.
+    /// </summary>
+    public static string? ExtractExchangeServerHost(string? server)
+    {
+        if (string.IsNullOrWhiteSpace(server))
+        {
+            return null;
+        }
+
+        var trimmed = server.Trim();
+        if (trimmed.StartsWith('['))
+        {
+            var closeBracket = trimmed.IndexOf(']');
+            if (closeBracket <= 1)
+            {
+                return null;
+            }
+
+            var bracketHost = trimmed[1..closeBracket].Trim();
+            return bracketHost.Length > 0 ? bracketHost : null;
+        }
+
+        var firstColon = trimmed.IndexOf(':');
+        var lastColon = trimmed.LastIndexOf(':');
+        if (firstColon == 0 && firstColon == lastColon)
+        {
+            return null;
+        }
+
+        if (firstColon > 0 && firstColon == lastColon)
+        {
+            var portPart = trimmed[(lastColon + 1)..];
+            if (portPart.Length == 0 || portPart.All(char.IsAsciiDigit))
+            {
+                var host = trimmed[..lastColon].Trim();
+                return host.Length > 0 ? host : null;
+            }
+        }
+
+        return trimmed;
+    }
+
+    /// <summary>
+    /// STRWIN-0403 (<c>REMOTE-CONTROL</c> 0.23 rule 29): reads <c>functions</c> as a comma-separated string or as a
+    /// JSON array of strings from an earlier target, normalizes legacy spellings, and skips unknown tokens.
+    /// </summary>
+    public static IReadOnlyList<string> ParseExchangeFunctions(JsonElement exchangeData)
+    {
+        if (exchangeData.ValueKind != JsonValueKind.Object
+            || !exchangeData.TryGetProperty("functions", out var prop))
+        {
+            return [];
+        }
+
+        var rawTokens = new List<string>();
+        switch (prop.ValueKind)
+        {
+            case JsonValueKind.String:
+                var text = prop.GetString();
+                if (!string.IsNullOrWhiteSpace(text))
+                {
+                    foreach (var part in text.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+                    {
+                        rawTokens.Add(part);
+                    }
+                }
+
+                break;
+            case JsonValueKind.Array:
+                foreach (var item in prop.EnumerateArray())
+                {
+                    if (item.ValueKind == JsonValueKind.String)
+                    {
+                        var token = item.GetString()?.Trim();
+                        if (!string.IsNullOrEmpty(token))
+                        {
+                            rawTokens.Add(token);
+                        }
+                    }
+                }
+
+                break;
+            default:
+                return [];
+        }
+
+        var result = new List<string>(rawTokens.Count);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var raw in rawTokens)
+        {
+            var normalized = raw switch
+            {
+                "remote-control" => "commands",
+                "notes-sync" => "notes",
+                _ => raw
+            };
+
+            if (KnownExchangeFunctions.Contains(normalized) && seen.Add(normalized))
+            {
+                result.Add(normalized);
+            }
+        }
+
+        return result;
+    }
+
     /// <summary>Parses the C1 state line probe answers from <c>status</c>, <c>exchange status</c>, and <c>device status</c>.</summary>
     public static RemoteDeviceStateInfo ParseStateProbe(
         JsonElement? statusData, JsonElement? exchangeData, JsonElement? deviceData)
@@ -518,10 +647,26 @@ public static class RemoteControlPanelModel
             && sessions.ValueKind == JsonValueKind.Number && sessions.TryGetInt32(out var count)
             ? count
             : null;
-        if (isRunning is null && exchangeData is { ValueKind: JsonValueKind.Object } ex && ex.TryGetProperty("connected", out var conn)
-            && conn.ValueKind is JsonValueKind.True or JsonValueKind.False)
+        bool? exchangeConnected = null;
+        string? exchangeServerHost = null;
+        IReadOnlyList<string>? exchangeFunctions = null;
+        if (exchangeData is { ValueKind: JsonValueKind.Object } ex)
         {
-            isRunning = true;
+            if (ex.TryGetProperty("connected", out var conn)
+                && conn.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            {
+                exchangeConnected = conn.GetBoolean();
+                isRunning ??= true;
+            }
+
+            if (exchangeConnected == true
+                && ex.TryGetProperty("server", out var srv)
+                && srv.ValueKind == JsonValueKind.String)
+            {
+                exchangeServerHost = ExtractExchangeServerHost(srv.GetString());
+            }
+
+            exchangeFunctions = ParseExchangeFunctions(ex);
         }
 
         int? battery = null;
@@ -564,7 +709,74 @@ public static class RemoteControlPanelModel
             }
         }
 
-        return new RemoteDeviceStateInfo(isRunning, activeSessions, battery, screenOn, locked, volume, muted, keepAwake);
+        return new RemoteDeviceStateInfo(
+            isRunning, activeSessions, battery, screenOn, locked, volume, muted, keepAwake,
+            exchangeConnected, exchangeServerHost, exchangeFunctions);
+    }
+
+    /// <summary>
+    /// STRWIN-0403 (<c>REMOTE-CONTROL</c> 0.23 / <c>WINDOW.md</c> section 4 C1): formats the C1 state line,
+    /// including <c>connected-to</c> only when <c>connected</c> is <c>true</c> and a host is known.
+    /// </summary>
+    public static string FormatDeviceState(
+        RemoteDeviceStateInfo info,
+        Func<string, string> get,
+        Func<string, object[], string> format,
+        CultureInfo? culture = null)
+    {
+        ArgumentNullException.ThrowIfNull(info);
+        ArgumentNullException.ThrowIfNull(get);
+        ArgumentNullException.ThrowIfNull(format);
+
+        var parts = new List<string>();
+        if (info.IsRunning == true)
+        {
+            parts.Add(get("RemoteStateRunning"));
+        }
+
+        if (info.ExchangeConnected == true && !string.IsNullOrWhiteSpace(info.ExchangeServerHost))
+        {
+            var connectedText = format("RemoteStateConnectedTo", [info.ExchangeServerHost]);
+            if (parts.Count == 0
+                && connectedText.Length > 0
+                && !connectedText.StartsWith(info.ExchangeServerHost, StringComparison.Ordinal))
+            {
+                var targetCulture = culture ?? CultureInfo.CurrentCulture;
+                var first = connectedText[..1];
+                var upper = targetCulture.TextInfo.ToUpper(first);
+                if (!string.Equals(first, upper, StringComparison.Ordinal))
+                {
+                    connectedText = string.Concat(upper, connectedText.AsSpan(1));
+                }
+            }
+
+            parts.Add(connectedText);
+        }
+
+        if (info.BatteryPercent is { } battery)
+        {
+            parts.Add(format("RemoteStateBattery", [battery]));
+        }
+
+        if (info.Locked == true)
+        {
+            parts.Add(get("RemoteStateLocked"));
+        }
+        else if (info.ScreenOn is { } screenOn)
+        {
+            parts.Add(get(screenOn ? "RemoteStateScreenOn" : "RemoteStateScreenOff"));
+        }
+
+        if (info.Muted == true)
+        {
+            parts.Add(get("RemoteStateMuted"));
+        }
+        else if (info.VolumeLevel is { } volume)
+        {
+            parts.Add(format("RemoteStateVolume", [volume]));
+        }
+
+        return string.Join(" · ", parts);
     }
 
     private static JsonElement FirstArray(JsonElement data, params string[] names)
@@ -585,6 +797,76 @@ public static class RemoteControlPanelModel
     /// <c>command-v1</c> shows <c>last-seen</c> in T3; a device declaring it keeps <c>offline-since</c> in T3 and C1.
     /// </summary>
     public static bool ShowsLastSeenWhenOffline(ExchangeDeviceRecord device) => !device.TakesCommands;
+
+    /// <summary>
+    /// STRWIN-0384 (S08-3): resolves device selection on directory refresh without switching a chosen device
+    /// to another online device when the chosen device goes offline or vanishes mid-session.
+    /// </summary>
+    public static RemoteDeviceSelectionResult ResolveDeviceSelection(
+        IReadOnlyList<ExchangeDeviceRecord> devices,
+        string? selectedDeviceId,
+        ExchangeDeviceRecord? currentDevice)
+    {
+        ArgumentNullException.ThrowIfNull(devices);
+        if (devices.Count == 0)
+        {
+            return new RemoteDeviceSelectionResult(RemoteDeviceSelectionAction.None, null, ShouldLoad: false);
+        }
+
+        ExchangeDeviceRecord? matched = null;
+        if (!string.IsNullOrWhiteSpace(selectedDeviceId))
+        {
+            for (var index = 0; index < devices.Count; index++)
+            {
+                if (string.Equals(devices[index].DeviceId, selectedDeviceId, StringComparison.Ordinal))
+                {
+                    matched = devices[index];
+                    break;
+                }
+            }
+        }
+
+        if (matched is not null)
+        {
+            if (matched.IsOnline)
+            {
+                var shouldLoad = currentDevice is null
+                    || !string.Equals(currentDevice.DeviceId, matched.DeviceId, StringComparison.Ordinal)
+                    || !currentDevice.IsOnline;
+                return new RemoteDeviceSelectionResult(RemoteDeviceSelectionAction.SelectOnline, matched, shouldLoad);
+            }
+
+            return new RemoteDeviceSelectionResult(RemoteDeviceSelectionAction.KeepUnavailable, matched, ShouldLoad: false);
+        }
+
+        if (!string.IsNullOrWhiteSpace(selectedDeviceId)
+            && currentDevice is not null
+            && string.Equals(currentDevice.DeviceId, selectedDeviceId, StringComparison.Ordinal))
+        {
+            // Active device vanished mid-session: preserve _selectedDeviceId and show unavailable rather than switching.
+            return new RemoteDeviceSelectionResult(RemoteDeviceSelectionAction.KeepUnavailable, null, ShouldLoad: false);
+        }
+
+        ExchangeDeviceRecord? firstOnline = null;
+        for (var index = 0; index < devices.Count; index++)
+        {
+            if (devices[index].IsOnline)
+            {
+                firstOnline = devices[index];
+                break;
+            }
+        }
+
+        if (firstOnline is not null)
+        {
+            var shouldLoad = currentDevice is null
+                || !string.Equals(currentDevice.DeviceId, firstOnline.DeviceId, StringComparison.Ordinal)
+                || !currentDevice.IsOnline;
+            return new RemoteDeviceSelectionResult(RemoteDeviceSelectionAction.SelectOnline, firstOnline, shouldLoad);
+        }
+
+        return new RemoteDeviceSelectionResult(RemoteDeviceSelectionAction.None, null, ShouldLoad: false);
+    }
 
     private static string? ReadString(JsonElement obj, string name) =>
         obj.TryGetProperty(name, out var prop) && prop.ValueKind == JsonValueKind.String ? prop.GetString() : null;

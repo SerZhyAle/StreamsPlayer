@@ -98,6 +98,34 @@ public sealed class TvScheduleStore
 
     public bool HasAnyFile => File.Exists(SchedulePath) || File.Exists(BindingsPath);
 
+    /// <summary>STRWIN-0402: true when the bindings file could not be read or startup restore recovery failed.</summary>
+    public bool IsBindingsUnreadable => _bindingsUnreadable;
+
+    /// <summary>STRWIN-0402 / <c>STREAM-LIBRARY-BACKUP</c> rule 28: fail closed when startup recovery cannot finish.</summary>
+    public void MarkBindingsUnreadable() => _bindingsUnreadable = true;
+
+    /// <summary>
+    /// STRWIN-0402 / <c>STREAM-LIBRARY-BACKUP</c> rule 11: reads bindings strictly and reports whether the file was
+    /// unreadable so an export or restore never silently proceeds over a damaged or locked bindings store.
+    /// </summary>
+    public async Task<(IReadOnlyList<TvScheduleBinding> Bindings, bool Unreadable)> TryReadBindingsStrictAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var (bindings, status, _) = await DurableFile
+            .ReadAsync<List<TvScheduleBinding>>(BindingsPath, _jsonOptions, cancellationToken)
+            .ConfigureAwait(false);
+        _bindingsUnreadable = status == FileReadStatus.Unreadable;
+        if (status == FileReadStatus.Unreadable)
+        {
+            return ([], true);
+        }
+
+        return (bindings?.Where(binding => !string.IsNullOrWhiteSpace(binding?.Url)).ToList() ?? [], false);
+    }
+
+    internal byte[] SerializeBindings(IReadOnlyList<TvScheduleBinding> bindings) =>
+        JsonSerializer.SerializeToUtf8Bytes(bindings, _jsonOptions);
+
     private async Task<bool> WriteAsync<T>(string path, T value, CancellationToken cancellationToken)
     {
         var temporaryPath = path + TemporaryFileExtension;

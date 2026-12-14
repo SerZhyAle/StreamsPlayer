@@ -1,6 +1,6 @@
 # Vendored EXCHANGE-MARK artwork - byte-for-byte copies of Contracts/exchange-mark/artwork/<path> (owner: shared).
 # Written by tools/Sync-ExchangeMark.ps1. A copy is never edited, re-exported or recoloured (EXCHANGE-MARK rules 1, 2, 6).
-# EXCHANGE-MARK 0.3
+# EXCHANGE-MARK 0.6
 png/mark-16.png  032138cc7785d733c204d19c4f5505c361455ce7fc7e1d655651eafb0cb0d8b4  assets/exchange-mark/png/mark-16.png
 png/mark-20.png  22e67199cda5d3d8f93f43a91a303756cbd52f27800a9363040314ef14b570ee  assets/exchange-mark/png/mark-20.png
 png/mark-24.png  f3eb06c8ec0c73276c960bf7de155b652ae3a4f3f02d7eea92d7e436cf6afd35  assets/exchange-mark/png/mark-24.png

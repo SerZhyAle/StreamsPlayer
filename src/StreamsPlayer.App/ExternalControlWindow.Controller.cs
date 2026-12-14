@@ -108,8 +108,7 @@ public partial class ExternalControlWindow
         try
         {
             DevicePicker.Items.Clear();
-            ComboBoxItem? selectedItem = null;
-            ComboBoxItem? firstOnline = null;
+            var itemById = new Dictionary<string, ComboBoxItem>(StringComparer.Ordinal);
             for (var index = 0; index < devices.Count; index++)
             {
                 var device = devices[index];
@@ -129,40 +128,90 @@ public partial class ExternalControlWindow
                 AutomationProperties.SetName(item, text);
                 AutomationProperties.SetAutomationId(item, $"device.{index + 1}");
                 DevicePicker.Items.Add(item);
+                itemById[device.DeviceId] = item;
+            }
 
-                if (device.IsOnline)
-                {
-                    firstOnline ??= item;
-                    if (string.Equals(device.DeviceId, _selectedDeviceId, StringComparison.Ordinal))
+            var resolution = RemoteControlPanelModel.ResolveDeviceSelection(devices, _selectedDeviceId, _currentDevice);
+            DevicePicker.SelectedItem = resolution.Device is { } target && itemById.TryGetValue(target.DeviceId, out var matchedItem)
+                ? matchedItem
+                : null;
+            switch (resolution.Action)
+            {
+                case RemoteDeviceSelectionAction.SelectOnline:
+                    var picked = resolution.Device!;
+                    _selectedDeviceId = picked.DeviceId;
+                    if (resolution.ShouldLoad)
                     {
-                        selectedItem = item;
+                        HandlerBoundary.Run(nameof(LoadSelectedDeviceAsync), () => LoadSelectedDeviceAsync(picked, forceRefresh: false));
                     }
-                }
-            }
+                    else
+                    {
+                        _currentDevice = picked;
+                    }
 
-            selectedItem ??= firstOnline;
-            DevicePicker.SelectedItem = selectedItem;
-            if (selectedItem?.Tag is ExchangeDeviceRecord picked)
-            {
-                var changed = !string.Equals(_currentDevice?.DeviceId, picked.DeviceId, StringComparison.Ordinal);
-                _selectedDeviceId = picked.DeviceId;
-                if (changed)
-                {
-                    HandlerBoundary.Run(nameof(LoadSelectedDeviceAsync), () => LoadSelectedDeviceAsync(picked, forceRefresh: false));
-                }
-            }
-            else
-            {
-                _currentDevice = null;
-                _currentVerbs = [];
-                DeviceStateLine.Visibility = Visibility.Collapsed;
-                ChosenSection.Visibility = Visibility.Collapsed;
+                    break;
+                case RemoteDeviceSelectionAction.KeepUnavailable:
+                    ShowSelectedDeviceUnavailable(resolution.Device);
+                    break;
+                default:
+                    ClearSelectedDevicePanel();
+                    break;
             }
         }
         finally
         {
             _syncingPicker = false;
         }
+    }
+
+    private void ClearSelectedDevicePanel()
+    {
+        _deviceLoadCts?.Cancel();
+        _deviceLoadCts?.Dispose();
+        _deviceLoadCts = null;
+        _currentDevice = null;
+        _currentVerbs = [];
+        _activeInlineForm = null;
+        _activeInlineVerb = null;
+        _groupViews.Clear();
+        _volumeSlider = null;
+        _volumeLabel = null;
+        _muteButton = null;
+        _volumeMuted = false;
+        DeviceStateLine.Text = string.Empty;
+        DeviceStateLine.Visibility = Visibility.Collapsed;
+        ChosenLoading.Visibility = Visibility.Collapsed;
+        ChosenError.Visibility = Visibility.Collapsed;
+        PanelGroupsHost.Children.Clear();
+        NotAllowedSection.Visibility = Visibility.Collapsed;
+        NotAllowedList.Children.Clear();
+        ChosenSection.Visibility = Visibility.Collapsed;
+    }
+
+    private void ShowSelectedDeviceUnavailable(ExchangeDeviceRecord? device)
+    {
+        _deviceLoadCts?.Cancel();
+        _deviceLoadCts?.Dispose();
+        _deviceLoadCts = null;
+        _currentDevice = device;
+        _currentVerbs = [];
+        _activeInlineForm = null;
+        _activeInlineVerb = null;
+        _groupViews.Clear();
+        _volumeSlider = null;
+        _volumeLabel = null;
+        _muteButton = null;
+        _volumeMuted = false;
+        DeviceStateLine.Text = string.Empty;
+        DeviceStateLine.Visibility = Visibility.Collapsed;
+        ChosenSection.Visibility = Visibility.Visible;
+        ChosenSection.IsExpanded = true;
+        ChosenLoading.Visibility = Visibility.Collapsed;
+        PanelGroupsHost.Children.Clear();
+        NotAllowedSection.Visibility = Visibility.Collapsed;
+        NotAllowedList.Children.Clear();
+        ChosenError.SetResourceReference(TextBlock.TextProperty, "RemoteRefusalUnavailable");
+        ChosenError.Visibility = Visibility.Visible;
     }
 
     private void DevicePicker_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -187,6 +236,7 @@ public partial class ExternalControlWindow
         _currentDevice = device;
         _currentVerbs = [];
         _activeInlineForm = null;
+        _activeInlineVerb = null;
         _groupViews.Clear();
         _volumeSlider = null;
         _volumeLabel = null;
@@ -232,7 +282,7 @@ public partial class ExternalControlWindow
         ApplyProbedVolume(state);
     }
 
-    private async Task SendPanelCommandAsync(
+    private async Task<ExchangeSourceService.ExchangeCommandOutcome?> SendPanelCommandAsync(
         ExchangeDeviceRecord device,
         AppCommandEntry entry,
         string actionCaption,
@@ -243,7 +293,7 @@ public partial class ExternalControlWindow
     {
         if (RemoteCommandController.RequiresConfirm(entry) && !ConfirmSend(device, entry, actionCaption, args))
         {
-            return;
+            return null;
         }
 
         groupView.PrintedBox.Visibility = Visibility.Collapsed;
@@ -255,13 +305,13 @@ public partial class ExternalControlWindow
         var outcome = await Controller.SendAsync(device, entry, actionCaption, args, delaySeconds, CancellationToken.None);
         if (_closed)
         {
-            return;
+            return null;
         }
 
         if (outcome.Answer is { } answer)
         {
             ShowPanelAnswer(device, entry, answer, groupView, listVerbForRows);
-            return;
+            return outcome;
         }
 
         groupView.StatusText.Text = RemoteControlText.Refusal(outcome.Reason);
@@ -270,6 +320,8 @@ public partial class ExternalControlWindow
         {
             await LoadSelectedDeviceAsync(device, forceRefresh: true);
         }
+
+        return outcome;
     }
 
     private void ShowPanelAnswer(

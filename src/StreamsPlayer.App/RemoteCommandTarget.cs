@@ -26,9 +26,13 @@ internal sealed partial class RemoteCommandTarget
     private readonly SemaphoreSlim _settingsGate = new(1, 1);
     private readonly SemaphoreSlim _ringGate = new(1, 1);
     private readonly SemaphoreSlim _logWriteGate = new(1, 1);
+    private static readonly TimeSpan UnverifiedLogSaveInterval = TimeSpan.FromSeconds(5);
+    private const int UnverifiedImmediateBurstLimit = 5;
     private RemoteCommandRing _ring = new();
     private readonly object _logGate = new();
     private RemoteCommandLog _commandLog = new();
+    private DateTimeOffset _lastUnverifiedSave = DateTimeOffset.MinValue;
+    private int _unverifiedSavesInWindow;
     private CancellationToken _stoppingToken = CancellationToken.None;
 
     internal RemoteCommandTarget(string dataDirectory, ExchangeSourceService exchange,
@@ -76,7 +80,15 @@ internal sealed partial class RemoteCommandTarget
         await _settingsGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            _settings = await _store.LoadSettingsAsync(cancellationToken).ConfigureAwait(false);
+            var (loaded, migrated) = await _store
+                .LoadSettingsWithMigrationAsync(AppCommandManifest.Embedded, cancellationToken)
+                .ConfigureAwait(false);
+            if (migrated)
+            {
+                await _store.SaveSettingsAsync(loaded, cancellationToken).ConfigureAwait(false);
+            }
+
+            _settings = loaded;
             _ring = await _store.LoadRingAsync(cancellationToken).ConfigureAwait(false);
             var log = await _store.LoadLogAsync(cancellationToken).ConfigureAwait(false);
             lock (_logGate)
@@ -210,7 +222,7 @@ internal sealed partial class RemoteCommandTarget
             return;
         }
 
-        var arguments = RemoteCommandLog.LoggedArguments(request.Verb, request.Args);
+        var arguments = RemoteCommandLog.LoggedArguments(request.Verb, request.Args, keepCommandValue: false);
 
         var stored = await RingAnswerAsync(inbound.ControllerId, inbound.RequestId).ConfigureAwait(false);
         if (stored is not null)
@@ -225,7 +237,7 @@ internal sealed partial class RemoteCommandTarget
         if (RemoteCommandWindow.IsExpired(request.IssuedAt, request.TtlSeconds, now))
         {
             await FinishAsync(inbound, controllerName, request, string.Empty, RemoteCommandAnswer.Expired(inbound.RequestId),
-                arguments, cancellationToken).ConfigureAwait(false);
+                arguments, cancellationToken, recordInRing: false).ConfigureAwait(false);
             return;
         }
 
@@ -269,6 +281,15 @@ internal sealed partial class RemoteCommandTarget
             if (!await AskAsync(question, cancellationToken).ConfigureAwait(false))
             {
                 await FinishAsync(inbound, controllerName, request, decision.Entry!.Risk, RemoteCommandAnswer.Declined(inbound.RequestId),
+                    arguments, cancellationToken).ConfigureAwait(false);
+                return;
+            }
+
+            if (!IsController(inbound.ControllerId)
+                || RemoteControlPolicy.Decide(inbound.RequestId, Settings, inbound.ControllerId, request.Verb,
+                    AppRemoteSurface.Manifest).Kind == RemoteDecisionKind.Refuse)
+            {
+                await FinishAsync(inbound, controllerName, request, decision.Entry!.Risk, RemoteCommandAnswer.NotPermitted(inbound.RequestId),
                     arguments, cancellationToken).ConfigureAwait(false);
                 return;
             }
@@ -332,13 +353,16 @@ internal sealed partial class RemoteCommandTarget
     }
 
     /// <summary>
-    /// STRWIN-0341 / rule 22 and STRWIN-0342: the gate re-checked immediately before a power verb invokes the OS, and
-    /// before and while a terminal command runs - the switch, the ticked controller and the granted class as they stand
-    /// at that moment.
+    /// STRWIN-0341 / rule 22, STRWIN-0342, STRWIN-0369: the gate re-checked immediately before a power verb invokes the
+    /// OS, and before and while a terminal command runs - the switch, the eligible controller and the granted command
+    /// level as they stand at that moment.
     /// </summary>
-    private Func<bool>? StillPermittedFor(string controllerId, string riskClass) =>
-        IsRechecked(riskClass)
-            ? () => Settings.Listening && Settings.GrantFor(controllerId)?.ConsentFor(riskClass) is not null
+    private Func<bool>? StillPermittedFor(string controllerId, AppCommandEntry entry) =>
+        IsRechecked(entry.Risk)
+            ? () => Settings.Listening
+                && IsController(controllerId)
+                && !string.Equals(RemoteControlPolicy.AccessFor(Settings, controllerId, entry, AppRemoteSurface.Manifest),
+                    AppCommandRemote.AccessNoAccess, StringComparison.Ordinal)
             : null;
 
     private static bool IsRechecked(string riskClass) =>
@@ -368,20 +392,20 @@ internal sealed partial class RemoteCommandTarget
             return;
         }
 
-        var arguments = RemoteCommandLog.LoggedArguments(request.Verb, request.Args);
+        var redactedArguments = RemoteCommandLog.LoggedArguments(request.Verb, request.Args, keepCommandValue: false);
         if (await RingAnswerAsync(inbound.ControllerId, inbound.RequestId).ConfigureAwait(false) is { } stored)
         {
             // Rule 12: answered again with the stored answer, never run again.
             await inbound.ReplyAsync(Encoding.UTF8.GetBytes(stored)).ConfigureAwait(false);
             await AddLogAsync(new RemoteCommandLogEntry(now, controllerName, inbound.ControllerId, true, request.Verb,
-                string.Empty, RemoteCommandLog.Repeated, 0, arguments), cancellationToken).ConfigureAwait(false);
+                string.Empty, RemoteCommandLog.Repeated, 0, redactedArguments), cancellationToken).ConfigureAwait(false);
             return;
         }
 
         if (RemoteCommandWindow.IsExpired(request.IssuedAt, request.TtlSeconds, now))
         {
             await FinishAsync(inbound, controllerName, request, string.Empty, RemoteCommandAnswer.Expired(inbound.RequestId),
-                arguments, cancellationToken).ConfigureAwait(false);
+                redactedArguments, cancellationToken, recordInRing: false).ConfigureAwait(false);
             return;
         }
 
@@ -391,7 +415,7 @@ internal sealed partial class RemoteCommandTarget
             await inbound.ReplyAsync(RemoteCommandAnswer.Serialize(AppCommandResponse.Busy(inbound.RequestId,
                 RemoteCommandMessages.RingFull))).ConfigureAwait(false);
             await AddLogAsync(new RemoteCommandLogEntry(now, controllerName, inbound.ControllerId, true, request.Verb,
-                string.Empty, AppCommandStatus.Busy, AppCommandExit.Resources, arguments),
+                string.Empty, AppCommandStatus.Busy, AppCommandExit.Resources, redactedArguments),
                 cancellationToken).ConfigureAwait(false);
             return;
         }
@@ -399,7 +423,7 @@ internal sealed partial class RemoteCommandTarget
         if (Settings.Listening && !IsController(inbound.ControllerId))
         {
             await FinishAsync(inbound, controllerName, request, string.Empty, RemoteCommandAnswer.NotPermitted(inbound.RequestId),
-                arguments, cancellationToken).ConfigureAwait(false);
+                redactedArguments, cancellationToken).ConfigureAwait(false);
             return;
         }
 
@@ -408,7 +432,7 @@ internal sealed partial class RemoteCommandTarget
         var riskClass = decision.Entry?.Risk ?? string.Empty;
         if (decision.Kind == RemoteDecisionKind.Refuse)
         {
-            await FinishAsync(inbound, controllerName, request, riskClass, decision.Refusal!, arguments, cancellationToken)
+            await FinishAsync(inbound, controllerName, request, riskClass, decision.Refusal!, redactedArguments, cancellationToken)
                 .ConfigureAwait(false);
             return;
         }
@@ -417,11 +441,12 @@ internal sealed partial class RemoteCommandTarget
         var (words, unfit) = ReadWords(entry, request.Args, inbound.RequestId);
         if (words is null)
         {
-            await FinishAsync(inbound, controllerName, request, riskClass, unfit!, arguments, cancellationToken)
+            await FinishAsync(inbound, controllerName, request, riskClass, unfit!, redactedArguments, cancellationToken)
                 .ConfigureAwait(false);
             return;
         }
 
+        var arguments = RemoteCommandLog.LoggedArguments(request.Verb, request.Args, keepCommandValue: true);
         if (decision.Kind == RemoteDecisionKind.Ask)
         {
             var question = new RemoteConsentQuestion(controllerName, entry, words, DateTimeOffset.UtcNow + ConsentWindow);
@@ -437,7 +462,7 @@ internal sealed partial class RemoteCommandTarget
                     AppRemoteSurface.Manifest).Kind == RemoteDecisionKind.Refuse)
             {
                 await FinishAsync(inbound, controllerName, request, riskClass, RemoteCommandAnswer.NotPermitted(inbound.RequestId),
-                    arguments, cancellationToken).ConfigureAwait(false);
+                    redactedArguments, cancellationToken).ConfigureAwait(false);
                 return;
             }
         }
@@ -468,7 +493,7 @@ internal sealed partial class RemoteCommandTarget
                 await FinishAsync(inbound, controllerName, request, riskClass,
                     AppCommandResponse.Failed(inbound.RequestId, AppCommandReason.IoError, AppCommandExit.Io,
                         "The command was not run: its record could not be written to disk."),
-                    arguments, cancellationToken).ConfigureAwait(false);
+                    redactedArguments, cancellationToken).ConfigureAwait(false);
                 return;
             }
         }
@@ -478,9 +503,20 @@ internal sealed partial class RemoteCommandTarget
             Origin = RemoteOrigin,
             RemoteController = controllerName,
             RemoteControllerId = inbound.ControllerId,
-            RemoteStillPermitted = StillPermittedFor(inbound.ControllerId, entry.Risk)
+            RemoteStillPermitted = StillPermittedFor(inbound.ControllerId, entry)
         };
-        var response = await _execute(command, cancellationToken).ConfigureAwait(false);
+        AppCommandResponse response;
+        try
+        {
+            response = await _execute(command, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            _log?.Error("Remote command failed", exception);
+            response = AppCommandResponse.Failed(inbound.RequestId, AppCommandReason.Error, AppCommandExit.Failed,
+                AppCommandMessages.Failed);
+        }
+
         await FinishAsync(inbound, controllerName, request, riskClass, response, arguments, cancellationToken).ConfigureAwait(false);
     }
 
@@ -489,10 +525,11 @@ internal sealed partial class RemoteCommandTarget
 
     /// <summary>Records the answer in the ring (when the request was read), replies, and writes the log line.</summary>
     private async Task FinishAsync(RemoteCommandInbound inbound, string controllerName, RemoteCommandRequest? request,
-        string riskClass, AppCommandResponse response, IReadOnlyList<string>? arguments, CancellationToken cancellationToken)
+        string riskClass, AppCommandResponse response, IReadOnlyList<string>? arguments, CancellationToken cancellationToken,
+        bool recordInRing = true)
     {
         var answer = RemoteCommandAnswer.Serialize(response with { RequestId = inbound.RequestId });
-        if (request is not null)
+        if (request is not null && recordInRing)
         {
             await _ringGate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
@@ -524,27 +561,56 @@ internal sealed partial class RemoteCommandTarget
     {
         // The queue's writer and the out-of-band cancel are two tasks: one line is added and saved at a time.
         await _logWriteGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        bool shouldPersist;
         try
         {
+            bool addedNew;
             lock (_logGate)
             {
-                _commandLog.Add(entry);
+                addedNew = _commandLog.Record(entry);
             }
 
-            _log?.Event("REMOTE COMMAND",
-                $"verb={(entry.Verb.Length > 0 ? entry.Verb.Replace(' ', '-') : "none")}",
-                $"class={(entry.RiskClass.Length > 0 ? entry.RiskClass : "none")}",
-                $"outcome={entry.Outcome}",
-                $"exit={entry.Exit}",
-                $"verified={entry.Verified}",
-                $"args={entry.Arguments.Count}");
-            await _store.SaveLogAsync(_commandLog, cancellationToken).ConfigureAwait(false);
+            var now = DateTimeOffset.UtcNow;
+            if (entry.Verified)
+            {
+                shouldPersist = true;
+            }
+            else
+            {
+                if (now - _lastUnverifiedSave >= UnverifiedLogSaveInterval)
+                {
+                    _unverifiedSavesInWindow = 0;
+                }
+
+                shouldPersist = (addedNew && _unverifiedSavesInWindow < UnverifiedImmediateBurstLimit)
+                    || now - _lastUnverifiedSave >= UnverifiedLogSaveInterval;
+                if (shouldPersist)
+                {
+                    _lastUnverifiedSave = now;
+                    _unverifiedSavesInWindow++;
+                }
+            }
+
+            if (shouldPersist)
+            {
+                _log?.Event("REMOTE COMMAND",
+                    $"verb={(entry.Verb.Length > 0 ? entry.Verb.Replace(' ', '-') : "none")}",
+                    $"class={(entry.RiskClass.Length > 0 ? entry.RiskClass : "none")}",
+                    $"outcome={entry.Outcome}",
+                    $"exit={entry.Exit}",
+                    $"verified={entry.Verified}",
+                    $"args={entry.Arguments.Count}");
+                await _store.SaveLogAsync(_commandLog, cancellationToken).ConfigureAwait(false);
+            }
         }
         finally
         {
             _logWriteGate.Release();
         }
 
-        LogChanged?.Invoke();
+        if (shouldPersist)
+        {
+            LogChanged?.Invoke();
+        }
     }
 }

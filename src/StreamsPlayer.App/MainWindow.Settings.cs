@@ -148,6 +148,12 @@ public partial class MainWindow
         }
     }
 
+    internal async Task ApplyMinimizeToTrayFromSettingsAsync(bool enabled)
+    {
+        await PersistAsync(state => state with { MinimizeToTray = enabled });
+        ApplyMinimizeToTraySetting();
+    }
+
     /// <summary>
     /// SP-0271, <c>APP-COMMANDS</c> rule 13: the person's one switch for commands above risk <c>safe</c>. Only this
     /// Settings row changes it; no command does.
@@ -205,38 +211,40 @@ public partial class MainWindow
 
     internal async Task ApplyAudioOutputDeviceFromSettingsAsync(string? deviceId)
     {
-        var changed = deviceId != _state.AudioOutputDevice;
+        var previous = _state.AudioOutputDevice;
         await PersistAsync(state => state with { AudioOutputDevice = deviceId });
-        if (changed)
+        var committed = _state.AudioOutputDevice;
+        if (!string.Equals(committed, previous, StringComparison.Ordinal))
         {
-            _standardAudioPlayback.AudioOutputDevice = deviceId;
+            _standardAudioPlayback.AudioOutputDevice = committed;
             if (_fastMediaSorterAudioPlayback is { } broadcast)
             {
-                broadcast.AudioOutputDevice = deviceId;
+                broadcast.AudioOutputDevice = committed;
             }
 
             foreach (var player in _playerWindows)
             {
-                player.ApplyAudioOutputSettings(deviceId, _state.AudioChannelMode);
+                player.ApplyAudioOutputSettings(committed, _state.AudioChannelMode);
             }
         }
     }
 
     internal async Task ApplyAudioChannelModeFromSettingsAsync(AudioChannelMode channelMode)
     {
-        var changed = channelMode != _state.AudioChannelMode;
+        var previous = _state.AudioChannelMode;
         await PersistAsync(state => state with { AudioChannelMode = channelMode });
-        if (changed)
+        var committed = _state.AudioChannelMode;
+        if (committed != previous)
         {
-            _standardAudioPlayback.AudioChannelMode = channelMode;
+            _standardAudioPlayback.AudioChannelMode = committed;
             if (_fastMediaSorterAudioPlayback is { } broadcast)
             {
-                broadcast.AudioChannelMode = channelMode;
+                broadcast.AudioChannelMode = committed;
             }
 
             foreach (var player in _playerWindows)
             {
-                player.ApplyAudioOutputSettings(_state.AudioOutputDevice, channelMode);
+                player.ApplyAudioOutputSettings(_state.AudioOutputDevice, committed);
             }
         }
     }

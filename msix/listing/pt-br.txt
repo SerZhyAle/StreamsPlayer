@@ -59,4 +59,4 @@ Grave em um arquivo o vídeo ao vivo ou o rádio que está tocando, sem interrom
 Ouça áudio e vídeo ao vivo de um celular ou relógio com Fast Media Sorter & Organizer for Android e transmita tela, câmera, microfone ou som deste PC pela sua rede ou pelo seu servidor de troca
 
 @@Feature13
-Suas próprias coleções de canais, um histórico de audição privado e importação e exportação de listas de reprodução M3U
+Suas próprias coleções de canais, um histórico de audição privado e importação e exportação de listas de reprodução M3U com grupos e IDs do guia de TV

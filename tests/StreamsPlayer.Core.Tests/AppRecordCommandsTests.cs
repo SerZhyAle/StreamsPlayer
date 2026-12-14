@@ -49,6 +49,11 @@ public sealed class AppRecordCommandsTests
     [InlineData("record", "start", "--out", "bad|folder")]
     [InlineData("record", "start", "--out", "with\"quote")]
     [InlineData("record", "start", "--out", "C:\\<no>*such?name>")]
+    [InlineData("record", "start", "--out", @"\\?\")]
+    [InlineData("record", "start", "--out", @"\\.\")]
+    [InlineData("record", "start", "--out", @"\\?\   ")]
+    [InlineData("record", "start", "--out", @"\\?\C:\bad?folder")]
+    [InlineData("record", "start", "--out", @"\\?\C:\bad""folder")]
     [InlineData("record", "start", "--out", "C:\\one", "--out", "C:\\two")]
     [InlineData("record", "start", "--out", "C:\\one", "--id", Guid1, "--id", Guid2)]
     [InlineData("record", "start", "--out", "C:\\one", "--id", "not-a-guid")]
@@ -123,10 +128,28 @@ public sealed class AppRecordCommandsTests
     }
 
     [Theory]
+    [InlineData(@"\\?\C:\Recordings\deep")]
+    [InlineData(@"\\?\UNC\server\share\Recordings")]
+    [InlineData(@"\\.\C:\Recordings")]
+    public void RecordStartAndResolveOutAcceptExtendedLengthAndDevicePrefixedPaths(string path)
+    {
+        var parse = Parse("record", "start", "--out", path);
+        Assert.Equal(AppCommandParseKind.Verb, parse.Kind);
+        Assert.Equal(path, parse.Value("out"));
+
+        var (folder, violation) = AppRecordCommands.ResolveOut(path + Path.DirectorySeparatorChar, workingDirectory: null);
+        Assert.Null(violation);
+        Assert.Equal(path, folder);
+    }
+
+    [Theory]
     [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
     [InlineData("bad|folder")]
+    [InlineData(@"\\?\")]
+    [InlineData(@"\\.\")]
+    [InlineData(@"\\?\C:\bad?folder")]
     public void AnOutThatIsNotAPathIsRefused(string? value)
     {
         var (folder, violation) = AppRecordCommands.ResolveOut(value, Path.GetTempPath());

@@ -283,11 +283,22 @@ public partial class BroadcastWindow : Window
     private void Cast(BroadcastSource source) => HandlerBoundary.Run(nameof(Cast), async () =>
     {
         // Receivers are asked for when the menu opens (SP-0222), so the answer is waited for before the menu shows.
-        Open(await BroadcastLiveMenuBuilder.BuildCastMenuAsync(_producer, _exchange, source, this), _cards[source].CastAnchor);
+        var menu = await BroadcastLiveMenuBuilder.BuildCastMenuAsync(_producer, _exchange, source, this);
+        if (!IsLoaded)
+        {
+            return;
+        }
+
+        Open(menu, _cards[source].CastAnchor);
     });
 
     private static void Open(ContextMenu menu, FrameworkElement anchor)
     {
+        if (!anchor.IsLoaded || PresentationSource.FromVisual(anchor) is null)
+        {
+            return;
+        }
+
         menu.PlacementTarget = anchor;
         menu.Placement = PlacementMode.Bottom;
         menu.IsOpen = true;

@@ -40,8 +40,60 @@ internal sealed class ExchangeBroadcastPasswordStore(string directory)
     /// </summary>
     internal void Delete(Guid channelId)
     {
+        if (!File.Exists(_path))
+        {
+            return;
+        }
+
         var entries = new Dictionary<Guid, string>(ReadEntries());
         if (entries.Remove(channelId))
+        {
+            SaveOrDelete(entries);
+        }
+    }
+
+    internal void DeleteMany(IEnumerable<Guid> channelIds)
+    {
+        ArgumentNullException.ThrowIfNull(channelIds);
+        if (!File.Exists(_path))
+        {
+            return;
+        }
+
+        var toRemove = channelIds as ICollection<Guid> ?? channelIds.ToArray();
+        if (toRemove.Count == 0)
+        {
+            return;
+        }
+
+        var entries = new Dictionary<Guid, string>(ReadEntries());
+        var changed = false;
+        foreach (var channelId in toRemove)
+        {
+            changed |= entries.Remove(channelId);
+        }
+
+        if (changed)
+        {
+            SaveOrDelete(entries);
+        }
+    }
+
+    internal void Clear()
+    {
+        if (File.Exists(_path))
+        {
+            File.Delete(_path);
+        }
+    }
+
+    private void SaveOrDelete(Dictionary<Guid, string> entries)
+    {
+        if (entries.Count == 0)
+        {
+            Clear();
+        }
+        else
         {
             WriteEntries(entries);
         }

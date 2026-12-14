@@ -59,4 +59,4 @@ Enregistrez dans un fichier la vidéo en direct ou la radio en cours de lecture,
 Écoutez des diffusions audio et vidéo en direct de Fast Media Sorter & Organizer for Android, et diffusez l'écran, la caméra, le microphone ou le son de ce PC par votre réseau ou serveur d'échange
 
 @@Feature13
-Vos propres collections de chaînes, un historique d'écoute privé, et l'import et l'export de listes de lecture M3U
+Vos propres collections de chaînes, un historique d'écoute privé, et l'import et l'export de listes de lecture M3U avec groupes et identifiants du guide TV

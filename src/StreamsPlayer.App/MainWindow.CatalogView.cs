@@ -48,6 +48,33 @@ public partial class MainWindow
     private CatalogState? _atlasSetSource;
     private FaviconAtlasSet? _atlasSet;
     private CatalogState? _prunedSource;
+    private IReadOnlyList<StreamChannel>? _facetFoldCacheSource;
+    private readonly CatalogFacetFoldCache _facetFoldCache = new();
+
+    private CatalogFacetFoldCache GetFacetFoldCache()
+    {
+        var channels = _state.Channels;
+        if (!ReferenceEquals(_facetFoldCacheSource, channels))
+        {
+            _facetFoldCache.Clear();
+            _facetFoldCacheSource = channels;
+        }
+
+        return _facetFoldCache;
+    }
+
+    private static bool ContainsIgnoreCase(IReadOnlyList<string> values, string target)
+    {
+        for (var index = 0; index < values.Count; index++)
+        {
+            if (values[index].Equals(target, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     private void FilterChanged(object sender, EventArgs e)
     {
@@ -165,6 +192,7 @@ public partial class MainWindow
         // pinned and unpinned, and the Count over the unhidden universe for the channel count - falls out
         // of this loop.
         var channels = _state.Channels;
+        var facetCache = GetFacetFoldCache();
         var ownAccountIdentity = Exchange.HasAccount
             ? ExchangeAccountIdentity.Key(Exchange.Account.Host, Exchange.Account.Port, Exchange.Account.Login)
             : null;
@@ -231,15 +259,14 @@ public partial class MainWindow
             }
 
             if (language is not (null or AllValue) &&
-                !CatalogFacetFolding.CanonicalLanguagesForFilter(channel.Language, channel.SourceOrigin)
-                    .Any(item => item.Equals(language, StringComparison.OrdinalIgnoreCase)))
+                !ContainsIgnoreCase(facetCache.Languages(channel.Language, channel.SourceOrigin), language))
             {
                 continue;
             }
 
             // The option's value is the canonical code for catalog rows and Normalized for user-authored rows.
             if (country is not (null or AllValue) &&
-                !string.Equals(CatalogFacetFolding.CanonicalCountryForFilter(channel.Country, channel.SourceOrigin),
+                !string.Equals(facetCache.Country(channel.Country, channel.SourceOrigin),
                     country, StringComparison.OrdinalIgnoreCase))
             {
                 continue;

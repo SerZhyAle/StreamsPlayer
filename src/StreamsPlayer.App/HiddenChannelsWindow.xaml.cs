@@ -1,42 +1,50 @@
 using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
+using StreamsPlayer.Core;
 using Sza.UiKit.Controls;
 using Sza.UiKit.Model;
 
 namespace StreamsPlayer.App;
 
-internal sealed record HiddenChannelView(string Title, string RedactedUrl, string Url);
+internal sealed record HiddenChannelView(Guid Id, string Title, string RedactedUrl, string Url)
+{
+    internal string Key => Id.ToString("N");
+}
 
 // SP-0020: lists the user's hidden catalog channels and lets them unhide one at a time. Unhide only ever
 // removes a URL from the hidden set; the channel record (pin/order/collection/play-mark) is untouched.
 public partial class HiddenChannelsWindow : Window
 {
-    private readonly Func<string, Task> _unhide;
+    private readonly Func<string, Task<bool>> _unhide;
     private readonly ObservableCollection<HiddenChannelView> _rows;
 
-    internal HiddenChannelsWindow(IReadOnlyList<HiddenChannelView> rows, Func<string, Task> unhide)
+    internal HiddenChannelsWindow(IReadOnlyList<HiddenChannelView> rows, Func<string, Task<bool>> unhide)
     {
-        InitializeComponent();
         _unhide = unhide;
         _rows = new ObservableCollection<HiddenChannelView>(rows);
-        HiddenList.ItemsSource = _rows;
-        UpdateEmptyState();
     }
 
     public new bool? ShowDialog()
     {
-        KitDialogHelper.ShowModalCanvas(
-            Owner,
-            "hidden-channels",
-            LocalizationService.Get("ManageHiddenTitle"),
-            defaultWidth: 600,
-            defaultHeight: 440,
-            minWidth: 460,
-            minHeight: 340,
-            createBody: BuildKitBody,
-            helpSurface: "hidden-channels");
-        return false;
+        try
+        {
+            KitDialogHelper.ShowModalCanvas(
+                Owner,
+                "hidden-channels",
+                LocalizationService.Get("ManageHiddenTitle"),
+                defaultWidth: 600,
+                defaultHeight: 440,
+                minWidth: 460,
+                minHeight: 340,
+                createBody: BuildKitBody,
+                helpSurface: "hidden-channels");
+            return false;
+        }
+        finally
+        {
+            Close();
+        }
     }
 
     private FrameworkElement BuildKitBody(IPageSession session)
@@ -47,10 +55,19 @@ public partial class HiddenChannelsWindow : Window
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-        var byUrl = new Dictionary<string, HiddenChannelView>(StringComparer.Ordinal);
+        var byKey = new Dictionary<string, HiddenChannelView>(StringComparer.Ordinal);
         KitList? list = null;
         KitCommandBar? bar = null;
+        var saveErrorText = new TextBlock
+        {
+            Text = LocalizationService.Get("StateSaveFailed"),
+            TextWrapping = TextWrapping.Wrap,
+            Visibility = Visibility.Collapsed,
+            Margin = new Thickness(0, gap, 0, 0)
+        };
+        saveErrorText.SetResourceReference(TextBlock.ForegroundProperty, "Theme.TextMuted");
 
         CommandContext BuildContext()
         {
@@ -58,7 +75,7 @@ public partial class HiddenChannelsWindow : Window
             var selected = new List<object>(keys.Count);
             foreach (var key in keys)
             {
-                if (byUrl.TryGetValue(key, out var item))
+                if (byKey.TryGetValue(key, out var item))
                 {
                     selected.Add(item);
                 }
@@ -74,8 +91,15 @@ public partial class HiddenChannelsWindow : Window
                 return;
             }
 
-            await _unhide(view.Url);
-            _rows.Remove(view);
+            if (!await _unhide(view.Url))
+            {
+                saveErrorText.Visibility = Visibility.Visible;
+                bar?.Refresh();
+                return;
+            }
+
+            saveErrorText.Visibility = Visibility.Collapsed;
+            RemoveByIdentity(view.Url);
             if (list is not null)
             {
                 await list.RefreshAsync();
@@ -93,14 +117,14 @@ public partial class HiddenChannelsWindow : Window
 
         var spec = new ListSpec<HiddenChannelView>(
             "hidden-channels-list",
-            row => row.Url,
+            row => row.Key,
             _ =>
             {
                 var snapshot = _rows.ToArray();
-                byUrl.Clear();
+                byKey.Clear();
                 foreach (var item in snapshot)
                 {
-                    byUrl[item.Url] = item;
+                    byKey[item.Key] = item;
                 }
 
                 return Task.FromResult<IReadOnlyList<HiddenChannelView>>(snapshot);
@@ -147,10 +171,12 @@ public partial class HiddenChannelsWindow : Window
         {
             Margin = new Thickness(0, groupGap, 0, 0)
         };
-        Grid.SetRow(answerRow, 2);
+        Grid.SetRow(saveErrorText, 2);
+        Grid.SetRow(answerRow, 3);
 
         grid.Children.Add(bar);
         grid.Children.Add(list);
+        grid.Children.Add(saveErrorText);
         grid.Children.Add(answerRow);
 
         grid.Loaded += (_, _) => HandlerBoundary.Run(nameof(HiddenChannelsWindow), () => list.RefreshAsync());
@@ -166,13 +192,28 @@ public partial class HiddenChannelsWindow : Window
                 return;
             }
 
-            await _unhide(view.Url);
-            _rows.Remove(view);
+            if (!await _unhide(view.Url))
+            {
+                return;
+            }
+
+            RemoveByIdentity(view.Url);
             UpdateEmptyState();
         }
         catch (Exception exception)
         {
             HandlerBoundary.Report(nameof(Unhide_Click), exception);
+        }
+    }
+
+    private void RemoveByIdentity(string url)
+    {
+        for (var index = _rows.Count - 1; index >= 0; index--)
+        {
+            if (CatalogUrlIdentity.SameIdentity(_rows[index].Url, url))
+            {
+                _rows.RemoveAt(index);
+            }
         }
     }
 

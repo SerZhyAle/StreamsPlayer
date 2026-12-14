@@ -1,0 +1,26 @@
+{
+  "format": "sza-stream-library",
+  "version": {
+    "major": 1,
+    "minor": 0
+  },
+  "producer": "streams-win",
+  "producerVersion": "26.1214.1200",
+  "createdAt": "2026-12-14T12:00:00Z",
+  "privateAddressCount": 0,
+  "channels": [
+    {
+      "id": "10000000-0000-4000-8000-000000000001",
+      "url": "http://stream.example.com:8000/morning.mp3",
+      "title": "Morning Radio",
+      "origin": "manual",
+      "mediaKind": "audio",
+      "addedAt": "2026-10-01T08:30:00Z"
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000002",
+      "url": "https://video.example.com/news/index.m3u8",
+      "title": "World News",
+      "origin": "imported",
+      "mediaKind": "video",
+      "catego

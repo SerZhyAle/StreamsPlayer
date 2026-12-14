@@ -42,9 +42,11 @@ public static class M3uPlaylistFile
     /// <summary>Writes the playlist beside <paramref name="path"/> first and moves it into place.</summary>
     /// <exception cref="IOException">The file could not be written; any previous file is intact.</exception>
     /// <exception cref="UnauthorizedAccessException">The folder or file is not writable; any previous file is intact.</exception>
-    public static Task WriteAsync(string path, IEnumerable<StreamChannel> channels, CancellationToken cancellationToken = default)
+    public static Task WriteAsync(string path, IEnumerable<StreamChannel> channels,
+        CancellationToken cancellationToken = default, bool includeHttpHeaders = false)
     {
-        var bytes = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetBytes(M3uPlaylistWriter.Write(channels));
+        var bytes = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false)
+            .GetBytes(M3uPlaylistWriter.Write(channels, includeHttpHeaders));
         return WriteAtomicAsync(path, (stream, token) => stream.WriteAsync(bytes, token).AsTask(), cancellationToken);
     }
 

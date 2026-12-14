@@ -302,6 +302,8 @@
     <Content Include="Vectors\artwork\*" CopyToOutputDirectory="PreserveNewest" />
     <!-- STRWIN-0336: DIAGNOSTIC-REPORT 0.16 reference artifacts (section 4, section 8 C). -->
     <Content Include="Vectors\diagnostic-report\*" CopyToOutputDirectory="PreserveNewest" />
+    <!-- STRWIN-0402: STREAM-LIBRARY-BACKUP 0.1 conformance vectors (wire sza-stream-library 1.0). -->
+    <Content Include="Vectors\stream-library-v1\**\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

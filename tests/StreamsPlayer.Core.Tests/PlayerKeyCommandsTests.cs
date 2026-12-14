@@ -19,6 +19,9 @@ public sealed class PlayerKeyCommandsTests
     [InlineData(PlayerKey.M, PlayerKeyCommand.ToggleMute)]
     [InlineData(PlayerKey.A, PlayerKeyCommand.OpenAudioTracks)]
     [InlineData(PlayerKey.R, PlayerKeyCommand.ToggleRecording)]
+    [InlineData(PlayerKey.V, PlayerKeyCommand.CycleAspectRatio)]
+    [InlineData(PlayerKey.D, PlayerKeyCommand.ToggleDeinterlace)]
+    [InlineData(PlayerKey.I, PlayerKeyCommand.ToggleStreamStats)]
     public void BareKey_MapsToItsCommand(PlayerKey key, PlayerKeyCommand expected) =>
         Assert.Equal(expected, PlayerKeys.Resolve(Press(key)));
 
@@ -54,6 +57,9 @@ public sealed class PlayerKeyCommandsTests
     [InlineData(PlayerKey.M, PlayerKeyModifiers.Ctrl)]
     [InlineData(PlayerKey.F, PlayerKeyModifiers.Alt)]
     [InlineData(PlayerKey.A, PlayerKeyModifiers.Windows)]
+    [InlineData(PlayerKey.V, PlayerKeyModifiers.Ctrl)]
+    [InlineData(PlayerKey.D, PlayerKeyModifiers.Alt)]
+    [InlineData(PlayerKey.I, PlayerKeyModifiers.Shift)]
     [InlineData(PlayerKey.F11, PlayerKeyModifiers.Shift)]
     [InlineData(PlayerKey.F, PlayerKeyModifiers.Ctrl | PlayerKeyModifiers.Shift)]
     public void ModifiedLetter_IsNotThePlayersKey(PlayerKey key, PlayerKeyModifiers modifiers) =>
@@ -65,6 +71,9 @@ public sealed class PlayerKeyCommandsTests
     [InlineData(PlayerKey.M)]
     [InlineData(PlayerKey.A)]
     [InlineData(PlayerKey.R)]
+    [InlineData(PlayerKey.V)]
+    [InlineData(PlayerKey.D)]
+    [InlineData(PlayerKey.I)]
     public void HeldKey_DoesNotRepeatItsToggle(PlayerKey key) =>
         Assert.Equal(PlayerKeyCommand.None, PlayerKeys.Resolve(Press(key, isRepeat: true)));
 
@@ -74,6 +83,9 @@ public sealed class PlayerKeyCommandsTests
     [InlineData(PlayerKey.M)]
     [InlineData(PlayerKey.A)]
     [InlineData(PlayerKey.R)]
+    [InlineData(PlayerKey.V)]
+    [InlineData(PlayerKey.D)]
+    [InlineData(PlayerKey.I)]
     [InlineData(PlayerKey.Escape)]
     public void KeyTypedIntoAnEditor_IsLeftToTheEditor(PlayerKey key) =>
         Assert.Equal(PlayerKeyCommand.None, PlayerKeys.Resolve(Press(key, editorOwnsFocus: true, fullscreen: true)));

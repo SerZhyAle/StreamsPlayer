@@ -46,7 +46,7 @@ public partial class PlayerWindow
 
     private void OnBroadcastRemoved()
     {
-        if (_closing || _failureShown || _endWatch is not { } watch)
+        if (_closing || _failureShown || _sleepTimerStopped || _endWatch is not { } watch)
         {
             return;
         }

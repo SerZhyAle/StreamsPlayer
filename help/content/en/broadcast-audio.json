@@ -1,7 +1,7 @@
 {
   "name": "Live broadcast, audio",
   "summary": "The small window of one incoming audio broadcast: its own volume, Stop, Record and Reconnect.",
-  "lead": "Each incoming audio broadcast has this small window to itself. It shows the broadcast's title and state, has its own volume, and lets you stop the broadcast, record it and listen again. The window is titled with the broadcast's own title, so every broadcast window reads differently, but they all look like this. Several can be open together, beside the main window and beside one another. Closing a window, with [[Esc]] or the close box or **Close**, stops that broadcast and nothing else.",
+  "lead": "Each incoming audio broadcast has this small window to itself. It shows the broadcast's title and state, has its own volume, and lets you set a sleep timer, stop the broadcast, record it and listen again. The window is titled with the broadcast's own title, so every broadcast window reads differently, but they all look like this. Several can be open together, beside the main window and beside one another. Closing a window, with [[Esc]] or the close box or **Close**, stops that broadcast and nothing else.",
   "order": [
     "Read {@state} under the title: it shows whether the broadcast is connecting, playing, reconnecting, ended, failed or stopped.",
     "Set the level with **{@volume}**, or tick **{@mute}**. Both change this broadcast only.",
@@ -46,6 +46,16 @@
         "While it is ticked, this broadcast plays at zero. The slider keeps its position, so clearing the tick returns to the same level. It affects this broadcast only."
       ],
       "undo": "Clear the tick."
+    },
+    {
+      "id": "sleep-timer",
+      "nameKey": "SleepTimer",
+      "one": "Stops listening to this broadcast automatically after a preset duration or at a local clock time.",
+      "full": [
+        "Choose 15, 30, 45 or 60 minutes, or type a 24-hour local time (HH:mm) within the next 24 hours and press [[Enter]]. While active, the button displays the remaining time beside its clock icon.",
+        "When the timer expires, playback stops cleanly, the window stays open, and the state line explains that the sleep timer stopped playback."
+      ],
+      "undo": "Open **Sleep timer** and choose **Cancel timer**, or press **Stop**."
     },
     {
       "id": "record",

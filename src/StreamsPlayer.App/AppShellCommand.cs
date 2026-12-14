@@ -2,8 +2,10 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.IO.Pipes;
 using System.Runtime.InteropServices;
 using System.Text;
+using Microsoft.Win32.SafeHandles;
 using StreamsPlayer.Core;
 
 namespace StreamsPlayer.App;
@@ -18,16 +20,11 @@ namespace StreamsPlayer.App;
 internal static class AppShellCommand
 {
     private const string ShellName = "cmd.exe";
-    private const string CompatibilityVariable = "__COMPAT_LAYER";
-
-    /// <summary>A program whose manifest asks for elevation starts as this user instead, and fails if it needs more.</summary>
-    private const string AsInvoker = "RunAsInvoker";
-
     private const int ReadSize = 4096;
 
     private static readonly TimeSpan Watch = TimeSpan.FromSeconds(1);
 
-    /// <summary>How long the output is awaited after the shell ended: a process it left running may hold the pipes open.</summary>
+    /// <summary>How long to collect the remaining output after ending the job.</summary>
     private static readonly TimeSpan DrainGrace = TimeSpan.FromSeconds(2);
 
     /// <summary>
@@ -58,90 +55,89 @@ internal static class AppShellCommand
     private static async Task<AppCommandResponse> RunShellAsync(
         string requestId, string command, TimeSpan allowed, Func<bool> stillPermitted, CancellationToken cancellationToken)
     {
-        var start = new ProcessStartInfo
-        {
-            FileName = Path.Combine(Environment.SystemDirectory, ShellName),
-            Arguments = RemoteExec.ShellArguments(command),
-            WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true
-        };
-        start.Environment[CompatibilityVariable] = AsInvoker;
-        using var shell = new Process { StartInfo = start };
         try
         {
-            if (!shell.Start())
+            using var job = AppShellProcess.CreateJob();
+            using var input = new AnonymousPipeServerStream(PipeDirection.Out, HandleInheritability.Inheritable);
+            using var output = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.Inheritable);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!stillPermitted())
             {
-                return RemoteExec.ShellRefused(requestId);
+                return RemoteCommandAnswer.NotPermitted(requestId);
             }
+
+            using var shell = AppShellProcess.Start(job, Path.Combine(Environment.SystemDirectory, ShellName),
+                RemoteExec.ShellArguments(command), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                input, output);
+            using var stopOnCancellation = cancellationToken.Register(job.Dispose);
+            // A command reading stdin sees EOF as soon as the parent's write end closes.
+            input.Dispose();
+            return await WatchShellAsync(requestId, allowed, stillPermitted, cancellationToken, job, shell, output)
+                .ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is Win32Exception or InvalidOperationException or IOException)
         {
             return RemoteExec.ShellRefused(requestId);
         }
+    }
 
-        var printed = new CappedOutput(RemoteCommandAnswer.MaximumPayloadBytes);
+    private static async Task<AppCommandResponse> WatchShellAsync(string requestId, TimeSpan allowed,
+        Func<bool> stillPermitted, CancellationToken cancellationToken, SafeFileHandle job, SafeWaitHandle shell,
+        Stream output)
+    {
+        using var waitHandle = new ShellWaitHandle(shell);
+        using var drainCancellation = new CancellationTokenSource();
+        var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var registration = ThreadPool.RegisterWaitForSingleObject(waitHandle, static (state, _) =>
+            ((TaskCompletionSource)state!).TrySetResult(), ended, Timeout.Infinite, executeOnlyOnce: true);
         try
         {
-            // Nothing will be typed: a command that asks for input reads its end.
-            shell.StandardInput.Close();
-            var drain = Task.WhenAll(
-                printed.ReadAsync(shell.StandardOutput.BaseStream), printed.ReadAsync(shell.StandardError.BaseStream));
-            var ended = shell.WaitForExitAsync(CancellationToken.None);
+            var printed = new CappedOutput(RemoteCommandAnswer.MaximumPayloadBytes);
+            var drain = printed.ReadAsync(output, drainCancellation.Token);
             var running = Stopwatch.StartNew();
-            while (!ended.IsCompleted)
+            while (!ended.Task.IsCompleted)
             {
-                await Task.WhenAny(ended, Task.Delay(Watch, cancellationToken)).ConfigureAwait(false);
+                await Task.WhenAny(ended.Task, Task.Delay(Watch, cancellationToken)).ConfigureAwait(false);
                 cancellationToken.ThrowIfCancellationRequested();
-                if (ended.IsCompleted)
+                if (ended.Task.IsCompleted)
                 {
                     break;
                 }
 
                 if (!stillPermitted())
                 {
+                    job.Dispose();
                     return RemoteCommandAnswer.NotPermitted(requestId);
                 }
 
                 if (running.Elapsed >= allowed)
                 {
-                    Stop(shell);
+                    job.Dispose();
                     await Task.WhenAny(drain, Task.Delay(DrainGrace, CancellationToken.None)).ConfigureAwait(false);
                     var (soFar, cut) = printed.Take(ConsoleEncoding());
                     return RemoteExec.Outlived(requestId, soFar, cut);
                 }
             }
 
-            await Task.WhenAny(drain, Task.Delay(DrainGrace, CancellationToken.None)).ConfigureAwait(false);
-            var (output, truncated) = printed.Take(ConsoleEncoding());
-            return RemoteExec.Ran(requestId, shell.ExitCode, output, truncated);
+            job.Dispose();
+            await Task.WhenAny(drain, Task.Delay(DrainGrace, cancellationToken)).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            var (text, truncated) = printed.Take(ConsoleEncoding());
+            return AppShellProcess.GetExitCodeProcess(shell, out var exitCode)
+                ? RemoteExec.Ran(requestId, exitCode, text, truncated)
+                : RemoteExec.ShellRefused(requestId);
         }
         finally
         {
-            // Whatever ended this method - a withdrawn permission, the program closing, a fault - nothing it started
-            // goes on running unwatched.
-            Stop(shell);
+            job.Dispose();
+            drainCancellation.Cancel();
+            registration.Unregister(null);
         }
     }
 
-    /// <summary>Ends the shell and what it started, when it is still running.</summary>
-    private static void Stop(Process shell)
+    private sealed class ShellWaitHandle : WaitHandle
     {
-        try
-        {
-            if (!shell.HasExited)
-            {
-                shell.Kill(entireProcessTree: true);
-            }
-        }
-        catch (Exception exception) when (exception is InvalidOperationException or Win32Exception
-                                              or NotSupportedException or AggregateException)
-        {
-            // Already gone, or a process of the tree that Windows does not let this user end.
-        }
+        internal ShellWaitHandle(SafeWaitHandle handle) => SafeWaitHandle = handle;
     }
 
     /// <summary>The code page the command shell and its tools write in.</summary>
@@ -164,13 +160,13 @@ internal static class AppShellCommand
         private readonly MemoryStream _kept = new();
         private bool _cut;
 
-        internal async Task ReadAsync(Stream source)
+        internal async Task ReadAsync(Stream source, CancellationToken cancellationToken)
         {
             var piece = new byte[ReadSize];
             try
             {
                 int read;
-                while ((read = await source.ReadAsync(piece, CancellationToken.None).ConfigureAwait(false)) > 0)
+                while ((read = await source.ReadAsync(piece, cancellationToken).ConfigureAwait(false)) > 0)
                 {
                     lock (_kept)
                     {
@@ -179,6 +175,10 @@ internal static class AppShellCommand
                         _cut |= room < read;
                     }
                 }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                // The command ended and the reply no longer needs the pipe.
             }
             catch (Exception exception) when (exception is IOException or ObjectDisposedException)
             {

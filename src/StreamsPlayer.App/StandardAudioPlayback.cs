@@ -117,7 +117,7 @@ internal sealed class StandardAudioPlayback : IDisposable
     /// <summary>Whether an event stamped with <paramref name="connection"/> comes from the connection playing now.</summary>
     public bool IsCurrent(PlaybackConnectionId connection) => _connections.IsCurrent(connection);
 
-    public void Play(Uri uri, int volume)
+    public void Play(Uri uri, int volume, StreamHttpHeaders? httpHeaders = null)
     {
         ThrowIfDisposed();
         StopPlayback();
@@ -154,6 +154,7 @@ internal sealed class StandardAudioPlayback : IDisposable
             }
             _leg.Player.SetChannel(_audioChannelMode.ToLibVlc());
             _media = new Media(libVlc, uri, ":clock-jitter=0");
+            VlcHttpMediaOptions.Apply(_media, httpHeaders);
             if (!_leg.Player.Play(_media))
             {
                 ReleaseLeg();

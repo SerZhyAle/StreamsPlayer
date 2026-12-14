@@ -176,6 +176,7 @@ internal static partial class KitSettingsExchangePage
 
     private static SettingBase[] BuildGuestRows(KitSettingsSession session)
     {
+        session.ClearExchangeGuestUpdaters();
         var entries = session.Exchange.Guests.Entries;
         var rows = new List<SettingBase>(entries.Count + 2);
         if (entries.Count == 0)
@@ -192,11 +193,12 @@ internal static partial class KitSettingsExchangePage
             for (var i = 0; i < entries.Count; i++)
             {
                 var entry = entries[i];
+                var index = i;
                 var label = KitSettingsSession.GuestLabel(entry);
-                rows.Add(new CustomSetting($"exchange.guests.entry.{i}", string.Empty)
+                rows.Add(new CustomSetting($"exchange.guests.entry.{index}", string.Empty)
                 {
                     HelpAnchor = "e-exchange-guests",
-                    Create = () => CreateGuestEntryRow(session, entry, label, forgetCaption)
+                    Create = () => CreateGuestEntryRow(session, entry, index, label, forgetCaption)
                 });
             }
         }
@@ -206,7 +208,7 @@ internal static partial class KitSettingsExchangePage
             rows.Add(new CustomSetting("exchange.guests.status", string.Empty)
             {
                 HelpAnchor = "e-exchange-guests",
-                Create = () => CreateStatusBanner(session.ExchangeGuestStatusText, session.RegisterExchangeViewUpdater)
+                Create = () => CreateStatusBanner("exchange.guests.status", session.ExchangeGuestStatusText, session.RegisterExchangeViewUpdater)
             });
         }
 
@@ -288,7 +290,10 @@ internal static partial class KitSettingsExchangePage
         return KitDialogHelper.AsSettingsEditor(box);
     }
 
-    private static FrameworkElement CreateStatusBanner(Func<string> readText, Action<Action> registerUpdater)
+    private static FrameworkElement CreateStatusBanner(
+        string updaterKey,
+        Func<string> readText,
+        Action<string, Action> registerUpdater)
     {
         var dock = new DockPanel();
         var mark = new ExchangeMarkIcon
@@ -304,7 +309,7 @@ internal static partial class KitSettingsExchangePage
         text.SetResourceReference(TextBlock.ForegroundProperty, "Theme.TextPrimary");
         dock.Children.Add(text);
 
-        registerUpdater(() =>
+        registerUpdater(updaterKey, () =>
         {
             var current = readText();
             text.Text = current;
@@ -318,6 +323,7 @@ internal static partial class KitSettingsExchangePage
     private static FrameworkElement CreateGuestEntryRow(
         KitSettingsSession session,
         ExchangeAccount entry,
+        int index,
         string label,
         string forgetCaption)
     {
@@ -325,11 +331,11 @@ internal static partial class KitSettingsExchangePage
         var signOut = new Button
         {
             Content = forgetCaption,
-            IsEnabled = !session.IsExchangeBusy,
             Margin = new Thickness(8, 0, 0, 0)
         };
         signOut.SetResourceReference(FrameworkElement.StyleProperty, "RemoveGlyphButton");
         AutomationProperties.SetName(signOut, label + " - " + forgetCaption);
+        session.RegisterExchangeViewUpdater($"exchange.guests.entry.{index}", () => signOut.IsEnabled = !session.IsExchangeBusy);
         signOut.Click += (_, _) =>
             HandlerBoundary.Run("KitSettingsExchangePage.GuestSignOut", () => session.SignOutGuestAsync(entry));
         DockPanel.SetDock(signOut, Dock.Right);

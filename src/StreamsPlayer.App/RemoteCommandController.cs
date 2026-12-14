@@ -31,14 +31,16 @@ internal sealed class RemoteCommandController
     private sealed record CacheKey(string DeviceId, string LanguageTag);
 
     private readonly ExchangeSourceService _exchange;
+    private readonly Func<AppLanguage> _currentLanguage;
     private readonly object _gate = new();
     private readonly List<SentCommand> _sent = [];
     private readonly Dictionary<CacheKey, DeviceVerbs> _verbCache = [];
     private readonly Dictionary<string, int> _activePowerCountdowns = new(StringComparer.Ordinal);
 
-    internal RemoteCommandController(ExchangeSourceService exchange)
+    internal RemoteCommandController(ExchangeSourceService exchange, Func<AppLanguage>? currentLanguage = null)
     {
         _exchange = exchange;
+        _currentLanguage = currentLanguage ?? (() => LocalizationService.CurrentLanguage);
     }
 
     /// <summary>Raised after a command was sent and recorded in C3; a view marshals it to its own thread.</summary>
@@ -79,7 +81,7 @@ internal sealed class RemoteCommandController
     internal async Task<DeviceVerbs?> VerbsAsync(
         ExchangeDeviceRecord device, CancellationToken cancellationToken, bool forceRefresh = false)
     {
-        var uiLang = InterfaceLanguages.For(LocalizationService.CurrentLanguage).DictionaryCode;
+        var uiLang = InterfaceLanguages.For(_currentLanguage()).DictionaryCode;
         var cacheKey = new CacheKey(device.DeviceId, uiLang);
         if (!forceRefresh)
         {
@@ -100,7 +102,7 @@ internal sealed class RemoteCommandController
 
         var outcome = await _exchange.SendCommandAsync(device.DeviceId, commands, new JsonObject(),
             RemoteCommandRequest.DefaultTtlSeconds, 0, cancellationToken).ConfigureAwait(false);
-        if (outcome.Answer is not { } answer || answer.Data.ValueKind != JsonValueKind.Object)
+        if (outcome.Answer is not { Status: AppCommandStatus.Done } answer || answer.Data.ValueKind != JsonValueKind.Object)
         {
             var reason = outcome.Reason ?? outcome.Answer?.Status ?? "failed";
             Record(device.DeviceName, commands.Name, commands.Summary, reason);
@@ -119,29 +121,42 @@ internal sealed class RemoteCommandController
             return null;
         }
 
+        var localizedReadSucceeded = true;
+        var effectiveLang = "en";
         var supportsLang = manifest.Find(CommandsVerb)?.FindArgument("lang") is not null;
         if (supportsLang && !string.Equals(uiLang, "en", StringComparison.OrdinalIgnoreCase))
         {
+            localizedReadSucceeded = false;
             var localizedOutcome = await _exchange.SendCommandAsync(device.DeviceId, commands,
                 new JsonObject { ["lang"] = uiLang }, RemoteCommandRequest.DefaultTtlSeconds, 0, cancellationToken)
                 .ConfigureAwait(false);
-            if (localizedOutcome.Answer is { } locAnswer && locAnswer.Data.ValueKind == JsonValueKind.Object)
+            if (localizedOutcome.Answer is { Status: AppCommandStatus.Done } locAnswer && locAnswer.Data.ValueKind == JsonValueKind.Object)
             {
                 try
                 {
                     manifest = AppCommandManifest.ParseRemoteView(JsonSerializer.SerializeToUtf8Bytes(locAnswer.Data));
+                    localizedReadSucceeded = true;
+                    effectiveLang = uiLang;
                 }
                 catch (FormatException)
                 {
-                    // Keep the unlocalized manifest already read above.
+                    // Keep the unlocalized manifest already read above, without caching it under uiLang.
                 }
             }
         }
 
-        var result = new DeviceVerbs(manifest.CliVersion, uiLang, manifest.Commands);
+        var result = new DeviceVerbs(manifest.CliVersion, effectiveLang, manifest.Commands);
         lock (_gate)
         {
-            _verbCache[cacheKey] = result;
+            if (localizedReadSucceeded)
+            {
+                _verbCache[cacheKey] = result;
+            }
+            else
+            {
+                _verbCache.Remove(cacheKey);
+                _verbCache[new CacheKey(device.DeviceId, "en")] = result;
+            }
         }
 
         return result;

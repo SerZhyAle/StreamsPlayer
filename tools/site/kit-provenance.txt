@@ -1,6 +1,6 @@
 # Vendored web files - docs/assets/sza-kit.css is a byte-identical copy of the reference stylesheet of the
-# PAGE-STYLE contract (owner: sza.od.ua portfolio hub; PAGE-STYLE 3.14 / 3.15 kit revision of 2026-12-02,
-# STRWIN-0334; unchanged in PAGE-STYLE 3.15).
+# PAGE-STYLE contract (owner: sza.od.ua portfolio hub; PAGE-STYLE 3.16 kit revision of 2026-12-13,
+# STRWIN-0392; light-theme .quickstart and .secnum contrast fix).
 # The file is never edited here: a page extends it through docs/style.css, linked after it
 # (PAGE-STYLE section 5). To take a newer kit, copy the file over, replace the hash below, rebuild the
 # site and re-read docs/style.css against it. The kit's --wide is 100% (full width, PAGE-CONTENT 1.3
@@ -10,7 +10,7 @@
 # VERSION.json stamp: library=Sza.UiKit.Web, version=0.1.0, tokenSource=Sza.UiKit 0.3.0, generated=2026-12-05,
 # governingContract=PAGE-STYLE 3.15; STRWIN-0350). Edit no file inside docs/assets/uikit/.
 # tools/site/build-site.ps1 -Check fails when any served vendored file stops matching its hash below.
-sza-kit.css  B784A1B0237A86AA554757ABD249B12DBA62773704F4E14E061864E281C550DA
+sza-kit.css  40061D690214AB92A8350901739CAAA8D101DFCD51B0105272EC73DF45E7BD03
 wave-particles.js  DD90A5B307152BF5A5B326CE0274922329BDB9EEFDC98C66DCCDCCC02CAB1444
 uikit/COVERAGE.md  F20559E118E6B46BD4EC92AA657AC6F4DAE313FF30A9985D2F8469C6CE5CF827
 uikit/LICENSE.txt  7B9BD8AAB89DE19319A0EA7BE96519C6AB965B7E983816C8A7D72AA95A5D64A5

@@ -97,6 +97,76 @@ public sealed class StreamPreferencesTests
     }
 
     [Fact]
+    public async Task StoreRecoversOnceCorruptOrLockedFileBecomesReadableOrRemoved()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), $"sp-prefs-recover-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var store = new StreamPreferencesStore(directory);
+            await store.SaveAsync(new StreamPreferences { PreferredTopics = ["Jazz & Blues"], PromptCompleted = true });
+
+            // Transient lock (FileShare.None) makes LoadAsync set IsUnreadable and SaveAsync refuse overwrite.
+            using (new FileStream(store.PreferencesPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                var whileLocked = await store.LoadAsync();
+                Assert.True(store.IsUnreadable);
+                Assert.Empty(whileLocked.PreferredTopics);
+
+                await Assert.ThrowsAsync<IOException>(() => store.SaveAsync(new StreamPreferences
+                {
+                    PreferredTopics = ["Rock"],
+                    PromptCompleted = true
+                }));
+            }
+
+            // Once the lock lifts, SaveAsync re-probes under the gate and succeeds; LoadAsync clears IsUnreadable.
+            var afterUnlock = await store.LoadAsync();
+            Assert.False(store.IsUnreadable);
+            Assert.Equal(["Jazz & Blues"], afterUnlock.PreferredTopics);
+
+            await File.WriteAllTextAsync(store.PreferencesPath, "{ corrupt");
+            await store.LoadAsync();
+            Assert.True(store.IsUnreadable);
+
+            File.Delete(store.PreferencesPath);
+            await store.SaveAsync(new StreamPreferences { PreferredTopics = ["Rock"], PromptCompleted = true });
+            Assert.False(store.IsUnreadable);
+            var reloaded = await store.LoadAsync();
+            Assert.Equal(["Rock"], reloaded.PreferredTopics);
+        }
+        finally
+        {
+            if (Directory.Exists(directory))
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public void MergeVisibleSelectionPreservesHiddenAdultTopicWhenFilterIsOn()
+    {
+        var keptWithRock = StreamPreferences.MergeVisibleSelection(
+            ["Rock"],
+            ["Pop", CatalogTopics.Adult],
+            hideAdultContent: true);
+        Assert.Equal(["Rock", CatalogTopics.Adult], keptWithRock);
+
+        var keptWhenClearingVisible = StreamPreferences.MergeVisibleSelection(
+            [],
+            [CatalogTopics.Adult],
+            hideAdultContent: true);
+        Assert.Equal([CatalogTopics.Adult], keptWhenClearingVisible);
+
+        var droppedWhenFilterOff = StreamPreferences.MergeVisibleSelection(
+            ["Rock"],
+            ["Rock", CatalogTopics.Adult],
+            hideAdultContent: false);
+        Assert.Equal(["Rock"], droppedWhenFilterOff);
+    }
+
+    [Fact]
     public void SorterOrdersPreferredTopicsFirstInRankOrderAndBreaksTiesByTitle()
     {
         var channels = new[]

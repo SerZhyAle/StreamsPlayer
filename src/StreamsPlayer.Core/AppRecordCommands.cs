@@ -379,10 +379,30 @@ public static class AppRecordCommands
     // SP-0291 (R1): GetInvalidPathChars() carries only '|' and the control characters, so a name Windows refuses
     // in every folder ('"' among them) reached the app's write probe, which answered the weaker 'missing' (exit 11)
     // for a folder that can never exist. The parser names as unusable every character a folder name cannot carry.
+    // STRWIN-0387 (S11-3): keep Windows extended-length (\\?\) and device (\\.\) prefixes usable by testing the
+    // path body after a leading prefix while still rejecting a bare prefix or any '?' inside the body.
     private static readonly char[] UnusableFolderChars = [.. Path.GetInvalidPathChars(), '"', '<', '>', '?', '*'];
 
-    private static bool IsUsablePathText(string value) =>
-        !string.IsNullOrWhiteSpace(value) && value.IndexOfAny(UnusableFolderChars) < 0;
+    private static bool IsUsablePathText(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return false;
+        }
+
+        var body = value.AsSpan().Trim();
+        if (body.StartsWith(@"\\?\".AsSpan(), StringComparison.Ordinal) ||
+            body.StartsWith(@"\\.\".AsSpan(), StringComparison.Ordinal))
+        {
+            body = body[4..];
+            if (body.IsEmpty || body.IsWhiteSpace())
+            {
+                return false;
+            }
+        }
+
+        return body.IndexOfAny(UnusableFolderChars) < 0;
+    }
 
     private static string Normalize(string folder) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
 

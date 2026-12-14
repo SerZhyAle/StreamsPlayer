@@ -336,6 +336,13 @@ public sealed record StreamChannel
     /// </summary>
     public string? ResourceAccessNote { get; init; }
 
+    /// <summary>
+    /// STRWIN-0400: optional TV guide identifier (<c>tvg-id</c> from Extended M3U8 or <c>tvg_id</c> from
+    /// the catalog), used ahead of channel-name matching when binding to a TV schedule.
+    /// </summary>
+    public string? TvgId { get; init; }
+    public StreamHttpHeaders? HttpHeaders { get; init; }
+
     // SP-0033: region-restriction heuristic observed from the catalog maintainer's network only. A
     // GeoRestricted channel is deliberately kept and stays fully playable - never gate, reorder, or
     // hide on this, and never turn it into a playback decision or a failure verdict.
@@ -379,7 +386,9 @@ public sealed record CatalogEntry(
     string? Format = null,
     string? Bitrate = null,
     bool? IsLive = null,
-    ChannelAccess Access = ChannelAccess.Open);
+    ChannelAccess Access = ChannelAccess.Open,
+    string? TvgId = null,
+    StreamHttpHeaders? HttpHeaders = null);
 
 public sealed record StreamBank(
     IReadOnlyList<CatalogEntry> Entries,
@@ -434,6 +443,14 @@ public sealed record ChannelCollection
     public required Guid Id { get; init; }
     public required string Name { get; init; }
     public List<Guid> ChannelIds { get; init; } = [];
+
+    /// <summary>
+    /// STRWIN-0402 / <c>STREAM-LIBRARY-BACKUP</c> rule 23: ordered member slots kept only while one or more
+    /// restored catalog references in this collection are still waiting for a bank install or refresh. Cleared to
+    /// <c>null</c> once every waiting reference has settled so ordinary collections add zero bytes to state.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<LibraryBackupReference>? PendingMemberOrder { get; init; }
 }
 
 public sealed record CatalogState
@@ -458,6 +475,13 @@ public sealed record CatalogState
     /// Only <see cref="SourceOrigin.Catalog"/> rows are ever hidden; user rows are deleted instead.
     /// </summary>
     public List<string> HiddenCatalogUrls { get; init; } = [];
+
+    /// <summary>
+    /// STRWIN-0402 / <c>STREAM-LIBRARY-BACKUP</c> rules 1 and 23: explicit pin ordering (topmost first), including
+    /// any pinned catalog references waiting for a bank install or refresh. Omitted when <c>null</c>.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<LibraryBackupReference>? PinnedOrder { get; init; }
     public string? AtlasFileName { get; init; }
     public DateTimeOffset? LastCatalogRefreshAt { get; init; }
 
@@ -606,6 +630,13 @@ public sealed record CatalogState
     /// <see cref="StandardSettings.Declarations"/>, so it never travels to another device.
     /// </summary>
     public bool AcceptsRestrictedCommands { get; init; }
+
+    /// <summary>
+    /// STRWIN-0398: whether minimizing the main catalog window hides it to a Windows notification-area (system tray)
+    /// icon while radio keeps playing. Defaults off so existing installations keep ordinary taskbar minimizing.
+    /// Deliberately absent from <see cref="StandardSettings.Declarations"/> (local to this PC, never synced).
+    /// </summary>
+    public bool MinimizeToTray { get; init; }
 
     /// <summary>
     /// Which published artwork build seeded the local preview store, as

@@ -1,4 +1,3 @@
-#requires -Version 7.0
 <#
 .SYNOPSIS
     Repository wrapper around the sza plugin's release-ledger writer (RELEASE-LEDGER 0.1).
@@ -43,6 +42,23 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+
+# STRWIN-0377: check PowerShell 7+ at runtime instead of #requires -Version 7.0 so -BestEffort callers
+# running under Windows PowerShell 5.1 (such as build.ps1) skip cleanly rather than aborting before execution.
+if ($PSVersionTable.PSVersion.Major -lt 7) {
+    $versionMessage = "requires PowerShell 7.0+, running $($PSVersionTable.PSVersion)"
+    if ($CheckRender) {
+        Write-Host "release-ledger-render: COULD NOT VERIFY ($versionMessage)"
+        exit 2
+    }
+    if ($BestEffort) {
+        Write-Host "release-ledger: skipped ($versionMessage)" -ForegroundColor Yellow
+        $global:LASTEXITCODE = 0
+        exit 0
+    }
+    Write-Error "release-ledger: $versionMessage" -ErrorAction Continue
+    exit 2
+}
 
 function Find-ReleaseLedgerScript {
     if ($LedgerScriptPath) { return $LedgerScriptPath }

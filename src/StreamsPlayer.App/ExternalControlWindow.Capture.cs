@@ -10,7 +10,9 @@ public partial class ExternalControlWindow
     {
         const string deviceId = "demo-tablet";
         const string deviceName = "Demo Tablet";
+        StreamsPlayerKitBootstrap.Ensure();
         var window = new ExternalControlWindow();
+        window.ApplyKitControls();
         window.SetActiveView(1);
         window.RemoteListeningOption.IsChecked = true;
         window.StateText.SetResourceReference(TextBlock.TextProperty, "RemoteStateReady");
@@ -20,9 +22,9 @@ public partial class ExternalControlWindow
         window.PopulateConsent(new RemoteConsentQuestion(deviceName, command, [], DateTimeOffset.MaxValue));
         window.ConsentCountdown.Text = LocalizationService.Format("RemotePromptCountdown", (int)RemoteCommandTarget.ConsentWindow.TotalSeconds);
         window.ControllersState.Visibility = Visibility.Collapsed;
-        var row = new ControllerRow(window, deviceId, expanded: false);
-        row.Update(new ExchangeDeviceRecord(deviceId, deviceName, IsOnline: true) { Product = "streamsplayer-android" }, grant: null);
-        window.ControllersList.Children.Add(row.View);
+        window.PopulateT3ForCapture(
+            [new ExchangeDeviceRecord(deviceId, deviceName, IsOnline: true) { Product = "streamsplayer-android" }],
+            new RemoteControlSettings(true, [RemoteControllerGrant.Ticked(deviceId, deviceName)]));
         window.RefreshCommands();
         return window;
     }

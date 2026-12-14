@@ -61,6 +61,9 @@ internal sealed class LibVlcVideoBackend : IVideoBackend
     private double _rateSeconds;
     private int _openedLegs;
     private int _statsLeg;
+    private double? _lastInKbps;
+    private double? _lastDispFps;
+    private VideoAspectMode _aspectMode = VideoAspectMode.Default;
     private readonly PlaybackStatsFilter _statsFilter = new();
     // Engine log records arrive on engine threads; the filter is single-threaded, so it gets its own gate.
     // Deliberately not reset per leg: the repetition worth collapsing spans reconnects.
@@ -117,6 +120,7 @@ internal sealed class LibVlcVideoBackend : IVideoBackend
             _mediaPlayer.ESSelected += MediaPlayer_TracksChanged;
             _mediaPlayer.SnapshotTaken += MediaPlayer_SnapshotTaken;
             _videoView = new LibVLCSharp.WPF.VideoView { MediaPlayer = _mediaPlayer };
+            _videoView.SizeChanged += VideoView_SizeChanged;
             // SP-0121: decided before Record is ever offered, from the engine that was actually loaded.
             var probeFailure = LibVlcRecording.Probe(_libVlc.Version);
             _recordUnavailableReason = probeFailure is null ? null : "RecordUnavailableEngine";
@@ -200,6 +204,71 @@ internal sealed class LibVlcVideoBackend : IVideoBackend
         set => ApplyAudio(player => player.SetChannel(value.ToLibVlc()), "audio-channel");
     }
 
+    public VideoAspectMode AspectMode
+    {
+        get => _aspectMode;
+        set
+        {
+            _aspectMode = value;
+            ApplyAspectMode();
+        }
+    }
+
+    // STRWIN-0401 (owner decision 2026-12-14): pinned LibVLC 3.0.23 has no live path back to
+    // content-detected Auto without reopening the stream, so deinterlace switching is unavailable
+    // here and the engine keeps its existing behavior untouched.
+    public bool CanSwitchDeinterlaceLive => false;
+
+    public VideoDeinterlaceMode DeinterlaceMode
+    {
+        get => VideoDeinterlaceMode.Auto;
+        set { }
+    }
+
+    private void VideoView_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (_aspectMode == VideoAspectMode.Fill && !IsReleased)
+        {
+            ApplyAspectMode();
+        }
+    }
+
+    private void ApplyAspectMode()
+    {
+        if (IsReleased)
+        {
+            return;
+        }
+
+        string? ratio = _aspectMode switch
+        {
+            VideoAspectMode.Ratio16x9 => "16:9",
+            VideoAspectMode.Ratio4x3 => "4:3",
+            VideoAspectMode.Fill => ViewportAspectRatio(),
+            _ => null
+        };
+
+        try
+        {
+            _mediaPlayer.CropGeometry = string.Empty;
+            _mediaPlayer.Scale = 0f;
+            _mediaPlayer.AspectRatio = ratio;
+        }
+        catch (Exception ex) when (ex is VLCException or ObjectDisposedException)
+        {
+            _log.Event("PICTURE SET", "ok=false", $"aspect={_aspectMode}", $"err={ex.Message}", $"url={_lastUrl}");
+        }
+    }
+
+    private string? ViewportAspectRatio()
+    {
+        var width = (int)Math.Round(_videoView.ActualWidth);
+        var height = (int)Math.Round(_videoView.ActualHeight);
+        return width > 0 && height > 0
+            ? string.Create(CultureInfo.InvariantCulture, $"{width}:{height}")
+            : null;
+    }
+
     // Both setters are driven from the UI thread while teardown may already be running on a worker
     // thread, and a native call on a stopped or disposed MediaPlayer ends the process without a managed
     // exception for the log to carry. An unwritten audio setting is worth far less than the session.
@@ -237,7 +306,7 @@ internal sealed class LibVlcVideoBackend : IVideoBackend
     public event Action<Guid, BitmapSource>? SnapshotReady;
 
     public bool Play(Uri url, uint cacheMilliseconds, bool rtspOverTcp, bool softwareDecode, StreamQualityRung? qualityCeiling,
-        bool liveBroadcast = false)
+        bool liveBroadcast = false, StreamHttpHeaders? httpHeaders = null)
     {
         lock (_mediaGate)
         {
@@ -265,6 +334,7 @@ internal sealed class LibVlcVideoBackend : IVideoBackend
             {
                 // SP-0246 S4-1: Media created inside try so RaiseInterrupted(endedSegment) runs even if constructor throws.
                 next = new Media(_libVlc, url);
+                VlcHttpMediaOptions.Apply(next, httpHeaders);
                 next.AddOption($":network-caching={cacheMilliseconds}");
                 next.AddOption($":live-caching={cacheMilliseconds}");
                 _recording.PrepareLeg(next, leg);
@@ -321,6 +391,7 @@ internal sealed class LibVlcVideoBackend : IVideoBackend
         }
 
         _released = true;
+        _videoView.SizeChanged -= VideoView_SizeChanged;
         _videoView.MediaPlayer = null; // detach from the WPF VideoView on the UI thread (fast, non-blocking)
         _mediaPlayer.Buffering -= MediaPlayer_Buffering;
         _mediaPlayer.EncounteredError -= MediaPlayer_EncounteredError;
@@ -499,6 +570,8 @@ internal sealed class LibVlcVideoBackend : IVideoBackend
             _rateDisplayed = 0;
             _rateTicks = 0;
             _rateSeconds = 0;
+            _lastInKbps = null;
+            _lastDispFps = null;
             _statsFilter.Reset();
         }
 
@@ -515,6 +588,8 @@ internal sealed class LibVlcVideoBackend : IVideoBackend
         OpenRateInterval();
         var inKbps = Rate(ref _rateBytes, (long)s.DemuxReadBytes, 8d / 1000d);
         var dispFps = Rate(ref _rateDisplayed, (long)s.DisplayedPictures, 1d);
+        _lastInKbps = inKbps;
+        _lastDispFps = dispFps;
 
         if (!_statsFilter.ShouldLog(
             tag,
@@ -708,11 +783,11 @@ internal sealed class LibVlcVideoBackend : IVideoBackend
         }
 
         using var media = _mediaPlayer.Media;
-        if (media is null)
-        {
-            return null;
-        }
+        return media is null ? null : ReadRendition(media);
+    }
 
+    private static VideoRendition? ReadRendition(Media media)
+    {
         var newest = -1;
         VideoRendition? playing = null;
         foreach (var track in media.Tracks)
@@ -727,6 +802,34 @@ internal sealed class LibVlcVideoBackend : IVideoBackend
         }
 
         return playing;
+    }
+
+    // Same Media-wrapper discipline as LogStats: retains native media per call, disposed via using.
+    public LiveStreamStatsSnapshot? ReadLiveStats()
+    {
+        if (IsReleased)
+        {
+            return null;
+        }
+
+        using var media = _mediaPlayer.Media;
+        if (media is null)
+        {
+            return null;
+        }
+
+        var transmission = StreamTransmissionProbe.Read(media);
+        var rendition = ReadRendition(media);
+        var width = rendition is { Width: > 0 } ? rendition.Width : transmission.Width;
+        var height = rendition is { Height: > 0 } ? rendition.Height : transmission.Height;
+        double? fps = _lastDispFps is > 0
+            ? _lastDispFps
+            : transmission.FrameRate is > 0
+                ? transmission.FrameRate
+                : _mediaPlayer.Fps > 0 ? _mediaPlayer.Fps : null;
+        double? bitrate = _lastInKbps is > 0 ? _lastInKbps : transmission.ObservedKilobitsPerSecond;
+        var statistics = media.Statistics;
+        return new LiveStreamStatsSnapshot(width, height, fps, transmission.VideoCodec, bitrate, statistics.LostPictures);
     }
 
     public string? RecordUnavailableReason => _recordUnavailableReason;
@@ -890,7 +993,15 @@ internal sealed class LibVlcVideoBackend : IVideoBackend
     // Log-only handlers run on VLC threads; CurrentLog is thread-safe, so no dispatcher hop is needed.
     private void MediaPlayer_Opening(object? sender, EventArgs e) => _log.Event("STATE OPENING", $"url={_lastUrl}");
 
-    private void MediaPlayer_Playing(object? sender, EventArgs e) => _log.Event("STATE PLAYING", $"url={_lastUrl}");
+    private void MediaPlayer_Playing(object? sender, EventArgs e)
+    {
+        _log.Event("STATE PLAYING", $"url={_lastUrl}");
+        if (_aspectMode != VideoAspectMode.Default && !IsReleased && !_videoView.Dispatcher.HasShutdownStarted)
+        {
+            // VLC resets video-output aspect ratio on a new vout; re-apply the user's mode on the UI thread.
+            _videoView.Dispatcher.BeginInvoke(ApplyAspectMode);
+        }
+    }
 
     private void MediaPlayer_Paused(object? sender, EventArgs e) => _log.Event("STATE PAUSED", $"url={_lastUrl}");
 

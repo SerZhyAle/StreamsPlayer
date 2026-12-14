@@ -16,7 +16,8 @@ public sealed record M3uImportPreview(
     int DuplicateCount,
     int InvalidCount,
     int SkippedCount,
-    bool Truncated = false);
+    bool Truncated = false,
+    int IgnoredHeaderCount = 0);
 
 public enum M3uImportStatus
 {
@@ -33,6 +34,8 @@ public enum M3uImportStatus
 
 public static class M3uPlaylistParser
 {
+    internal const string UserAgentDirective = "#EXTVLCOPT:http-user-agent=";
+    internal const string ReferrerDirective = "#EXTVLCOPT:http-referrer=";
     /// <summary>
     /// The most new channels one import takes. The byte ceiling of <see cref="M3uImportService"/> alone
     /// still admits millions of one-line entries, each of which becomes a stored channel and a row in a
@@ -85,7 +88,8 @@ public static class M3uPlaylistParser
         var skipped = 0;
         var candidateLines = 0;
         var truncated = false;
-        string? nextTitle = null;
+        var ignoredHeaders = 0;
+        (string? Title, string? TvgId, string? Group, string? UserAgent, string? Referrer) pending = default;
 
         foreach (var originalLine in LinesOf(text))
         {
@@ -94,7 +98,18 @@ public static class M3uPlaylistParser
             {
                 // SP-0212 (L27): a title over the field cap is dropped, not stored; the channel that
                 // follows still imports, under its host's name.
-                nextTitle = TitleOf(line) is { Length: <= MaximumFieldLength } cappedTitle ? cappedTitle : null;
+                pending.Title = TitleOf(line) is { Length: <= MaximumFieldLength } cappedTitle ? cappedTitle : null;
+                pending.TvgId = AttributeOf(line, "tvg-id");
+                pending.Group = AttributeOf(line, "group-title");
+                continue;
+            }
+
+            // Trim only before the directive so trailing controls remain visible to the validator.
+            if (TryReadHeader(originalLine.TrimStart(), UserAgentDirective,
+                    StreamHttpHeaders.MaximumUserAgentLength, ref pending.UserAgent, ref ignoredHeaders)
+                || TryReadHeader(originalLine.TrimStart(), ReferrerDirective,
+                    StreamHttpHeaders.MaximumReferrerLength, ref pending.Referrer, ref ignoredHeaders))
+            {
                 continue;
             }
 
@@ -104,19 +119,19 @@ public static class M3uPlaylistParser
             }
 
             candidateLines++;
+            var entry = pending;
+            pending = default;
             // SP-0212 (L27): the per-field cap - checked before the launch test, so a line that spends
             // the whole body ceiling on one address is refused without being parsed.
             if (line.Length > MaximumFieldLength)
             {
                 invalid++;
-                nextTitle = null;
                 continue;
             }
 
             if (!StreamMediaKindClassifier.IsLaunchable(line))
             {
                 invalid++;
-                nextTitle = null;
                 continue;
             }
 
@@ -124,14 +139,12 @@ public static class M3uPlaylistParser
             if (!seenInFile.Add(identity))
             {
                 skipped++;
-                nextTitle = null;
                 continue;
             }
 
             if (existingIdentities.Contains(identity))
             {
                 duplicate++;
-                nextTitle = null;
                 continue;
             }
 
@@ -141,22 +154,44 @@ public static class M3uPlaylistParser
                 break;
             }
 
-            var title = string.IsNullOrWhiteSpace(nextTitle) ? LaunchableAddress.HostOf(line) : nextTitle;
+            var title = string.IsNullOrWhiteSpace(entry.Title) ? LaunchableAddress.HostOf(line) : entry.Title;
             newEntries.Add(new CatalogEntry(
                 title,
                 line,
                 StreamMediaKindClassifier.Classify(line),
+                entry.Group,
                 null,
                 null,
                 null,
                 null,
                 null,
-                null));
-            nextTitle = null;
+                TvgId: entry.TvgId,
+                HttpHeaders: StreamHttpHeaders.Create(entry.UserAgent, entry.Referrer)));
         }
 
         var status = candidateLines == 0 ? M3uImportStatus.Empty : M3uImportStatus.Ok;
-        return new M3uImportPreview(status, newEntries, newEntries.Count, duplicate, invalid, skipped, truncated);
+        return new M3uImportPreview(status, newEntries, newEntries.Count, duplicate, invalid, skipped, truncated,
+            ignoredHeaders);
+    }
+
+    private static bool TryReadHeader(string line, string prefix, int maximumLength, ref string? value, ref int ignored)
+    {
+        if (!line.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var valid = StreamHttpHeaders.Validate(line[prefix.Length..], maximumLength);
+        if (valid is null)
+        {
+            ignored++;
+        }
+        else
+        {
+            value = valid;
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -252,6 +287,77 @@ public static class M3uPlaylistParser
     /// </summary>
     private static string? TitleOf(string extinfLine)
     {
+        var comma = HeaderCommaIndex(extinfLine);
+        return comma >= 0 ? extinfLine[(comma + 1)..].Trim() : null;
+    }
+
+    private static string? AttributeOf(string extinfLine, string attributeName)
+    {
+        var comma = HeaderCommaIndex(extinfLine);
+        var header = comma >= 0 ? extinfLine.AsSpan(0, comma) : extinfLine.AsSpan();
+        var pos = 0;
+        while (pos < header.Length)
+        {
+            while (pos < header.Length && char.IsWhiteSpace(header[pos]))
+            {
+                pos++;
+            }
+
+            if (pos >= header.Length)
+            {
+                break;
+            }
+
+            // Skip token up to '=' or whitespace.
+            var nameStart = pos;
+            while (pos < header.Length && header[pos] != '=' && !char.IsWhiteSpace(header[pos]))
+            {
+                pos++;
+            }
+
+            if (pos >= header.Length || header[pos] != '=')
+            {
+                continue;
+            }
+
+            var key = header[nameStart..pos];
+            pos++; // skip '='
+            if (pos < header.Length && header[pos] == '"')
+            {
+                pos++;
+                var valueStart = pos;
+                while (pos < header.Length && header[pos] != '"')
+                {
+                    pos++;
+                }
+
+                if (pos == header.Length)
+                {
+                    return null;
+                }
+
+                var value = header[valueStart..pos].Trim();
+                pos++;
+                if (key.Equals(attributeName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return value.Length is > 0 and <= MaximumFieldLength ? value.ToString() : null;
+                }
+            }
+            else
+            {
+                while (pos < header.Length && !char.IsWhiteSpace(header[pos]))
+                {
+                    pos++;
+                }
+
+            }
+        }
+
+        return null;
+    }
+
+    private static int HeaderCommaIndex(string extinfLine)
+    {
         var quoted = false;
         for (var i = 0; i < extinfLine.Length; i++)
         {
@@ -261,10 +367,10 @@ public static class M3uPlaylistParser
                     quoted = !quoted;
                     break;
                 case ',' when !quoted:
-                    return extinfLine[(i + 1)..].Trim();
+                    return i;
             }
         }
 
-        return null;
+        return -1;
     }
 }

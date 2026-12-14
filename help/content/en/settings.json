@@ -76,6 +76,17 @@
           "next": "The background starts or stops at once."
         },
         {
+          "id": "minimize-to-tray",
+          "nameKey": "MinimizeToTray",
+          "control": "MinimizeToTrayOption",
+          "one": "Shows a notification-area icon and hides the main window from the taskbar when minimized.",
+          "full": [
+            "Places a STREAMS Player icon in the Windows notification area. Minimizing the main catalog window hides its taskbar button while radio keeps playing, and right-clicking the icon opens everyday radio controls: stop or resume, previous, next, random station, mute, sleep timer, show catalog and quit. Closing the window still exits the application as usual, and open video windows stay on the taskbar. It is off by default and stays local to this PC."
+          ],
+          "why": "To keep radio playing quietly without a taskbar button.",
+          "next": "The notification-area icon appears or disappears at once."
+        },
+        {
           "id": "accepts-restricted-commands",
           "nameKey": "AcceptsRestrictedCommands",
           "control": "AcceptsRestrictedCommandsOption",
@@ -228,6 +239,7 @@
           "one": "Adds the channels of a playlist file (M3U) from your computer to your list.",
           "full": [
             "Opens a file picker for playlists (.m3u, .m3u8). Before anything is added, the app shows a preview of what it found and you confirm or cancel.",
+            "The preview counts channels with groups, TV guide IDs or custom headers and flags ignored headers. Groups become categories. To make matching collections too, select **Create collections from playlist groups**.",
             "The picker also takes live broadcast files (.fmsbcast) and broadcast resource files (.spres); the app reads those as what they are."
           ],
           "next": "Confirmed channels are added to your list as imported channels, and the main window says how many.",
@@ -253,6 +265,7 @@
           "one": "Saves the channels you added or imported to an M3U file.",
           "full": [
             "Writes every channel that is yours - added by hand or imported - to a standard M3U playlist file. Channels from the downloaded catalog are not exported. If you have none of your own, the app says so.",
+            "The file keeps groups and TV guide IDs. To save custom HTTP headers as well, read the privacy warning and select **Include custom headers**.",
             "If a channel's address carries a login or an access key, the app asks you to confirm first, because the file can be handed to anyone; the question defaults to No. Then a save dialog opens, proposing streamsplayer.m3u."
           ],
           "next": "The main window says how many channels were written.",
@@ -268,28 +281,64 @@
           ]
         },
         {
+          "id": "export-backup",
+          "nameKey": "LibraryBackupExport",
+          "control": "ExportLibraryBackupButton",
+          "one": "Saves your personal channels, collections, pins, hidden catalog channels, TV schedule pairings and optional non-secret settings to one portable file.",
+          "full": [
+            "Creates one local .sza-library.json backup file you can move to another PC or keep before reinstalling Windows. Non-secret preferences (theme, language, layout and playback defaults) are included by default and can be unchecked before saving.",
+            "Built-in catalog channels, exchange sign-in credentials, device keys, local folder paths and listening history are never exported. If any saved address holds an embedded password, custom headers or a private broadcast token, a privacy warning asks you to confirm before writing any bytes; Cancel is the default."
+          ],
+          "next": "The main window reports how many channels, collections and pins were written.",
+          "undo": "The file is written beside its destination and moved into place, so a failed export leaves any older file untouched."
+        },
+        {
+          "id": "restore-backup",
+          "nameKey": "LibraryBackupRestore",
+          "control": "RestoreLibraryBackupButton",
+          "one": "Previews a portable library backup file and restores it by merging or replacing your personal library.",
+          "full": [
+            "Opens a file picker for a .sza-library.json backup and shows a summary of its channels, collections, pins, hidden catalog channels, TV schedule pairings, preferences and any entries that wait for a catalog update.",
+            "**Merge** (the default) adds missing items while keeping your existing channels, names, pins and non-default preferences. **Replace** removes your current personal library and replaces it with the backup after a second confirmation that defaults to Cancel; built-in catalog channels, accounts, keys, folders and listening history stay untouched."
+          ],
+          "next": "Both the library and TV schedule pairings commit together atomically; the main window shows how many items were added, kept, skipped and left waiting.",
+          "undo": "Damaged or incompatible files are refused without touching your current library. Export a fresh backup before using Replace."
+        },
+        {
+          "id": "waiting-references",
+          "nameKey": "LibraryBackupClearWaiting",
+          "control": "ClearWaitingReferencesButton",
+          "one": "Removes restored catalog pins, collection members, hidden channels and schedule pairings that are still waiting for a catalog update.",
+          "full": [
+            "Shown only when a restored backup references published catalog channels that are not installed on this PC yet. Normally those references settle automatically as soon as you download the catalog or apply the built-in copy.",
+            "Use this button if you no longer want to keep those waiting references; it asks for confirmation with Cancel as the default."
+          ],
+          "next": "The waiting references are cleared and the waiting counter disappears.",
+          "undo": "Restoring the backup file again brings those waiting references back."
+        },
+        {
           "id": "tv-address",
           "nameKey": "TvScheduleAddressName",
           "control": "TvScheduleAddressBox",
-          "one": "The web address of an XMLTV programme guide (.xml or .xml.gz).",
+          "one": "Up to five web addresses of XMLTV programme guides (.xml or .xml.gz), one per line.",
           "full": [
-            "Paste the address of an XMLTV guide, for example one published by the iptv-org/epg project. It must begin with http or https. Nothing is downloaded when you type or paste: the address is used only when you press **Download schedule**.",
-            "When a schedule is already on this computer, the box shows the address it came from."
+            "Paste one to five XMLTV guide addresses, one per line, for example guides published by the iptv-org/epg project. Each address must begin with http or https. Nothing is downloaded when you type or paste: the addresses are used only when you press **Download schedule**.",
+            "When a schedule is already on this computer, the box shows the addresses it came from."
           ]
         },
         {
           "id": "tv-download",
           "nameKey": "TvScheduleDownload",
           "control": "TvScheduleDownloadButton",
-          "one": "Downloads the guide from the address above, once, now.",
+          "one": "Downloads and merges the guides from the addresses above, once, now.",
           "full": [
-            "Checks the address, then asks you to confirm, naming the host it will download from; the question defaults to No. After you agree, Settings closes and the main window downloads the guide with a progress bar and a **Cancel** button.",
-            "The guide is kept on this computer for 36 hours ahead and is never updated in the background. A guide with nothing ahead is not saved, so a working schedule is never replaced by an empty one."
+            "Checks the addresses, then asks you to confirm, naming the hosts it will download from; the question defaults to No. After you agree, Settings closes and the main window downloads and merges the guides with a progress bar and a **Cancel** button. Channels are matched automatically by their TV guide identifier first and by channel name second.",
+            "The merged guide is kept on this computer for 36 hours ahead within the local size limits and is never updated in the background. If one of several sources fails, the remaining valid sources still load; a guide with nothing ahead never replaces a working schedule."
           ],
-          "why": "It shows what is on now and next on your TV channels.",
-          "next": "When it finishes, the main window says how many TV channels were matched. Channels without a match simply show no programme.",
+          "why": "It shows what is on now and next on your TV channels and fills the 36-hour TV guide.",
+          "next": "When it finishes, the main window says how many TV channels were matched and names any source that could not be loaded.",
           "undo": "A new download replaces the schedule; {@tv-remove} deletes it.",
-          "tip": "The line under the address says whether a schedule is on this computer, whether it has run out, and how many TV channels have a programme and until when. When it is running out, the main window suggests downloading again; nothing is downloaded because of that."
+          "tip": "The line under the addresses says whether a schedule is on this computer, whether it has run out, and how many TV channels have a programme and until when. When it is running out, the main window suggests downloading again; nothing is downloaded because of that."
         },
         {
           "id": "tv-remove",

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using StreamsPlayer.Core;
 
@@ -293,8 +294,30 @@ public sealed class AppPlaybackCommandsTests
         Assert.Equal(playing.Message, response.Message);
         Assert.False(response.Data!.ContainsKey("title"));
         Assert.Equal(radio.ChannelId.ToString("D"), (string?)response.Data["channelId"]);
+        Assert.Equal("audio", (string?)response.Data["kind"]);
         Assert.Equal("playing", (string?)response.Data["state"]);
         Assert.Equal("Radio One", (string?)playing.Data!["title"]);
+    }
+
+    [Theory]
+    [InlineData("playback resume")]
+    [InlineData("playback toggle")]
+    [InlineData("playback next")]
+    [InlineData("playback previous")]
+    public void TheResumeAnswerKeysMatchTheManifestReturnsForEveryResumingVerb(string verb)
+    {
+        using var document = JsonDocument.Parse(AppCommandManifest.EmbeddedBytes);
+        var entry = document.RootElement.GetProperty("commands").EnumerateArray()
+            .Single(command => command.GetProperty("name").GetString() == verb);
+        var declared = entry.GetProperty("returns").EnumerateArray()
+            .Select(item => item.GetProperty("name").GetString()!)
+            .Order()
+            .ToArray();
+
+        var response = AppPlaybackCommands.Resumed(AppPlaybackCommands.Playing("id", Audio(title: "Radio One")));
+        var actual = response.Data!.Select(pair => pair.Key).Order().ToArray();
+
+        Assert.Equal(declared, actual);
     }
 
     [Fact]

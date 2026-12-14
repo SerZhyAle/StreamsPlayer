@@ -28,6 +28,7 @@ internal sealed record KitSettingsPageDescriptor(
 internal static class KitSettingsShell
 {
     internal const string WindowId = "settings";
+    internal const int LibraryPageIndex = 1;
     internal const int ExchangePageIndex = 5;
     internal const int BroadcastPageIndex = 6;
     internal const string TimingLogVariable = "STREAMSPLAYER_SETTINGS_TIMING_LOG";
@@ -61,6 +62,7 @@ internal static class KitSettingsShell
                 "Language", "MachineTranslationNotice", "ThemeLabel", "ThemeHint",
                 "InterfaceSizeLabel", "InterfaceSizeHint", "InputProfileLabel", "InputProfileHint",
                 "StreamTileSizeLabel", "TileSizeHint", "AnimatedBackdrop", "AnimatedBackdropHint",
+                "MinimizeToTray", "MinimizeToTrayHint",
                 "AcceptsRestrictedCommands", "AcceptsRestrictedCommandsHint"
             ]),
         new(
@@ -77,7 +79,8 @@ internal static class KitSettingsShell
                 "HideAdultContent", "UpdateStreamPreviews", "ManageHiddenOpen", "StreamPreferencesOpen",
                 "ImportCatalogFromFile", "CatalogSnapshotSettings", "DeleteDownloaded", "DeleteImportedCatalog",
                 "ClearBroadcastDatabase", "ImportFromFile", "ImportFromUrl", "ExportAll",
-                "ExportPinned", "TvScheduleAddressName"
+                "ExportPinned", "LibraryBackupTitle", "LibraryBackupExport", "LibraryBackupRestore",
+                "LibraryBackupClearWaiting", "TvScheduleAddressName", "TvGuideTitle"
             ]),
         new(
             PlaybackPageId,
@@ -278,14 +281,23 @@ internal static class KitSettingsShell
             ShowInTaskbar = false,
             Topmost = owner.Topmost
         };
-        session.AttachWindow(window);
-        KitSettingsLook.Attach(window);
-        if (requestedPageId is not null)
+        IDisposable? look = null;
+        try
         {
-            window.Navigate(requestedPageId);
-        }
+            session.AttachWindow(window);
+            look = KitSettingsLook.Attach(window);
+            if (requestedPageId is not null)
+            {
+                window.Navigate(requestedPageId);
+            }
 
-        window.ShowDialog();
+            window.ShowDialog();
+        }
+        finally
+        {
+            look?.Dispose();
+            session.Detach();
+        }
     }
 
     private static PageContent BuildPageContent(KitSettingsPageDescriptor page, KitSettingsSession session) =>

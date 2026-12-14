@@ -23,8 +23,20 @@ public sealed class RemoteControlStore
     public RemoteControlStore(string directory) => _directory = directory;
 
     public async Task<RemoteControlSettings> LoadSettingsAsync(CancellationToken cancellationToken = default) =>
-        (await ReadAsync<RemoteControlSettings>(SettingsFileName, cancellationToken).ConfigureAwait(false))?.Sanitized()
-        ?? RemoteControlSettings.Off;
+        (await LoadSettingsWithMigrationAsync(AppCommandManifest.Embedded, cancellationToken).ConfigureAwait(false)).Settings;
+
+    public async Task<(RemoteControlSettings Settings, bool Migrated)> LoadSettingsWithMigrationAsync(
+        AppCommandManifest manifest, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(manifest);
+        var loaded = await ReadAsync<RemoteControlSettings>(SettingsFileName, cancellationToken).ConfigureAwait(false);
+        if (loaded is null)
+        {
+            return (RemoteControlSettings.Off, false);
+        }
+
+        return (loaded.Sanitized(manifest, out var migrated), migrated);
+    }
 
     public Task<bool> SaveSettingsAsync(RemoteControlSettings settings, CancellationToken cancellationToken = default) =>
         WriteAsync(SettingsFileName, settings, cancellationToken);

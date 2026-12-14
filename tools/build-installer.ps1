@@ -153,5 +153,7 @@ Write-Host "Installer: $expected"
 Write-Host ("Size:      {0:N0} bytes ({1:N1} MB)" -f $size, ($size / 1MB))
 Write-Host "SHA256:    $hash"
 Write-Host ""
-& (Join-Path $root 'scripts/Invoke-ReleaseLedger.ps1') -Verb build -Package 'app' -Kind 'release' -Flavor 'installer' -Version $Version -Artifact $expected -BestEffort
+# STRWIN-0377: local installer builds run from any tree (dirty, untagged) and default to the props stamp,
+# so they are test builds and must never be recorded as release builds.
+& (Join-Path $root 'scripts/Invoke-ReleaseLedger.ps1') -Verb build -Package 'app' -Kind 'test' -Flavor 'installer' -Version $Version -Artifact $expected -BestEffort
 Write-Host "This built an installer. It released nothing."

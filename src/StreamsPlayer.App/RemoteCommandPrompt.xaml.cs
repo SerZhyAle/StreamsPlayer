@@ -75,7 +75,7 @@ public partial class RemoteCommandPrompt : Window
 
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key is Key.Enter or Key.Escape)
+        if (e.Key == Key.Escape || (e.Key == Key.Enter && !AllowButton.IsKeyboardFocused))
         {
             e.Handled = true;
             _question.Finish(false);

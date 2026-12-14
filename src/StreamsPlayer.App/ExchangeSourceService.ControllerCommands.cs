@@ -92,8 +92,15 @@ internal sealed partial class ExchangeSourceService
         _commandAnswers[requestId] = new PendingCommand(deviceId, pending);
         try
         {
-            if (!await PostControlEnvelopeAsync(ExchangeCommandFrames.Request(deviceId, requestId, box), cancellationToken)
-                .ConfigureAwait(false))
+            var posted = await PostControlEnvelopeCoreAsync(
+                ExchangeCommandFrames.Request(deviceId, requestId, box), cancellationToken).ConfigureAwait(false);
+            if (posted == ControlPostResult.Cancelled)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                return ExchangeCommandOutcome.Timeout();
+            }
+
+            if (posted != ControlPostResult.Sent)
             {
                 return ExchangeCommandOutcome.RefusedLocally("unavailable");
             }

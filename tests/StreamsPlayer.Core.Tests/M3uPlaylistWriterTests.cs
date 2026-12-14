@@ -5,6 +5,26 @@ namespace StreamsPlayer.Core.Tests;
 
 public sealed class M3uPlaylistWriterTests
 {
+    [Fact]
+    public void Write_PreservesGroupButRequiresOptInForHeaders()
+    {
+        var channel = Channel("News", "https://a.test/news") with
+        {
+            Category = "\"News,\n Live\"",
+            TvgId = "news.id",
+            HttpHeaders = new StreamHttpHeaders("Example Browser", "https://a.test/watch")
+        };
+        var basic = Assert.Single(M3uPlaylistParser.Parse(M3uPlaylistWriter.Write([channel])));
+        var rich = Assert.Single(M3uPlaylistParser.Parse(M3uPlaylistWriter.Write([channel], includeHttpHeaders: true)));
+        var broadcast = channel with { ResourceKey = "broadcast" };
+
+        Assert.Equal("News,  Live", basic.Category);
+        Assert.Equal("news.id", basic.TvgId);
+        Assert.Null(basic.HttpHeaders);
+        Assert.Equal(channel.HttpHeaders, rich.HttpHeaders);
+        Assert.DoesNotContain("#EXTVLCOPT:", M3uPlaylistWriter.Write([broadcast], includeHttpHeaders: true));
+    }
+
     private static StreamChannel Channel(string title, string url, long sortIndex = 0) => new()
     {
         Id = Guid.NewGuid(),
@@ -61,5 +81,20 @@ public sealed class M3uPlaylistWriterTests
         // No BOM prefix, and a strict-UTF-8 round-trip preserves the Cyrillic title.
         Assert.False(bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF);
         Assert.Contains("Радио", M3uImportService.DecodeUtf8(bytes));
+    }
+
+    [Fact]
+    public void Write_EmitsAndRoundTripsTvgIdWhenPresent()
+    {
+        var withId = Channel("TV One", "https://a.test/tv1.m3u8") with { TvgId = "One.uk" };
+        var withoutId = Channel("TV Two", "https://a.test/tv2.m3u8");
+
+        var body = M3uPlaylistWriter.Write([withId, withoutId]);
+        var reparsed = M3uPlaylistParser.Parse(body);
+
+        Assert.Contains("#EXTINF:-1 tvg-id=\"One.uk\",TV One", body);
+        Assert.Contains("#EXTINF:-1,TV Two", body);
+        Assert.Equal("One.uk", reparsed[0].TvgId);
+        Assert.Null(reparsed[1].TvgId);
     }
 }

@@ -29,34 +29,30 @@ public partial class ExchangePasswordWindow : Window
     internal ExchangePasswordWindow(ExchangeSourceService exchange)
     {
         _exchange = exchange;
-        InitializeComponent();
-        Loaded += (_, _) => OldBox.Focus();
-        // APP-BEHAVIOUR rule 1: the close box is Cancel. Closing mid-request stops the wait exactly as Cancel does -
-        // the request, if it left, is not sent again (SP-0247).
-        Closing += (_, _) => _waiting?.Cancel();
-        Closed += (_, _) =>
-        {
-            OldBox.Clear();
-            NewBox.Clear();
-            AgainBox.Clear();
-        };
     }
 
     public new bool? ShowDialog()
     {
         Action? onClosed = null;
-        KitDialogHelper.ShowModalCanvas(
-            Owner,
-            "exchange-password",
-            LocalizationService.Get("ExchangePasswordTitle"),
-            defaultWidth: 540,
-            defaultHeight: 380,
-            minWidth: 480,
-            minHeight: 340,
-            createBody: session => BuildKitBody(session, out onClosed),
-            helpSurface: "exchange-password",
-            onClosed: () => onClosed?.Invoke());
-        return false;
+        try
+        {
+            KitDialogHelper.ShowModalCanvas(
+                Owner,
+                "exchange-password",
+                LocalizationService.Get("ExchangePasswordTitle"),
+                defaultWidth: 540,
+                defaultHeight: 380,
+                minWidth: 480,
+                minHeight: 340,
+                createBody: session => BuildKitBody(session, out onClosed),
+                helpSurface: "exchange-password",
+                onClosed: () => onClosed?.Invoke());
+            return false;
+        }
+        finally
+        {
+            Close();
+        }
     }
 
     private FrameworkElement BuildKitBody(IPageSession session, out Action onClosed)
@@ -75,13 +71,14 @@ public partial class ExchangePasswordWindow : Window
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         var headerDock = new DockPanel { Margin = new Thickness(0, 0, 0, groupGap) };
-        if (HeaderMark.Parent is Panel oldParent)
+        var headerMark = new ExchangeMarkIcon
         {
-            oldParent.Children.Remove(HeaderMark);
-        }
-
-        DockPanel.SetDock(HeaderMark, Dock.Left);
-        headerDock.Children.Add(HeaderMark);
+            DipSize = 24,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(0, 0, 10, 0)
+        };
+        DockPanel.SetDock(headerMark, Dock.Left);
+        headerDock.Children.Add(headerMark);
         var ruleText = new TextBlock
         {
             Text = LocalizationService.Get("ExchangePasswordRule"),

@@ -189,6 +189,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
         UpdateLocalizedOptions();
         Loaded += MainWindow_Loaded;
+        StateChanged += MainWindow_StateChanged;
         Activated += MainWindow_Activated;
         Deactivated += MainWindow_Deactivated;
         Closing += MainWindow_Closing; // SP-0062: freeze the resume record before shutdown tears playback down
@@ -238,25 +239,54 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             SetStatus("MainOpening");
             SetBusy(true);
             await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Render);
+            // STRWIN-0402 / STREAM-LIBRARY-BACKUP rule 28: finish or clean up any interrupted two-store library restore
+            // before any store is read or written. If recovery cannot finish, fail closed until the next start.
+            var restoreRecovery = LibraryRestoreCommitter.Recover(_dataDirectory);
+            if (restoreRecovery == LibraryRestoreRecoveryStatus.CompletedCommittedRestore)
+            {
+                _log.Event("LIBRARY BACKUP RECOVER", "status=completed");
+            }
+            else if (restoreRecovery == LibraryRestoreRecoveryStatus.CleanedIncompleteStaging)
+            {
+                _log.Event("LIBRARY BACKUP RECOVER", "status=cleaned");
+            }
+
             // SP-0059: asked before the load, because this same launch persists the detected interface
             // language a few lines below - after that write the machine looks used, and the one first-launch
             // question would never be asked again.
             _cleanInstall = !_store.HasStoredState;
-            try
+            if (restoreRecovery == LibraryRestoreRecoveryStatus.Failed)
             {
-                // SP-0179: the single folder choice is split per capture kind in memory; the next save keeps it.
-                _state = CaptureFolderChoices.Split(await _store.LoadAsync());
-            }
-            catch (Exception exception)
-            {
-                // SP-0116 chose a fresh start over an unreadable catalog; SP-0175 adds the other half:
-                // the file on disk is preserved. The store refuses every save until a read has
-                // succeeded, so the notice's "restart the app to try again" is now literally the way
-                // back, and no action or offer that writes the file may appear in the meantime.
+                _store.MarkUnreadable();
+                _tvScheduleStore.MarkBindingsUnreadable();
                 _catalogStateUnreadable = true;
-                _log.Error("Catalog state load failed", exception);
+                _log.Event("LIBRARY BACKUP RECOVER FAIL", "status=failed");
                 SetStatus("MainLoadFailed");
-                MessageBox.Show(this, LocalizationService.Get("MainLoadFailedBody"), LocalizationService.Get("ProductName"), MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show(
+                    this,
+                    LocalizationService.Get("LibraryBackupRecoveryFailedBody"),
+                    LocalizationService.Get("ProductName"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+            else
+            {
+                try
+                {
+                    // SP-0179: the single folder choice is split per capture kind in memory; the next save keeps it.
+                    _state = CaptureFolderChoices.Split(await _store.LoadAsync());
+                }
+                catch (Exception exception)
+                {
+                    // SP-0116 chose a fresh start over an unreadable catalog; SP-0175 adds the other half:
+                    // the file on disk is preserved. The store refuses every save until a read has
+                    // succeeded, so the notice's "restart the app to try again" is now literally the way
+                    // back, and no action or offer that writes the file may appear in the meantime.
+                    _catalogStateUnreadable = true;
+                    _log.Error("Catalog state load failed", exception);
+                    SetStatus("MainLoadFailed");
+                    MessageBox.Show(this, LocalizationService.Get("MainLoadFailedBody"), LocalizationService.Get("ProductName"), MessageBoxButton.OK, MessageBoxImage.Error);
+                }
             }
 
             _preferencesLoaded = true;
@@ -284,10 +314,12 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                     CultureInfo.CurrentUICulture,
                     CultureInfo.InstalledUICulture);
                 LocalizationService.Apply(language);
+                ReserveMainButtonWidths();
                 WakeGuard.Enabled = _state.KeepAwakeDuringPlayback;
                 _standardAudioPlayback.AudioOutputDevice = _state.AudioOutputDevice;
                 _standardAudioPlayback.AudioChannelMode = _state.AudioChannelMode;
                 Topmost = _state.MainWindowTopmost;
+                ApplyMinimizeToTraySetting();
                 if (savedLanguage is null && !_catalogStateUnreadable)
                 {
                     // Record the detected language once, so the next launch is an ordinary
@@ -332,6 +364,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 SetBusy(false);
             }
 
+            // STRWIN-0394 (APP-COMMANDS 0.4 item AC): open the activation pipe now that IsLoaded, _preferencesLoaded
+            // and !_busy hold, so a cold-start waiting client connects only when commands can run immediately.
+            StartupReady?.Invoke();
+
             // SP-0170: each start-up step is its own failure boundary. A fault in the previews or the TV schedule
             // costs that feature and is reported, but no longer keeps the requested playback - or the launches
             // another copy forwarded meanwhile - from running.
@@ -343,12 +379,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             await RunStartupStepAsync(nameof(LoadTvScheduleAsync), LoadTvScheduleAsync); // SP-0075: the local file only - never the network
             await RunStartupStepAsync(nameof(StartRequestedPlaybackAsync), StartRequestedPlaybackAsync);
             await RunStartupStepAsync(nameof(HandOverStagedRecordingsAsync), HandOverStagedRecordingsAsync);
-
-            // SP-0274: a start verb that started this copy runs once the catalog is in memory and the window is not busy.
-            if (StartupCommand is { } startupCommand)
-            {
-                await RunStartupStepAsync(nameof(StartupCommand), startupCommand);
-            }
 
             // SP-0132: both through the gate. A named launch or a resume starts a station above, which makes
             // the panel reachable before these questions are asked.
@@ -480,6 +510,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             }
             // Memberships survive a refresh (ids are stable for surviving URLs); only pruned rows are dropped.
             await PruneCollectionsAsync();
+            await SettleTvScheduleBindingsAfterBankAsync();
             PopulateFacets();
             ApplyFilter();
             SetStatus("CatalogResult", result.Added, result.Updated, result.Removed);
@@ -783,6 +814,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         menu.Items.Add(new Separator());
         menu.Items.Add(pinItem);
         menu.Items.Add(BuildCollectionMenuItem(row));
+        if (BuildTvGuideMenuItem(row) is { } tvGuideItem)
+        {
+            menu.Items.Add(tvGuideItem);
+        }
+
         if (BuildTvScheduleMenuItem(row) is { } scheduleItem)
         {
             menu.Items.Add(scheduleItem);
@@ -1048,9 +1084,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             {
                 SetStatus("ResumeSkippedOffline");
             }
-            else if (IsCompact)
+            else if (IsCatalogHidden)
             {
-                // SP-0080: see IsCompact - a modal owned by the hidden catalog would sit under the panel.
+                // SP-0080 / STRWIN-0398: a modal owned by a hidden catalog would sit under the panel or ambush the desktop.
                 SetStatus("OfflinePlayback");
             }
             else
@@ -1176,7 +1212,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         // here, nothing is opened and the open budget below ends the session by the ordinary route.
         if (LaunchableAddress.TryParse(channel.Url, out var address))
         {
-            _standardAudioPlayback.Play(address, volume);
+            _standardAudioPlayback.Play(address, EffectiveAudioVolume(volume), StreamHttpHeaders.ForChannel(channel));
         }
 
         // SP-0096: restarted on every leg, so the budget is a per-leg quantity exactly as it is for
@@ -1419,7 +1455,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         {
             message = LocalizationService.Format("PlaybackUntrustedCertificate", displayTitle);
         }
-        if (IsCompact)
+        if (IsCatalogHidden)
         {
             if (terminalKey is not null)
             {
@@ -1484,8 +1520,14 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             }
 
             var volume = (int)Math.Round(e.NewValue);
-            _standardAudioPlayback.SetVolume(volume);
-            _fastMediaSorterAudioPlayback?.SetVolume(volume); // SP-0099: that route plays through LibVLC, not AudioPlayer
+            if (!_suppressAudioVolumeSave && volume > 0 && _audioMuted)
+            {
+                _audioMuted = false;
+            }
+
+            var effectiveVolume = EffectiveAudioVolume(volume);
+            _standardAudioPlayback.SetVolume(effectiveVolume);
+            _fastMediaSorterAudioPlayback?.SetVolume(effectiveVolume); // SP-0099: that route plays through LibVLC, not AudioPlayer
             UpdateCompactPanel(); // SP-0080: before the early returns below - the panel mirrors the position, not the save
             if (_suppressAudioVolumeSave)
             {
@@ -1805,7 +1847,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             Protocol = dialog.MetaProtocol,
             Format = dialog.MetaFormat,
             Bitrate = dialog.MetaBitrate,
-            IsLive = dialog.MetaIsLive
+            IsLive = dialog.MetaIsLive,
+            TvgId = dialog.TvgId,
+            HttpHeaders = dialog.HttpHeaders
         };
 
     private static StreamChannel ApplyDialogMetadata(StreamChannel channel, StreamChannel metadata) => channel with
@@ -1821,7 +1865,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         Protocol = metadata.Protocol,
         Format = metadata.Format,
         Bitrate = metadata.Bitrate,
-        IsLive = metadata.IsLive
+        IsLive = metadata.IsLive,
+        TvgId = metadata.TvgId,
+        HttpHeaders = metadata.HttpHeaders
     };
 
     private void SetBusy(bool busy, bool cancellable = false)

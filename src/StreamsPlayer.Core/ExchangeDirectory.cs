@@ -207,9 +207,19 @@ public sealed partial class ExchangeDirectoryState
     public static ExchangeDirectorySnapshot HideOwnDevice(ExchangeDirectorySnapshot snapshot, string ownDeviceId)
     {
         var hidden = snapshot.Groups.Where(group => group.DeviceId == ownDeviceId).ToList();
-        if (hidden.Count == 0)
+        var hasOwnDevice = snapshot.Devices is not null
+            && snapshot.Devices.Any(device => device.DeviceId == ownDeviceId);
+        if (hidden.Count == 0 && !hasOwnDevice)
         {
             return snapshot;
+        }
+
+        var devices = snapshot.Devices is null
+            ? null
+            : (IReadOnlyList<ExchangeDeviceRecord>)[.. snapshot.Devices.Where(device => device.DeviceId != ownDeviceId)];
+        if (hidden.Count == 0)
+        {
+            return snapshot with { Devices = devices };
         }
 
         var broadcastIds = new HashSet<string>(snapshot.LiveBroadcastIds);
@@ -231,7 +241,7 @@ public sealed partial class ExchangeDirectoryState
             Groups = [.. snapshot.Groups.Where(group => group.DeviceId != ownDeviceId)],
             LiveSourceIds = sourceIds,
             LiveBroadcastIds = broadcastIds,
-            Devices = [.. (snapshot.Devices ?? []).Where(device => device.DeviceId != ownDeviceId)]
+            Devices = devices ?? []
         };
     }
 

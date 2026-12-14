@@ -74,6 +74,7 @@ public static class CatalogMerger
                         Bitrate = entry.Bitrate,
                         IsLive = entry.IsLive,
                         Access = entry.Access,
+                        TvgId = entry.TvgId,
                         // SP-0089: the bank lists this URL again, so the row is on offer again - unless this
                         // bank cannot speak for the present (SP-0126: the bundled snapshot).
                         RetiredAt = options.RevivesRetired ? null : current.RetiredAt
@@ -111,7 +112,8 @@ public static class CatalogMerger
                 Format = entry.Format,
                 Bitrate = entry.Bitrate,
                 IsLive = entry.IsLive,
-                Access = entry.Access
+                Access = entry.Access,
+                TvgId = entry.TvgId
             };
             output[channel.Id] = channel;
             byNormalizedUrl[normalizedUrl] = [channel];

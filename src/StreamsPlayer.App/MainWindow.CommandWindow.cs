@@ -90,7 +90,11 @@ public partial class MainWindow
             ExpandFromCompactPanel();
         }
 
-        if (!IsVisible)
+        if (_hiddenToTray && state != WindowState.Minimized)
+        {
+            RestoreFromTray();
+        }
+        else if (!IsVisible)
         {
             Show();
         }

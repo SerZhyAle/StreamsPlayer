@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace StreamsPlayer.Core;
 
 /// <summary>SP-0075: one programme of a schedule channel. Times keep the broadcaster's offset.</summary>
@@ -17,10 +19,39 @@ public sealed record TvScheduleDocument(
     int SchemaVersion,
     string SourceUrl,
     DateTimeOffset FetchedAt,
-    IReadOnlyList<TvScheduleChannel> Channels)
+    IReadOnlyList<TvScheduleChannel> Channels,
+    IReadOnlyList<string>? SourceUrls = null)
 {
     public const int CurrentSchemaVersion = 1;
+
+    /// <summary>
+    /// STRWIN-0400: all configured schedule addresses in priority order, falling back to
+    /// <see cref="SourceUrl"/> for single-source documents written before multi-source support.
+    /// </summary>
+    [JsonIgnore]
+    public IReadOnlyList<string> EffectiveSourceUrls =>
+        SourceUrls is { Count: > 0 }
+            ? SourceUrls
+            : string.IsNullOrWhiteSpace(SourceUrl) ? [] : [SourceUrl];
 }
+
+/// <summary>STRWIN-0400: validation error for a multi-source schedule address list.</summary>
+public enum TvScheduleSourcesError
+{
+    None,
+    Empty,
+    InvalidAddress,
+    TooManySources
+}
+
+/// <summary>STRWIN-0400: one schedule source that failed to download or parse during a multi-source load.</summary>
+public sealed record TvScheduleSourceFailure(Uri Source, Exception Error);
+
+/// <summary>STRWIN-0400: combined outcome of downloading and merging one or more XMLTV schedule sources.</summary>
+public sealed record TvScheduleDownloadResult(
+    TvScheduleDocument Document,
+    IReadOnlyList<Uri> LoadedSources,
+    IReadOnlyList<TvScheduleSourceFailure> Failures);
 
 /// <summary>
 /// SP-0075: the user's own decision for one catalog channel, keyed by stream URL. A null
@@ -57,6 +88,9 @@ public static class TvScheduleLimits
     public const int MaximumChannels = 20_000;
     public const int MaximumNamesPerChannel = 8;
     public const int MaximumTextLength = 120;
+
+    /// <summary>STRWIN-0400: maximum number of explicit XMLTV source addresses merged on manual download.</summary>
+    public const int MaximumSources = 5;
 
     /// <summary>A transfer that delivers nothing for this long is abandoned.</summary>
     public static readonly TimeSpan IdleTimeout = TimeSpan.FromSeconds(30);

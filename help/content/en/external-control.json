@@ -6,7 +6,7 @@
     "Under Commands, press a button or drag a slider to run an action immediately, or open a command ending in .. to fill its fields and Send.",
     "List commands such as Broadcasts Show display active items with row buttons so you can stop or act on a row without typing an ID; commands the target does not permit sit disabled under Not allowed on that device.",
     "Switch to Who controls this one and turn on {@remote-listening} on this PC.",
-    "Allow your other device under {@remote-controllers} and choose whether it must ask you before running a command.",
+    "Pick a device or All devices under {@remote-controllers} and choose Never, Ask or Always per command or group.",
     "Answer incoming prompts in {@remote-consent} or inspect recent activity in {@remote-log}."
   ],
   "elements": [
@@ -33,11 +33,11 @@
       "id": "remote-controllers",
       "nameKey": "RemoteControllersTitle",
       "control": "ControllersSection",
-      "one": "Chooses which of your devices may send commands.",
+      "one": "Chooses which of your devices may send commands and what each command may do.",
       "full": [
-        "Listening must be on and the other device must be signed in to the same account. Allow a device to give it Safe commands with Always allow. Choose No access to take away a kind of command, or Ask each time to approve it on this PC.",
-        "Every other kind starts at No access. The kind that reads your data lets a device see what plays here, open a saved resource file on this PC by its path and take screenshots.",
-        "Where the list has a kind for commands that run your terminal text on this PC, grant it only to a device you trust with everything your Windows account can do. The Microsoft Store edition does not have that kind.",
+        "Listening must be on and the other device must be signed in to the same account. In Set up for, pick one device or All devices, then set each command or group row to Never, Ask or Always, or use Deny everything, Safe only, Ask about everything, Allow everything and Same for all devices. Put it back undoes the last bulk, group or All devices change.",
+        "Raising any command outside Safe commands to Always asks once for confirmation first. Commands that read your data let a device see what plays here, open a saved resource file on this PC by its path and take screenshots.",
+        "Where the table has a group for commands that run your terminal text on this PC, grant Always only to a device you trust with everything your Windows account can do. The Microsoft Store edition does not have that group.",
         "A device that leaves the account or changes its key loses its access."
       ]
     },
@@ -50,7 +50,7 @@
         "Open the section to see each command and its kind. Commands that always need an answer on this PC say so.",
         "Among them are pausing and resuming, the next and previous station, the state and full screen of a window, opening a saved resource file by its full path on this PC, and a screenshot. A screenshot is a picture of the whole screen saved in the screenshot folder of Settings; the other device gets the path of the file, not the picture. It cannot be taken while this PC is locked.",
         "A power command that passed the grants shows a countdown on this PC before it runs; anyone present can cancel it, and so can a command from another device.",
-        "A terminal command, in the editions that have it, runs one command in the Windows command shell under your account, never as administrator. It is stopped when its time limit runs out, when you take the access away or when the app closes. A copy of the app started as administrator does not offer it."
+        "A terminal command, in the editions that have it, runs one command in the Windows command shell under your account, never as administrator. The command and its child processes stop when the time limit runs out, when you take the access away or when the app closes. Any remaining child processes also stop when the command finishes. A copy of the app started as administrator does not offer it."
       ]
     },
     {

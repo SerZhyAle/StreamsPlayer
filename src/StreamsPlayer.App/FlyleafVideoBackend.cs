@@ -59,6 +59,8 @@ internal sealed class FlyleafVideoBackend : IVideoBackend
     private LiveEdgeCorridor _liveEdgeCorridor = LiveEdgeCorridor.Default;
     private int _selectedAudioPos = -1;
     private int _selectedSubtitlePos = -1;
+    private VideoAspectMode _aspectMode = VideoAspectMode.Default;
+    private VideoDeinterlaceMode _deinterlaceMode = VideoDeinterlaceMode.Auto;
     private volatile TrackSnapshot _audioTracks = TrackSnapshot.Empty;
     private volatile TrackSnapshot _subtitleTracks = TrackSnapshot.Empty;
     // SP-0121: the segment being written. Touched only under _mediaGate.
@@ -152,6 +154,59 @@ internal sealed class FlyleafVideoBackend : IVideoBackend
 
     public string? AudioOutputDevice { set { } }
     public AudioChannelMode AudioChannelMode { set { } }
+
+    public VideoAspectMode AspectMode
+    {
+        get => _aspectMode;
+        set
+        {
+            _aspectMode = value;
+            ApplyAspectMode();
+        }
+    }
+
+    // STRWIN-0401 (owner decision 2026-12-14): FlyleafLib supports live Auto/Off deinterlacing only on
+    // its D3D11 video processor; the pixel-shader processor has no live toggle and is left untouched.
+    public bool CanSwitchDeinterlaceLive =>
+        !IsReleased && _player.Renderer is { Disposed: false, VideoProcessor: VideoProcessors.D3D11 };
+
+    public VideoDeinterlaceMode DeinterlaceMode
+    {
+        get => _deinterlaceMode;
+        set
+        {
+            _deinterlaceMode = value;
+            ApplyDeinterlaceMode();
+        }
+    }
+
+    private void ApplyAspectMode()
+    {
+        if (IsReleased)
+        {
+            return;
+        }
+
+        _config.Video.AspectRatio = _aspectMode switch
+        {
+            VideoAspectMode.Ratio16x9 => new AspectRatio(16, 9),
+            VideoAspectMode.Ratio4x3 => new AspectRatio(4, 3),
+            VideoAspectMode.Fill => AspectRatio.Fill,
+            _ => AspectRatio.Keep
+        };
+    }
+
+    private void ApplyDeinterlaceMode()
+    {
+        if (!CanSwitchDeinterlaceLive)
+        {
+            return;
+        }
+
+        _config.Video.DeInterlace = _deinterlaceMode == VideoDeinterlaceMode.Off
+            ? DeInterlace.Progressive
+            : DeInterlace.Auto;
+    }
 
     public string? RecordUnavailableReason => null;
 
@@ -290,7 +345,7 @@ internal sealed class FlyleafVideoBackend : IVideoBackend
     public event Action<Guid, BitmapSource>? SnapshotReady;
 
     public bool Play(Uri url, uint cacheMilliseconds, bool rtspOverTcp, bool softwareDecode, StreamQualityRung? qualityCeiling,
-        bool liveBroadcast = false)
+        bool liveBroadcast = false, StreamHttpHeaders? httpHeaders = null)
     {
         lock (_mediaGate)
         {
@@ -300,11 +355,12 @@ internal sealed class FlyleafVideoBackend : IVideoBackend
             }
 
             _liveEdgeCorridor = liveBroadcast ? LiveEdgeCorridor.ForBroadcast(cacheMilliseconds) : LiveEdgeCorridor.Default;
-            return PlayUnderGate(url, cacheMilliseconds, rtspOverTcp, softwareDecode, qualityCeiling);
+            return PlayUnderGate(url, cacheMilliseconds, rtspOverTcp, softwareDecode, qualityCeiling, httpHeaders);
         }
     }
 
-    private bool PlayUnderGate(Uri url, uint cacheMilliseconds, bool rtspOverTcp, bool softwareDecode, StreamQualityRung? qualityCeiling)
+    private bool PlayUnderGate(Uri url, uint cacheMilliseconds, bool rtspOverTcp, bool softwareDecode,
+        StreamQualityRung? qualityCeiling, StreamHttpHeaders? httpHeaders)
     {
         // SP-0121: a re-open ends the segment - the library would stop writing it anyway - and the player gets it
         // rather than losing its path (C-03). The next segment starts once the new leg is live.
@@ -326,10 +382,11 @@ internal sealed class FlyleafVideoBackend : IVideoBackend
         // HLS rendition as a stream of its own - so this is the same open-time ceiling LibVLC gets from
         // :adaptive-maxheight, under the library's own name. 0 is its "no custom limit".
         _config.Video.MaxVerticalResolutionCustom = qualityCeiling?.Height ?? 0;
-        if (rtspOverTcp)
-        {
-            _config.Demuxer.FormatOpt["rtsp_transport"] = "tcp";
-        }
+        // STRWIN-0387 (S08-8): set both transport states explicitly per leg so false is not masked by
+        // FlyleafLib's TCP default or a previous leg's setting on this backend.
+        _config.Demuxer.FormatOpt["rtsp_transport"] = rtspOverTcp ? "tcp" : "udp";
+        ApplyHttpOption("user_agent", httpHeaders?.UserAgent);
+        ApplyHttpOption("referer", httpHeaders?.Referrer);
 
         _lastUrl = url.ToString();
         _audioTracks = TrackSnapshot.Empty; // the previous source's tracks are not this one's
@@ -337,6 +394,18 @@ internal sealed class FlyleafVideoBackend : IVideoBackend
         _publishedNowPlaying = null; // and the previous source's title is not this one's either
         _player.OpenAsync(_lastUrl); // rejection/failure surfaces via OpenCompleted / PlaybackStopped -> EncounteredError
         return true;
+    }
+
+    private void ApplyHttpOption(string name, string? value)
+    {
+        if (value is null)
+        {
+            _config.Demuxer.FormatOpt.Remove(name);
+        }
+        else
+        {
+            _config.Demuxer.FormatOpt[name] = value;
+        }
     }
 
     public async Task StopAndDisposeAsync()
@@ -543,6 +612,33 @@ internal sealed class FlyleafVideoBackend : IVideoBackend
             ? new VideoRendition(video.Width, video.Height)
             : null;
 
+    // STRWIN-0401: exposes what FlyleafLib populates without UIRefresh; dropped frames stay null so the
+    // stats overlay renders a dash rather than claiming zero drops.
+    public LiveStreamStatsSnapshot? ReadLiveStats()
+    {
+        if (IsReleased)
+        {
+            return null;
+        }
+
+        var video = _player.Video;
+        var opened = video is { IsOpened: true };
+        var width = opened && video!.Width > 0 ? video.Width : 0;
+        var height = opened && video!.Height > 0 ? video.Height : 0;
+        double? fps = opened
+            ? (video!.FPSCurrent > 0 ? video.FPSCurrent : (video.FPS > 0 ? video.FPS : null))
+            : null;
+        var codec = opened && !string.IsNullOrWhiteSpace(video!.Codec) ? video.Codec : null;
+        double? bitrate = opened && video!.BitRate > 0
+            ? video.BitRate
+            : (_player.BitRate > 0 ? _player.BitRate : null);
+        var bufferedTicks = _player.MainDemuxer?.BufferedDuration;
+        double? bufferSeconds = bufferedTicks is > 0
+            ? bufferedTicks.Value / (double)TimeSpan.TicksPerSecond
+            : null;
+        return new LiveStreamStatsSnapshot(width, height, fps, codec, bitrate, DroppedFrames: null, BufferSeconds: bufferSeconds);
+    }
+
     /// <summary>
     /// SP-0165: what the stream says is on air - the title the background sampler last published.
     /// </summary>
@@ -737,6 +833,7 @@ internal sealed class FlyleafVideoBackend : IVideoBackend
             if (e.Success)
             {
                 PublishTrackSnapshots(); // before TracksChanged: the UI reads the snapshot when it is told
+                ApplyDeinterlaceMode(); // STRWIN-0401: apply remembered Off/Auto only if D3D11VP is active
                 TracksChanged?.Invoke(); // embedded streams are populated after a successful open
                 ApplyLiveEdgeCorridor(); // SP-0078: only now is it known whether this source has a live edge
             }

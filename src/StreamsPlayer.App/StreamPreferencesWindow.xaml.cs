@@ -31,39 +31,28 @@ public partial class StreamPreferencesWindow : Window
         _initialTopics = initialTopics;
         _hideAdultContent = hideAdultContent;
         _isLaunchPrompt = isLaunchPrompt;
-
-        InitializeComponent();
-
-        if (!isLaunchPrompt)
-        {
-            var cancelLabel = LocalizationService.Get("Cancel");
-            SkipButton.Content = cancelLabel;
-            AutomationProperties.SetName(SkipButton, cancelLabel);
-        }
-
-        var selected = new HashSet<string>(
-            StreamPreferences.NormalizeTopics(initialTopics),
-            StringComparer.OrdinalIgnoreCase);
-
-        PopulateGroup(MusicTopicsPanel, CatalogTopics.MusicTopics, selected, hideAdultContent);
-        PopulateGroup(OtherTopicsPanel, CatalogTopics.OtherPreferenceTopics, selected, hideAdultContent);
-
-        Loaded += (_, _) => SaveButton.Focus();
     }
 
     public new bool? ShowDialog()
     {
         Saved = false;
-        var result = KitDialogHelper.ShowModalCanvas(
-            Owner,
-            "stream-preferences",
-            LocalizationService.Get("StreamPreferencesTitle"),
-            defaultWidth: 560,
-            defaultHeight: 540,
-            minWidth: 480,
-            minHeight: 400,
-            createBody: BuildKitBody);
-        return result is true;
+        try
+        {
+            var result = KitDialogHelper.ShowModalCanvas(
+                Owner,
+                "stream-preferences",
+                LocalizationService.Get("StreamPreferencesTitle"),
+                defaultWidth: 560,
+                defaultHeight: 540,
+                minWidth: 480,
+                minHeight: 400,
+                createBody: BuildKitBody);
+            return result is true;
+        }
+        finally
+        {
+            Close();
+        }
     }
 
     private FrameworkElement BuildKitBody(IPageSession session)
@@ -199,10 +188,10 @@ public partial class StreamPreferencesWindow : Window
                 },
                 new KitCommand("save", LocalizationService.Get("StreamPreferencesSave"), _ =>
                 {
-                    SelectedTopics = boxes
-                        .Where(box => box.IsChecked == true && box.Tag is string)
-                        .Select(box => (string)box.Tag)
-                        .ToArray();
+                    SelectedTopics = StreamPreferences.MergeVisibleSelection(
+                        boxes.Where(box => box.IsChecked == true && box.Tag is string).Select(box => (string)box.Tag),
+                        _initialTopics,
+                        _hideAdultContent);
                     Saved = true;
                     session.CloseWindow(true);
                     return Task.CompletedTask;
@@ -222,34 +211,6 @@ public partial class StreamPreferencesWindow : Window
         return grid;
     }
 
-    private void PopulateGroup(
-        Panel host,
-        IReadOnlyList<string> topics,
-        HashSet<string> selected,
-        bool hideAdultContent)
-    {
-        foreach (var topic in topics)
-        {
-            if (hideAdultContent && CatalogTopics.IsAdult(topic))
-            {
-                continue;
-            }
-
-            var label = TopicLabels.Text(topic);
-            var box = new CheckBox
-            {
-                Content = label,
-                Tag = topic,
-                IsChecked = selected.Contains(topic),
-                MinWidth = 148,
-                Margin = new Thickness(0, 4, 12, 4)
-            };
-            AutomationProperties.SetName(box, label);
-            host.Children.Add(box);
-            _checkBoxes.Add(box);
-        }
-    }
-
     private void Clear_Click(object sender, RoutedEventArgs e)
     {
         foreach (var box in _checkBoxes)
@@ -260,10 +221,10 @@ public partial class StreamPreferencesWindow : Window
 
     private void Save_Click(object sender, RoutedEventArgs e)
     {
-        SelectedTopics = _checkBoxes
-            .Where(box => box.IsChecked == true && box.Tag is string)
-            .Select(box => (string)box.Tag)
-            .ToArray();
+        SelectedTopics = StreamPreferences.MergeVisibleSelection(
+            _checkBoxes.Where(box => box.IsChecked == true && box.Tag is string).Select(box => (string)box.Tag),
+            _initialTopics,
+            _hideAdultContent);
         Saved = true;
         DialogResult = true;
     }

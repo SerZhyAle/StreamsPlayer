@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using Windows.Data.Xml.Dom;
 using Windows.UI.Notifications;
 using StreamsPlayer.Core;
@@ -22,8 +23,16 @@ internal static class AppToast
 
     private const string CountdownField = "countdown";
     private const string PowerTag = "streamsplayer-power";
+    private static readonly string[] UnpackagedIconCandidates =
+    [
+        Path.Combine("help", "product-96.png"),
+        Path.Combine("help", "product-48.png")
+    ];
+
+    private static readonly object PowerGate = new();
     private static ToastNotification? _power;
     private static Action? _powerCancel;
+    private static uint _powerSequence;
 
     private static ToastNotifier? Notifier()
     {
@@ -60,11 +69,38 @@ internal static class AppToast
         }
     }
 
+    /// <summary>
+    /// STRWIN-0382 (L4): resolves the shipped product mark PNG beside an unpackaged executable so the HKCU
+    /// <c>AppUserModelId</c> registration carries <c>IconUri</c> alongside <c>DisplayName</c>.
+    /// </summary>
+    internal static string? ResolveIconPath(string baseDirectory)
+    {
+        if (string.IsNullOrWhiteSpace(baseDirectory))
+        {
+            return null;
+        }
+
+        foreach (var relative in UnpackagedIconCandidates)
+        {
+            var candidate = Path.Combine(baseDirectory, relative);
+            if (File.Exists(candidate))
+            {
+                return Path.GetFullPath(candidate);
+            }
+        }
+
+        return null;
+    }
+
     private static void Register()
     {
         using var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(
             @"Software\Classes\AppUserModelId\" + UnpackagedAppUserModelId);
         key.SetValue("DisplayName", AppCommandMessages.Product);
+        if (ResolveIconPath(AppContext.BaseDirectory) is { } iconPath)
+        {
+            key.SetValue("IconUri", iconPath);
+        }
     }
 
     /// <summary>Shows one plain toast (rule 19, <c>device notify</c>); silent without
@@ -108,36 +144,78 @@ internal static class AppToast
 
         try
         {
-            // The seconds change inside the toast that is already there; it is shown again only when it is gone.
             var fields = new Dictionary<string, string> { [CountdownField] = body };
-            if (_power is not null
-                && notifier.Update(new NotificationData(fields), PowerTag) == NotificationUpdateResult.Succeeded)
+            lock (PowerGate)
             {
+                _powerCancel = cancel;
+                var isUpdate = _power is not null;
+                if (isUpdate)
+                {
+                    var nextSequence = unchecked(_powerSequence + 1);
+                    if (nextSequence == 0)
+                    {
+                        nextSequence = 1;
+                    }
+
+                    // The seconds change in place inside the existing toast so Windows raises one banner per countdown.
+                    if (notifier.Update(new NotificationData(fields, nextSequence), PowerTag)
+                        == NotificationUpdateResult.Succeeded)
+                    {
+                        _powerSequence = nextSequence;
+                        return true;
+                    }
+                }
+
+                var sequence = isUpdate ? unchecked(_powerSequence + 1) : 1u;
+                if (sequence == 0)
+                {
+                    sequence = 1;
+                }
+
+                var document = new XmlDocument();
+                document.LoadXml("<toast scenario=\"reminder\"><visual><binding template=\"ToastGeneric\">"
+                    + $"<text>{Escape(title)}</text><text>{{{CountdownField}}}</text></binding></visual>"
+                    + $"<actions><action content=\"{Escape(LocalizationService.Get("RemotePowerCancel"))}\" arguments=\"power-cancel\" "
+                    + "activationType=\"foreground\"/></actions>"
+                    + (isUpdate ? "<audio silent=\"true\"/>" : string.Empty) + "</toast>");
+                var notification = new ToastNotification(document)
+                {
+                    Tag = PowerTag,
+                    Data = new NotificationData(fields, sequence),
+                    // A non-initial rebuild (e.g. after Update returned NotificationNotFound) stays silent in Action
+                    // Center rather than re-popping the banner every second (STRWIN-0382 S07-6).
+                    SuppressPopup = isUpdate
+                };
+                notification.Activated += (_, arguments) =>
+                {
+                    if ((arguments as ToastActivatedEventArgs)?.Arguments == "power-cancel")
+                    {
+                        Action? callback;
+                        lock (PowerGate)
+                        {
+                            callback = _powerCancel;
+                        }
+
+                        callback?.Invoke();
+                    }
+                };
+                if (_power is { } previous)
+                {
+                    try
+                    {
+                        notifier.Hide(previous);
+                    }
+                    catch (Exception)
+                    {
+                        // The earlier handle is already gone; the replacement still takes its tag.
+                    }
+                }
+
+                _power = notification;
+                _powerSequence = sequence;
+                notifier.Show(notification);
                 return true;
             }
-
-            var document = new XmlDocument();
-            document.LoadXml("<toast scenario=\"reminder\"><visual><binding template=\"ToastGeneric\">"
-                + $"<text>{Escape(title)}</text><text>{{{CountdownField}}}</text></binding></visual>"
-                + $"<actions><action content=\"{Escape(LocalizationService.Get("Cancel"))}\" arguments=\"power-cancel\" "
-                + "activationType=\"foreground\"/></actions></toast>");
-            var notification = new ToastNotification(document) { Tag = PowerTag, Data = new NotificationData(fields) };
-            _powerCancel = cancel;
-            notification.Activated += (_, arguments) =>
-            {
-                if ((arguments as ToastActivatedEventArgs)?.Arguments == "power-cancel")
-                {
-                    _powerCancel?.Invoke();
-                }
-            };
-            if (_power is { } previous)
-            {
-                notifier.Hide(previous);
-            }
-
-            _power = notification;
-            notifier.Show(notification);
-            return true;
         }
         catch (Exception)
         {
@@ -148,7 +226,16 @@ internal static class AppToast
     /// <summary>Hides the power countdown toast - its window ended without a cancel.</summary>
     internal static void HidePower()
     {
-        if (_power is { } shown && Notifier() is { } notifier)
+        ToastNotification? shown;
+        lock (PowerGate)
+        {
+            shown = _power;
+            _power = null;
+            _powerCancel = null;
+            _powerSequence = 0;
+        }
+
+        if (shown is not null && Notifier() is { } notifier)
         {
             try
             {
@@ -159,9 +246,6 @@ internal static class AppToast
                 // The toast is gone already; the countdown ends either way.
             }
         }
-
-        _power = null;
-        _powerCancel = null;
     }
 
     private static string Escape(string text) => text

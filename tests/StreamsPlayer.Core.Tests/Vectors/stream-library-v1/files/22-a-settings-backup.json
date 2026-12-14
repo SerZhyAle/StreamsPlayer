@@ -1,0 +1,11 @@
+{
+  "format": "sza-settings-backup",
+  "version": {
+    "major": 1,
+    "minor": 0
+  },
+  "producer": "fms-web",
+  "settings": {
+    "ui.theme": "dark"
+  }
+}

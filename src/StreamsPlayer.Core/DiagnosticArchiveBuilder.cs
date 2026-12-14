@@ -28,6 +28,13 @@ public static class DiagnosticArchiveBuilder
     public const long MaxLogBytes = 16L * 1024 * 1024;
 
     /// <summary>
+    /// Age after which a leftover staged review archive or temporary file in the staging folder is pruned on
+    /// the next <see cref="BuildForReview"/> call (STRWIN-0388). One day leaves room for an asynchronous
+    /// Simple MAPI client to finish reading an attachment after returning success.
+    /// </summary>
+    public static readonly TimeSpan StaleStagingRetention = TimeSpan.FromDays(1);
+
+    /// <summary>
     /// How the mail body names the archive (SP-0174, <c>DIAGNOSTIC-REPORT</c> rule 3): by file name, with
     /// the folder reduced to its alias. The body leaves the machine inside a draft the user may store,
     /// quote or forward, so it must not carry a path under the user's profile; the on-screen confirmation
@@ -99,6 +106,7 @@ public static class DiagnosticArchiveBuilder
     {
         paths ??= DiagnosticPathRedactor.ForCurrentUser(stateDirectory);
         Directory.CreateDirectory(stagingDirectory);
+        PruneStaleStagingFiles(stagingDirectory, utcNow);
         var temporaryPath = Path.Combine(stagingDirectory, $".{ArchivePrefix}{Guid.NewGuid():N}.tmp");
         var entries = new List<DiagnosticArchiveEntryInfo>();
         try
@@ -214,6 +222,41 @@ public static class DiagnosticArchiveBuilder
         {
             // The write failure remains the useful exception. The temporary file has a private random name
             // and was never presented as an archive to the user.
+        }
+    }
+
+    private static void PruneStaleStagingFiles(string stagingDirectory, DateTimeOffset utcNow)
+    {
+        var cutoffUtc = utcNow.UtcDateTime - StaleStagingRetention;
+        PruneStaleMatchingFiles(stagingDirectory, $"{ArchivePrefix}*.zip", cutoffUtc);
+        PruneStaleMatchingFiles(stagingDirectory, $".{ArchivePrefix}*.tmp", cutoffUtc);
+    }
+
+    private static void PruneStaleMatchingFiles(string directory, string searchPattern, DateTime cutoffUtc)
+    {
+        string[] files;
+        try
+        {
+            files = Directory.GetFiles(directory, searchPattern, SearchOption.TopDirectoryOnly);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return;
+        }
+
+        foreach (var file in files)
+        {
+            try
+            {
+                if (File.GetLastWriteTimeUtc(file) < cutoffUtc)
+                {
+                    File.Delete(file);
+                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // A file held open by a mail client or another session is left for a later sweep.
+            }
         }
     }
 

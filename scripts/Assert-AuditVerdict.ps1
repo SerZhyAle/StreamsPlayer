@@ -14,7 +14,7 @@
     - the verdict names gate 'code-audit', result 'PASS' and exactly the release version;
     - the audited commit is HEAD or an ancestor of it, and nothing outside release-verdicts/ changed since -
       a material change after the audit means the audit judged different code (reassess and write a new verdict);
-    - the file rows are exactly the audited set of this tree (class A of tools/audit/AuditCampaign.psm1), each
+    - the file rows are exactly the committed audited set at Ref (class A of tools/audit/AuditCampaign.psm1), each
       read in full, each row's finding count matching the findings that name it;
     - every finding has a severity (High / Medium / Low), a summary and a disposition:
         fixed      needs evidence (`expected: X | actual: Y`)
@@ -127,7 +127,9 @@ try {
 
     # --- coverage: every in-scope file, read in full -----------------------------------------------------------
     Import-Module (Join-Path $PSScriptRoot '..' 'tools' 'audit' 'AuditCampaign.psm1') -Force
-    $expected = @(Get-AuditFileSet -RepoRoot $Root | ForEach-Object Path)
+    $trackedPaths = @(git -C $Root -c core.quotepath=false ls-tree -r --full-tree --name-only $Ref)
+    if ($LASTEXITCODE -ne 0) { throw "Cannot enumerate audited paths at $Ref (git exit $LASTEXITCODE)." }
+    $expected = @(Get-AuditFileSet -RepoRoot $Root -TrackedPaths $trackedPaths | ForEach-Object Path)
     $rows = @(if (Has $v 'files') { $v.files } else { })
     $rowByPath = @{}
     foreach ($r in $rows) {

@@ -131,6 +131,9 @@ STREAMS Player est une application de bureau Windows indépendante pour la radio
 @@what-p2
 L'idée, c'est le calme : un lecteur qui reste un lecteur. Le catalogue ne s'actualise que si vous le demandez, les flux que vous ajoutez à la main ou importez ne sont jamais écrasés par une mise à jour, et il n'y a aucun compte obligatoire, ni publicité, ni analyse d'usage, ni service géré par l'auteur. Sur votre PC, seul tourne ce que vous avez lancé.
 
+@@demo-caption
+Courte démonstration sans son : parcourir le catalogue, écouter la radio, regarder une vidéo en direct et passer l'interface à une langue écrite de droite à gauche.
+
 @@streams-note
 Le catalogue recense des flux gérés par d'autres personnes - pour demander le retrait de l'un d'eux, écrivez à [[email]].
 
@@ -247,6 +250,12 @@ Un historique privé « Lus récemment » de vos 100 dernières chaînes, avec l
 
 @@cap-yours-7
 Importez des chaînes depuis un fichier M3U ou l'URL d'une liste de lecture, avec un aperçu avant tout ajout, et exportez en M3U vos propres chaînes ou vos chaînes épinglées.
+
+@@guide-playlist-details
+Dans Bibliothèque, sous Paramètres, importez un fichier M3U ou une URL pour conserver les groupes et les identifiants du guide TV. L’aperçu compte ces champs et les en-têtes personnalisés, signale les en-têtes ignorés et permet de créer des collections à partir des groupes. Dans l’éditeur de chaîne, ouvrez Avancé pour régler l’identifiant du guide TV, User-Agent ou Referer. L’export conserve les groupes et les identifiants. Cochez Inclure les en-têtes personnalisés après avoir lu l’avertissement de confidentialité pour les enregistrer.
+
+@@privacy-playlist-headers
+Les valeurs personnalisées User-Agent et Referer sont stockées sur ce PC et envoyées dans les requêtes HTTP lors de la lecture du flux associé. Elles ne sont exportées que sur votre demande, après un avertissement de confidentialité.
 
 @@cap-yours-8
 Connectez-vous à votre propre serveur d'échange : la fenêtre « Mes diffusions » liste ce que diffusent vos autres appareils, chaque diffusion se lit dans sa propre fenêtre, et « Vérifier la connexion » nomme la première étape qui échoue. La connexion Google pour trouver des diffusions est facultative, et les médias ne passent jamais par Drive.
@@ -626,6 +635,9 @@ Portfolio
 
 @@type-storage-cli
 Outil en ligne de commande pour le stockage sous Windows
+
+@@type-survival-puzzle
+Casse-tête de survie au tour par tour
 
 @@type-tray-launcher
 Lanceur de la zone de notification pour Windows

@@ -5,7 +5,7 @@ namespace StreamsPlayer.Core;
 /// <summary>What a second process does with a verb when no first instance runs (<c>APP-COMMANDS</c> rule 10).</summary>
 public enum AppCommandColdStart
 {
-    /// <summary>It becomes the first instance and the command is what it starts with.</summary>
+    /// <summary>A first instance is started and runs the command once it is ready (<c>APP-COMMANDS</c> 0.4 item AC).</summary>
     Start,
 
     /// <summary>It does the work itself and exits, holding no single-instance lock.</summary>
@@ -133,6 +133,9 @@ public static class AppCommandMessages
     public const string ResponseTooLarge = Product + " could not send its answer: it is longer than 64 KiB.";
 
     public const string Failed = "The command failed inside " + Product + "; the log has the details.";
+
+    /// <summary>STRWIN-0394, <c>APP-COMMANDS</c> 0.4 item AC: the detached first instance could not be started or exited before taking the claim.</summary>
+    public const string StartFailed = Product + " could not be started.";
 
     public const string Shown = "The " + Product + " window is in front.";
 

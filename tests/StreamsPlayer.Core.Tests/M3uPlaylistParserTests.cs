@@ -158,4 +158,91 @@ public sealed class M3uPlaylistParserTests
         Assert.Equal(1, preview.SkippedCount);
         Assert.False(preview.Truncated);
     }
+
+    [Fact]
+    public void Parse_CapturesTvgIdWithoutLeakingToUntaggedEntries()
+    {
+        const string playlist =
+            "#EXTM3U\n" +
+            "#EXTINF:-1 tvg-id=\"One.uk\" tvg-name=\"Channel One\",Channel One\n" +
+            "https://example.test/one.m3u8\n" +
+            "#EXTINF:-1,Channel Two\n" +
+            "https://example.test/two.m3u8\n";
+
+        var entries = M3uPlaylistParser.Parse(playlist);
+
+        Assert.Equal(2, entries.Count);
+        Assert.Equal("One.uk", entries[0].TvgId);
+        Assert.Null(entries[1].TvgId);
+    }
+
+    [Fact]
+    public void Parse_ExtractsGroupTitleAndCaseInsensitiveAttributes()
+    {
+        const string playlist =
+            "#EXTM3U\n" +
+            "#EXTINF:-1 GROUP-TITLE=\"News, Sport\" TVG-ID=\" news.01 \",Morning Show\n" +
+            "https://example.test/news.m3u8\n" +
+            "#EXTINF:-1 group-title=\"   \" tvg-id=\"\",Plain Show\n" +
+            "https://example.test/plain.mp3\n";
+
+        var entries = M3uPlaylistParser.Parse(playlist);
+
+        Assert.Equal(2, entries.Count);
+        Assert.Equal("News, Sport", entries[0].Category);
+        Assert.Equal("news.01", entries[0].TvgId);
+        Assert.Equal("Morning Show", entries[0].Title);
+        Assert.Null(entries[1].Category);
+        Assert.Null(entries[1].TvgId);
+        Assert.Equal("Plain Show", entries[1].Title);
+    }
+
+    [Fact]
+    public void Analyze_CapturesEntryScopedHttpHeadersAndRejectsUnsafeWithoutAborting()
+    {
+        var tooLongAgent = new string('A', StreamHttpHeaders.MaximumUserAgentLength + 1);
+        var tooLongReferrer = "https://example.test/" + new string('r', StreamHttpHeaders.MaximumReferrerLength);
+        var playlist =
+            "#EXTM3U\n" +
+            "#EXTINF:-1,First\n" +
+            "#extvlcopt:http-user-agent=  FirstAgent/1.0  \n" +
+            "#EXTVLCOPT:http-user-agent=SecondAgent/2.0\n" +
+            "#EXTVLCOPT:http-user-agent=Bad\tTab\n" +
+            "#EXTVLCOPT:http-user-agent=Bad\0Null\n" +
+            "#EXTVLCOPT:http-user-agent=Bad\x7fDel\n" +
+            $"#EXTVLCOPT:http-user-agent={tooLongAgent}\n" +
+            "#EXTVLCOPT:http-user-agent=   \n" +
+            "#EXTVLCOPT:http-referrer=  https://first.test/page  \n" +
+            $"#EXTVLCOPT:http-referrer={tooLongReferrer}\n" +
+            "https://example.test/first.m3u8\n" +
+            "#EXTINF:-1,Invalid Url\n" +
+            "#EXTVLCOPT:http-user-agent=LeakedFromInvalid/1.0\n" +
+            "ftp://example.test/invalid.mp3\n" +
+            "#EXTINF:-1,Duplicate Url\n" +
+            "#EXTVLCOPT:http-referrer=https://leaked-dup.test/\n" +
+            "https://example.test/existing.mp3\n" +
+            "#EXTINF:-1,Skipped Url\n" +
+            "#EXTVLCOPT:http-user-agent=LeakedFromSkipped/1.0\n" +
+            "https://example.test/first.m3u8\n" +
+            "#EXTINF:-1,Clean Tail\n" +
+            "https://example.test/tail.mp3\n";
+
+        var preview = M3uPlaylistParser.Analyze(
+            playlist,
+            new HashSet<string>(["https://example.test/existing.mp3"], StringComparer.Ordinal));
+
+        Assert.Equal(M3uImportStatus.Ok, preview.Status);
+        Assert.Equal(2, preview.NewCount);
+        Assert.Equal(1, preview.InvalidCount);
+        Assert.Equal(1, preview.DuplicateCount);
+        Assert.Equal(1, preview.SkippedCount);
+        Assert.Equal(6, preview.IgnoredHeaderCount);
+
+        var first = preview.NewEntries[0];
+        Assert.Equal("SecondAgent/2.0", first.HttpHeaders?.UserAgent);
+        Assert.Equal("https://first.test/page", first.HttpHeaders?.Referrer);
+
+        var tail = preview.NewEntries[1];
+        Assert.Null(tail.HttpHeaders);
+    }
 }

@@ -1,5 +1,4 @@
 using System.Windows;
-using System.Windows.Controls;
 using StreamsPlayer.Core;
 using Sza.UiKit.Model;
 
@@ -7,15 +6,6 @@ namespace StreamsPlayer.App;
 
 public partial class AddStreamWindow : Window
 {
-    // A null Tag means "Auto": derive the media kind from the URL on save.
-    private static readonly (string ResourceKey, MediaKind? Kind)[] MediaKindOptions =
-    [
-        ("MediaKindAuto", null),
-        ("AudioOption", MediaKind.Audio),
-        ("VideoOption", MediaKind.Video),
-        ("KindRtsp", MediaKind.Rtsp)
-    ];
-
     private readonly bool _isEdit;
     private string _streamUrl = string.Empty;
     private string _streamTitle = string.Empty;
@@ -29,12 +19,12 @@ public partial class AddStreamWindow : Window
     private string? _metaFormat;
     private string? _metaBitrate;
     private bool _metaIsLive = true;
+    private readonly bool _showAdvanced = true;
+    public string? TvgId { get; private set; }
+    public StreamHttpHeaders? HttpHeaders { get; private set; }
 
     public AddStreamWindow(StreamChannel? channel = null)
     {
-        InitializeComponent();
-        PopulateMediaKinds(channel?.MediaKind);
-
         if (channel is null)
         {
             return;
@@ -52,24 +42,12 @@ public partial class AddStreamWindow : Window
         _metaProtocol = NullIfEmpty(channel.Protocol ?? string.Empty);
         _metaFormat = NullIfEmpty(channel.Format ?? string.Empty);
         _metaBitrate = NullIfEmpty(channel.Bitrate ?? string.Empty);
-        _metaIsLive = channel.IsLive ?? channel.MediaKind != MediaKind.Video;
-
-        UrlBox.Text = channel.Url;
-        TitleBox.Text = channel.Title;
-        CategoryBox.Text = channel.Category ?? string.Empty;
-        TopicBox.Text = channel.Topic ?? string.Empty;
-        LanguageBox.Text = channel.Language ?? string.Empty;
-        CountryBox.Text = channel.Country ?? string.Empty;
-        HomepageBox.Text = channel.Homepage ?? string.Empty;
-        ProtocolBox.Text = channel.Protocol ?? string.Empty;
-        FormatBox.Text = channel.Format ?? string.Empty;
-        BitrateBox.Text = channel.Bitrate ?? string.Empty;
         // SP-0177: two states only. An unknown value reads as live unless the row is video, the one kind with
-        // real on-demand addresses; a new row keeps the XAML default, live.
-        LiveOption.IsChecked = _metaIsLive;
-
-        SetResourceReference(TitleProperty, "EditWindowTitle");
-        ConfirmButton.SetResourceReference(ContentControl.ContentProperty, "Save");
+        // real on-demand addresses; a new row keeps the default, live.
+        _metaIsLive = channel.IsLive ?? channel.MediaKind != MediaKind.Video;
+        _showAdvanced = channel.FastMediaSorterBroadcast is null && channel.ResourceKey is null;
+        TvgId = channel.TvgId;
+        HttpHeaders = StreamHttpHeaders.ForChannel(channel);
     }
 
     public string StreamUrl => _streamUrl;
@@ -90,102 +68,141 @@ public partial class AddStreamWindow : Window
 
     public new bool? ShowDialog()
     {
-        var coreGroup = new SettingGroup("stream-core", string.Empty)
+        try
         {
-            Collapsible = false,
-            Rows =
-            [
-                new TextSetting("url", LocalizationService.Get("StreamUrlLabel"))
-                {
-                    LtrValue = true,
-                    Read = () => _streamUrl
-                },
-                new TextSetting("title", LocalizationService.Get("TitleOptional"))
-                {
-                    Read = () => _streamTitle
-                },
-                new ChoiceSetting("kind", LocalizationService.Get("FieldType"))
-                {
-                    Choices = () =>
-                    [
-                        new ChoiceItem("auto", LocalizationService.Get("MediaKindAuto")),
-                        new ChoiceItem("audio", LocalizationService.Get("AudioOption")),
-                        new ChoiceItem("video", LocalizationService.Get("VideoOption")),
-                        new ChoiceItem("rtsp", LocalizationService.Get("KindRtsp"))
-                    ],
-                    Read = () => KindToId(_selectedMediaKind)
-                },
-                new BoolSetting("live", LocalizationService.Get("LiveLabel"))
-                {
-                    Read = () => _metaIsLive
-                }
-            ]
-        };
-
-        var metaGroup = new SettingGroup("stream-meta", string.Empty)
-        {
-            Collapsible = false,
-            Rows =
-            [
-                new TextSetting("category", LocalizationService.Get("Category")) { Read = () => _metaCategory ?? string.Empty },
-                new TextSetting("topic", LocalizationService.Get("FieldTopic")) { Read = () => _metaTopic ?? string.Empty },
-                new TextSetting("language", LocalizationService.Get("Language")) { Read = () => _metaLanguage ?? string.Empty },
-                new TextSetting("country", LocalizationService.Get("Country")) { Read = () => _metaCountry ?? string.Empty },
-                new TextSetting("homepage", LocalizationService.Get("FieldHomepage")) { LtrValue = true, Read = () => _metaHomepage ?? string.Empty },
-                new TextSetting("protocol", LocalizationService.Get("FieldProtocol")) { LtrValue = true, Read = () => _metaProtocol ?? string.Empty },
-                new TextSetting("format", LocalizationService.Get("FieldFormat")) { LtrValue = true, Read = () => _metaFormat ?? string.Empty },
-                new TextSetting("bitrate", LocalizationService.Get("FieldBitrate")) { LtrValue = true, Read = () => _metaBitrate ?? string.Empty }
-            ]
-        };
-
-        var spec = new EditorDialog(
-            "add-stream",
-            LocalizationService.Get(_isEdit ? "EditWindowTitle" : "AddWindowTitle"),
-            [coreGroup, metaGroup],
-            (draft, _) =>
+            var coreGroup = new SettingGroup("stream-core", string.Empty)
             {
-                _streamUrl = draft.Get<string>("url") ?? string.Empty;
-                _streamTitle = draft.Get<string>("title") ?? string.Empty;
-                _selectedMediaKind = IdToKind(draft.Get<string>("kind"));
-                _metaIsLive = draft.Get<bool>("live");
-                _metaCategory = NullIfEmpty(draft.Get<string>("category") ?? string.Empty);
-                _metaTopic = NullIfEmpty(draft.Get<string>("topic") ?? string.Empty);
-                _metaLanguage = NullIfEmpty(draft.Get<string>("language") ?? string.Empty);
-                _metaCountry = NullIfEmpty(draft.Get<string>("country") ?? string.Empty);
-                _metaHomepage = NullIfEmpty(draft.Get<string>("homepage") ?? string.Empty);
-                _metaProtocol = NullIfEmpty(draft.Get<string>("protocol") ?? string.Empty);
-                _metaFormat = NullIfEmpty(draft.Get<string>("format") ?? string.Empty);
-                _metaBitrate = NullIfEmpty(draft.Get<string>("bitrate") ?? string.Empty);
-                return Task.FromResult(DraftResult.Applied);
-            })
-        {
-            HelpSurface = "add-stream",
-            Width = DialogWidth.Medium,
-            Resizable = true,
-            InitialFocus = "url",
-            SaveCaption = LocalizationService.Get(_isEdit ? "Save" : "Add"),
-            Commands =
-            [
-                new EditorCommand("guide", LocalizationService.Get("Documentation"), _ =>
+                Collapsible = false,
+                Rows =
+                [
+                    new TextSetting("url", LocalizationService.Get("StreamUrlLabel"))
+                    {
+                        LtrValue = true,
+                        Read = () => _streamUrl
+                    },
+                    new TextSetting("title", LocalizationService.Get("TitleOptional"))
+                    {
+                        Read = () => _streamTitle
+                    },
+                    new ChoiceSetting("kind", LocalizationService.Get("FieldType"))
+                    {
+                        Choices = () =>
+                        [
+                            new ChoiceItem("auto", LocalizationService.Get("MediaKindAuto")),
+                            new ChoiceItem("audio", LocalizationService.Get("AudioOption")),
+                            new ChoiceItem("video", LocalizationService.Get("VideoOption")),
+                            new ChoiceItem("rtsp", LocalizationService.Get("KindRtsp"))
+                        ],
+                        Read = () => KindToId(_selectedMediaKind)
+                    },
+                    new BoolSetting("live", LocalizationService.Get("LiveLabel"))
+                    {
+                        Read = () => _metaIsLive
+                    }
+                ]
+            };
+
+            var metaGroup = new SettingGroup("stream-meta", string.Empty)
+            {
+                Collapsible = false,
+                Rows =
+                [
+                    new TextSetting("category", LocalizationService.Get("Category")) { Read = () => _metaCategory ?? string.Empty },
+                    new TextSetting("topic", LocalizationService.Get("FieldTopic")) { Read = () => _metaTopic ?? string.Empty },
+                    new TextSetting("language", LocalizationService.Get("Language")) { Read = () => _metaLanguage ?? string.Empty },
+                    new TextSetting("country", LocalizationService.Get("Country")) { Read = () => _metaCountry ?? string.Empty },
+                    new TextSetting("homepage", LocalizationService.Get("FieldHomepage")) { LtrValue = true, Read = () => _metaHomepage ?? string.Empty },
+                    new TextSetting("protocol", LocalizationService.Get("FieldProtocol")) { LtrValue = true, Read = () => _metaProtocol ?? string.Empty },
+                    new TextSetting("format", LocalizationService.Get("FieldFormat")) { LtrValue = true, Read = () => _metaFormat ?? string.Empty },
+                    new TextSetting("bitrate", LocalizationService.Get("FieldBitrate")) { LtrValue = true, Read = () => _metaBitrate ?? string.Empty }
+                ]
+            };
+
+            var advancedGroup = new SettingGroup("stream-advanced", LocalizationService.Get("PlaylistAdvanced"))
+            {
+                InitiallyOpen = false,
+                Rows =
+                [
+                    new TextSetting("tvg-id", LocalizationService.Get("PlaylistGuideId")) { LtrValue = true, Read = () => TvgId ?? string.Empty },
+                    new TextSetting("user-agent", LocalizationService.Get("PlaylistUserAgent")) { LtrValue = true, Read = () => HttpHeaders?.UserAgent ?? string.Empty },
+                    new TextSetting("referrer", LocalizationService.Get("PlaylistReferrer")) { LtrValue = true, Read = () => HttpHeaders?.Referrer ?? string.Empty }
+                ]
+            };
+
+            var spec = new EditorDialog(
+                "add-stream",
+                LocalizationService.Get(_isEdit ? "EditWindowTitle" : "AddWindowTitle"),
+                _showAdvanced ? [coreGroup, metaGroup, advancedGroup] : [coreGroup, metaGroup],
+                (draft, _) =>
                 {
-                    GuideHelp.Open(Owner, GuideSection.Add);
-                    return Task.CompletedTask;
+                    _streamUrl = draft.Get<string>("url") ?? string.Empty;
+                    _streamTitle = draft.Get<string>("title") ?? string.Empty;
+                    _selectedMediaKind = IdToKind(draft.Get<string>("kind"));
+                    _metaIsLive = draft.Get<bool>("live");
+                    _metaCategory = NullIfEmpty(draft.Get<string>("category") ?? string.Empty);
+                    _metaTopic = NullIfEmpty(draft.Get<string>("topic") ?? string.Empty);
+                    _metaLanguage = NullIfEmpty(draft.Get<string>("language") ?? string.Empty);
+                    _metaCountry = NullIfEmpty(draft.Get<string>("country") ?? string.Empty);
+                    _metaHomepage = NullIfEmpty(draft.Get<string>("homepage") ?? string.Empty);
+                    _metaProtocol = NullIfEmpty(draft.Get<string>("protocol") ?? string.Empty);
+                    _metaFormat = NullIfEmpty(draft.Get<string>("format") ?? string.Empty);
+                    _metaBitrate = NullIfEmpty(draft.Get<string>("bitrate") ?? string.Empty);
+                    if (_showAdvanced)
+                    {
+                        TvgId = NullIfEmpty(draft.Get<string>("tvg-id") ?? string.Empty);
+                        HttpHeaders = StreamHttpHeaders.Create(draft.Get<string>("user-agent"), draft.Get<string>("referrer"));
+                    }
+                    return Task.FromResult(DraftResult.Applied);
                 })
-                {
-                    Glyph = "nav.open-external"
-                }
-            ],
-            Validate = draft =>
             {
-                var url = draft.Get<string>("url") ?? string.Empty;
-                return StreamMediaKindClassifier.IsLaunchable(url)
-                    ? DraftResult.Applied
-                    : DraftResult.Refused(LocalizationService.Get("InvalidUrl"), "url");
-            }
-        };
+                HelpSurface = "main",
+                HelpAnchor = "e-more",
+                Width = DialogWidth.Medium,
+                Resizable = true,
+                InitialFocus = "url",
+                SaveCaption = LocalizationService.Get(_isEdit ? "Save" : "Add"),
+                Commands =
+                [
+                    new EditorCommand("guide", LocalizationService.Get("Documentation"), _ =>
+                    {
+                        GuideHelp.Open(Owner, GuideSection.Add);
+                        return Task.CompletedTask;
+                    })
+                    {
+                        Glyph = "nav.open-external"
+                    }
+                ],
+                Validate = draft =>
+                {
+                    var url = draft.Get<string>("url") ?? string.Empty;
+                    if (!StreamMediaKindClassifier.IsLaunchable(url))
+                    {
+                        return DraftResult.Refused(LocalizationService.Get("InvalidUrl"), "url");
+                    }
 
-        return KitDialogHelper.ShowDialog(Owner, spec).IsAffirmative;
+                    if (!_showAdvanced)
+                    {
+                        return DraftResult.Applied;
+                    }
+
+                    return ValidateHeader(draft.Get<string>("user-agent"), StreamHttpHeaders.MaximumUserAgentLength, "user-agent")
+                        ?? ValidateHeader(draft.Get<string>("referrer"), StreamHttpHeaders.MaximumReferrerLength, "referrer")
+                        ?? DraftResult.Applied;
+                }
+            };
+
+            return KitDialogHelper.ShowDialog(Owner, spec).IsAffirmative;
+        }
+        finally
+        {
+            Close();
+        }
     }
+
+    private static DraftResult? ValidateHeader(string? value, int maximumLength, string field) =>
+        value is not null && value.Trim(' ').Length > 0 && StreamHttpHeaders.Validate(value, maximumLength) is null
+            ? DraftResult.Refused(LocalizationService.Format("PlaylistInvalidHeader", maximumLength), field)
+            : null;
 
     private static string KindToId(MediaKind? kind) => kind switch
     {
@@ -202,22 +219,6 @@ public partial class AddStreamWindow : Window
         "rtsp" => MediaKind.Rtsp,
         _ => null
     };
-
-    private void PopulateMediaKinds(MediaKind? current)
-    {
-        foreach (var (resourceKey, kind) in MediaKindOptions)
-        {
-            var item = new ComboBoxItem { Tag = kind };
-            item.SetResourceReference(ContentControl.ContentProperty, resourceKey);
-            MediaKindBox.Items.Add(item);
-            if (kind == current)
-            {
-                MediaKindBox.SelectedItem = item;
-            }
-        }
-
-        MediaKindBox.SelectedIndex = MediaKindBox.SelectedIndex < 0 ? 0 : MediaKindBox.SelectedIndex;
-    }
 
     private static string? NullIfEmpty(string value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();

@@ -145,13 +145,13 @@ public partial class MainWindow
     /// </remarks>
     private Task WhenCatalogShownAsync(Func<Task> dialog)
     {
-        if (!IsCompact)
+        if (!IsCatalogHidden)
         {
             return dialog();
         }
 
         _dialogsAwaitingCatalog.Enqueue(dialog);
-        _log.Event("DIALOG DEFERRED", "reason=catalog_collapsed", $"pending={_dialogsAwaitingCatalog.Count}");
+        _log.Event("DIALOG DEFERRED", _hiddenToTray ? "reason=catalog_in_tray" : "reason=catalog_collapsed", $"pending={_dialogsAwaitingCatalog.Count}");
         return Task.CompletedTask;
     }
 
@@ -169,8 +169,8 @@ public partial class MainWindow
         {
             // ContextIdle sits below layout and render, so the dialog centres on a window already drawn.
             await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ContextIdle);
-            // Re-checked per dialog, because the listener may collapse again while an accepted one runs.
-            while (!IsCompact && _dialogsAwaitingCatalog.TryDequeue(out var dialog))
+            // Re-checked per dialog, because the listener may collapse or hide to tray again while an accepted one runs.
+            while (!IsCatalogHidden && _dialogsAwaitingCatalog.TryDequeue(out var dialog))
             {
                 await dialog();
             }

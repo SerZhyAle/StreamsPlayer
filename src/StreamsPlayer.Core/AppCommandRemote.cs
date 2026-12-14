@@ -78,10 +78,11 @@ public static class RemoteCommandArguments
     public const string JsonOption = "json";
     public const string ResultOption = "result";
     public const string DeveloperOption = "developer";
+    public const string PageOption = "page";
     private const string RemoteDataMember = "remoteData";
 
     private static readonly HashSet<string> LocalOnlyOptions = new(StringComparer.Ordinal)
-        { JsonOption, ResultOption, DeveloperOption };
+        { JsonOption, ResultOption, DeveloperOption, PageOption };
 
     public static bool IsRemote(AppCommandArgument argument) =>
         (!string.Equals(argument.Kind, PathKind, StringComparison.Ordinal) || argument.RemoteData)

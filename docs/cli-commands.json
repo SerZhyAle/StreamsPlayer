@@ -22,7 +22,14 @@
         { "name": "json", "kind": "bool", "required": false, "default": false, "description": "Print the manifest itself as JSON." },
         { "name": "lang", "kind": "string", "required": false, "description": "BCP 47 language tag for remote command and argument titles (English when unsupported)." }
       ],
-      "returns": [],
+      "returns": [
+        { "name": "schemaVersion", "kind": "int", "description": "manifest schema version (1) in the remote answer and --json output" },
+        { "name": "product", "kind": "string", "description": "product name in the remote answer and --json output" },
+        { "name": "exe", "kind": "string", "description": "primary executable name in the remote answer and --json output" },
+        { "name": "cliVersion", "kind": "string", "description": "MAJOR.MINOR of the command set in the remote answer and --json output" },
+        { "name": "environment", "kind": "array", "description": "environment variables that select or configure the instance" },
+        { "name": "commands", "kind": "array", "description": "filtered command entries this copy accepts remotely, with live per-controller remote.access and localized titles" }
+      ],
       "risk": "safe",
       "coldStart": "oneshot",
       "wait": "done",
@@ -101,9 +108,11 @@
     {
       "name": "show",
       "aliases": [ { "spelling": "", "legacy": true, "answers": false } ],
-      "summary": "Bring the main window forward; started with no arguments the app opens (or comes forward) and plays nothing.",
-      "synopsis": "StreamsPlayer.exe show",
-      "args": [],
+      "summary": "Bring the main window forward, or open External control with --page external-control; started with no arguments the app opens (or comes forward) and plays nothing.",
+      "synopsis": "StreamsPlayer.exe show [--page external-control]",
+      "args": [
+        { "name": "page", "kind": "enum", "required": false, "values": [ "external-control" ], "description": "Open the named window instead of the main window alone (local only; changes no setting)." }
+      ],
       "returns": [],
       "risk": "safe",
       "coldStart": "start",
@@ -113,10 +122,12 @@
       "idempotent": true,
       "exitCodes": [
         { "code": 0, "meaning": "the window is forward" },
+        { "code": 10, "meaning": "unknown --page value" },
         { "code": 11, "meaning": "busy (a dialog is open or the app is closing)" }
       ],
       "examples": [
-        { "shell": "cmd", "line": "start /wait StreamsPlayer.exe show", "expect": "exit 0 (errorlevel 0) when StreamsPlayer already runs; with none running this process is the player itself and ends when the player is closed" }
+        { "shell": "cmd", "line": "start /wait StreamsPlayer.exe show", "expect": "exit 0 (errorlevel 0) once the window is forward; with none running, a detached StreamsPlayer instance stays running while this command exits" },
+        { "shell": "powershell", "line": "StreamsPlayer.exe show --page external-control", "expect": "opens (or brings forward) the External control window without changing any setting" }
       ],
       "remote": { "confirm": "grant", "since": "1.1" },
       "since": "1.0"
@@ -188,9 +199,9 @@
         { "code": 15, "meaning": "the stream's host could not be reached" }
       ],
       "examples": [
-        { "shell": "cmd", "line": "start /wait StreamsPlayer.exe play --url https://example.org/live.mp3 --background", "expect": "exit 0 once the radio is audible, when StreamsPlayer already runs; with none running this process is the player itself and ends when the player is closed" },
-        { "shell": "powershell", "line": "(Start-Process .\\StreamsPlayer.exe -ArgumentList 'play','--id','<channel-guid>' -Wait -PassThru).ExitCode", "expect": "0 while the saved channel plays, when StreamsPlayer already runs (see the first example for a cold start)" },
-        { "shell": "powershell", "line": "(Start-Process .\\StreamsPlayer.exe -ArgumentList 'play','--url-file','.\\camera-address.txt' -Wait -PassThru).ExitCode", "expect": "0 once the stream of the address on the first line of the file plays, when StreamsPlayer already runs; the address never appears on the command line or in the log" }
+        { "shell": "cmd", "line": "start /wait StreamsPlayer.exe play --url https://example.org/live.mp3 --background", "expect": "exit 0 once the radio is audible; with none running, a detached StreamsPlayer instance stays playing while this command exits" },
+        { "shell": "powershell", "line": "(Start-Process .\\StreamsPlayer.exe -ArgumentList 'play','--id','<channel-guid>' -Wait -PassThru).ExitCode", "expect": "0 once the saved channel plays (starts a detached resident instance if none is running)" },
+        { "shell": "powershell", "line": "(Start-Process .\\StreamsPlayer.exe -ArgumentList 'play','--url-file','.\\camera-address.txt' -Wait -PassThru).ExitCode", "expect": "0 once the stream of the address on the first line of the file plays; the address never appears on the command line or in the log" }
       ],
       "remote": { "confirm": "grant", "since": "1.1", "title": "Play a stream" },
       "since": "1.0"
@@ -259,6 +270,7 @@
       "args": [],
       "returns": [
         { "name": "channelId", "kind": "guid", "description": "the radio that plays again" },
+        { "name": "kind", "kind": "enum", "description": "audio" },
         { "name": "state", "kind": "enum", "description": "playing" }
       ],
       "risk": "safe",
@@ -445,7 +457,7 @@
         { "code": 14, "meaning": "the catalog could not be saved, or the file of --url-file cannot be read (reason io-error)" }
       ],
       "examples": [
-        { "shell": "powershell", "line": "Start-Process .\\StreamsPlayer.exe -ArgumentList 'channel','add','--url','https://example.org/live.mp3','--title','Example' -Wait", "expect": "exit 0 when StreamsPlayer already runs; the channel is in My streams. With none running the channel is added, and this process is the player itself and ends when the player is closed" }
+        { "shell": "powershell", "line": "Start-Process .\\StreamsPlayer.exe -ArgumentList 'channel','add','--url','https://example.org/live.mp3','--title','Example' -Wait", "expect": "exit 0 once the channel is in My streams; with none running, a detached StreamsPlayer instance stays running while this command exits" }
       ],
       "since": "1.0"
     },
@@ -498,7 +510,7 @@
       "synopsis": "StreamsPlayerCli.exe broadcast stop [--source <mic|system-audio|screen|camera> | --id <id> | --all] [--result <path>]",
       "args": [
         { "name": "source", "kind": "enum", "required": false, "values": [ "mic", "system-audio", "screen", "camera" ], "title": "Source", "description": "The source to stop. Required (or --id or --all) when more than one is broadcast." },
-        { "name": "id", "kind": "string", "required": false, "title": "Broadcast ID", "description": "The broadcast id returned by broadcast list. May not be combined with --source or --all." },
+        { "name": "id", "kind": "string", "required": false, "title": "Broadcast ID", "description": "The broadcast id returned by broadcast list for a live broadcast (starting entries have an empty id; stop them with --source or --all). May not be combined with --source or --all." },
         { "name": "all", "kind": "bool", "required": false, "default": false, "title": "Stop all", "description": "Stop every broadcast, the ones still starting included." },
         { "name": "result", "kind": "path", "required": false, "description": "Where to write the response data as JSON." }
       ],
@@ -547,12 +559,12 @@
       {
         "name": "batteryPercent",
         "kind": "int",
-        "description": "the battery charge in percent, or null with no battery"
+        "description": "the battery charge from 0 to 100 percent, or null when absent or unknown"
       },
       {
         "name": "onExternalPower",
         "kind": "bool",
-        "description": "whether the device runs on external power"
+        "description": "whether the device runs on external power, or null when unknown"
       },
       {
         "name": "uptimeSeconds",
@@ -577,12 +589,12 @@
       {
         "name": "volume",
         "kind": "int",
-        "description": "the master volume in percent, when the audio endpoint answered"
+        "description": "the master volume in percent, or null when unavailable"
       },
       {
         "name": "muted",
         "kind": "bool",
-        "description": "the master mute state, when the audio endpoint answered"
+        "description": "the master mute state, or null when unavailable"
       },
       {
         "name": "keepAwake",
@@ -599,11 +611,7 @@
     "exitCodes": [
       {
         "code": 0,
-        "meaning": "the state object"
-      },
-      {
-        "code": 1,
-        "meaning": "the audio endpoint answered nothing"
+        "meaning": "the state object, with null for unavailable audio fields"
       },
       {
         "code": 10,
@@ -1091,11 +1099,11 @@
     "exitCodes": [
       {
         "code": 0,
-        "meaning": "every monitor took the brightness command"
+        "meaning": "brightness was set on every detected physical monitor"
       },
       {
         "code": 1,
-        "meaning": "no monitor of this device takes a brightness command"
+        "meaning": "brightness could not be set on every monitor; the message reports whether any monitor was changed"
       },
       {
         "code": 10,
@@ -1109,8 +1117,8 @@
     "examples": [
       {
         "shell": "cmd",
-        "line": "StreamsPlayerCli.exe device brightness-set",
-        "expect": "exit 0 when the monitors answered"
+        "line": "StreamsPlayerCli.exe device brightness-set --level 50",
+        "expect": "exit 0 when brightness was set on every detected physical monitor"
       }
     ],
     "remote": {
@@ -1298,6 +1306,10 @@
         "meaning": "the OS refused the action and nothing was forced, or the countdown could not be shown on the screen"
       },
       {
+        "code": 2,
+        "meaning": "not proven: the local 600 s completion bound passed (possible near --delay-seconds 600); the running copy may still be finishing the countdown or suspend"
+      },
+      {
         "code": 10,
         "meaning": "an option is missing, doubled, or outside its bound"
       },
@@ -1357,6 +1369,10 @@
       {
         "code": 1,
         "meaning": "the OS refused the action and nothing was forced, or the countdown could not be shown on the screen"
+      },
+      {
+        "code": 2,
+        "meaning": "not proven: the local 600 s completion bound passed (possible near --delay-seconds 600); the running copy may still be finishing the countdown or hibernate"
       },
       {
         "code": 10,
@@ -1477,6 +1493,10 @@
         "meaning": "the OS refused the action and nothing was forced, or the countdown could not be shown on the screen"
       },
       {
+        "code": 2,
+        "meaning": "not proven: the local 600 s completion bound passed (possible near --delay-seconds 600 during the countdown or 15 s veto observation); the running copy may still be finishing the request"
+      },
+      {
         "code": 10,
         "meaning": "an option is missing, doubled, or outside its bound"
       },
@@ -1536,6 +1556,10 @@
       {
         "code": 1,
         "meaning": "the OS refused the action and nothing was forced, or the countdown could not be shown on the screen"
+      },
+      {
+        "code": 2,
+        "meaning": "not proven: the local 600 s completion bound passed (possible near --delay-seconds 600 during the countdown or 15 s veto observation); the running copy may still be finishing the request"
       },
       {
         "code": 10,
@@ -2186,7 +2210,7 @@
         "kind": "string",
         "required": true,
         "title": "Command",
-        "description": "The text of one command for cmd.exe, at most 8192 bytes of UTF-8, with no line break. It is kept whole in this PC's log of requests from other devices."
+        "description": "The text of one command for cmd.exe, at most 8192 bytes of UTF-8, with no line break. It is kept whole in this PC's log of requests from other devices. Child processes are stopped when the command ends, access is revoked or the app closes."
       },
       {
         "name": "timeout",
@@ -2310,7 +2334,7 @@
       { "name": "result", "kind": "path", "required": false, "description": "Where to write the response data as JSON." }
     ],
     "returns": [
-      { "name": "broadcasts", "kind": "array", "description": "one object per active or starting broadcast: id, source, title, state (live or starting), startedAt, lan, exchange and receivers" }
+      { "name": "broadcasts", "kind": "array", "description": "one object per active or starting broadcast: id (empty while starting), source, title, state (live or starting), startedAt (null while starting), lan, exchange and receivers" }
     ],
     "risk": "safe",
     "coldStart": "refuse",

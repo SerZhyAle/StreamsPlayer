@@ -2,193 +2,513 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using StreamsPlayer.Core;
+using Sza.UiKit.Controls;
 using Sza.UiKit.Model;
-using Sza.UiKit.Shell;
 
 namespace StreamsPlayer.App;
 
 public partial class ExternalControlWindow
 {
-    private readonly Dictionary<string, ControllerRow> _controllerRows = new(StringComparer.Ordinal);
+    private static readonly IReadOnlyList<RemoteTableGroupDef> TableStructure =
+        RemoteControlTableModel.BuildStructure(AppRemoteSurface.Manifest);
+
+    private KitRows? _t3TableRows;
+    private RemoteControlSettings _t3Settings = RemoteControlSettings.Off;
+    private IReadOnlyList<ExchangeDeviceRecord> _t3Listed = [];
+    private string? _t3PickerId;
+    private bool _t3PickerInitialized;
+    private bool _syncingT3Picker;
+    private bool _t3Busy;
+    private IReadOnlyList<RemoteGrantUndoEntry>? _t3UndoEntries;
+    private int _t3UndoCount;
+    private readonly HashSet<(string DeviceId, string RiskClass)> _confirmedSingleRowClasses = [];
+
+    internal void PopulateT3ForCapture(IReadOnlyList<ExchangeDeviceRecord> listed, RemoteControlSettings settings)
+    {
+        _t3UndoEntries = null;
+        _t3UndoCount = 0;
+        RenderControllers(settings, listed);
+    }
 
     private void RefreshControllers(RemoteControlSettings settings)
     {
         var listed = settings.Listening ? Target.Controllers : [];
-        var ids = listed.Select(device => device.DeviceId).ToHashSet(StringComparer.Ordinal);
-        foreach (var id in _controllerRows.Keys.Where(id => !ids.Contains(id)).ToArray())
+        RenderControllers(settings, listed);
+    }
+
+    private void RenderControllers(RemoteControlSettings settings, IReadOnlyList<ExchangeDeviceRecord> listed)
+    {
+        _t3Settings = settings;
+        _t3Listed = listed;
+
+        if (!settings.Listening || listed.Count == 0)
         {
-            ControllersList.Children.Remove(_controllerRows[id].View);
-            _controllerRows.Remove(id);
+            _t3UndoEntries = null;
+            _t3UndoCount = 0;
+            _t3PickerInitialized = false;
+            _t3PickerId = null;
+            ControllersTablePanel.Visibility = Visibility.Collapsed;
+            ControllersState.Visibility = Visibility.Visible;
+            ControllersState.SetResourceReference(TextBlock.TextProperty,
+                settings.Listening ? "RemoteControllersEmpty" : "RemoteControllersOff");
+            AutomationProperties.SetAutomationId(ControllersState,
+                settings.Listening ? "t3-empty" : "t3-off");
+            return;
         }
 
-        ControllersState.Visibility = listed.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        ControllersState.SetResourceReference(TextBlock.TextProperty,
-            settings.Listening ? "RemoteControllersEmpty" : "RemoteControllersOff");
-        foreach (var device in listed)
+        ControllersState.Visibility = Visibility.Collapsed;
+        ControllersTablePanel.Visibility = Visibility.Visible;
+
+        var listedIds = listed.Select(device => device.DeviceId).ToArray();
+        _t3PickerId = RemoteControlTableModel.ResolvePickerId(
+            _t3PickerId, _t3PickerInitialized, settings, listedIds, AppRemoteSurface.Manifest);
+        _t3PickerInitialized = true;
+
+        UpdateT3PickerItems(settings, listed);
+        UpdateT3Toolbar(settings, listed);
+        EnsureT3TableHost();
+        _t3TableRows!.RefreshInPlace();
+    }
+
+    private void UpdateT3PickerItems(RemoteControlSettings settings, IReadOnlyList<ExchangeDeviceRecord> listed)
+    {
+        _syncingT3Picker = true;
+        try
         {
-            var grant = settings.GrantFor(device.DeviceId);
-            if (!_controllerRows.TryGetValue(device.DeviceId, out var row))
+            T3DevicePicker.Items.Clear();
+
+            var allItem = new ComboBoxItem
             {
-                row = new ControllerRow(this, device.DeviceId, grant is not null);
-                _controllerRows.Add(device.DeviceId, row);
-                ControllersList.Children.Add(row.View);
+                Tag = RemoteControlTableModel.AllDevicesId,
+                Content = LocalizationService.Format("RemoteAllDevices", listed.Count)
+            };
+            AutomationProperties.SetAutomationId(allItem, "all-devices");
+            T3DevicePicker.Items.Add(allItem);
+
+            ComboBoxItem selectedItem = allItem;
+            for (var index = 0; index < listed.Count; index++)
+            {
+                var device = listed[index];
+                var item = new ComboBoxItem
+                {
+                    Tag = device.DeviceId,
+                    Content = FormatT3DeviceEntry(settings, device)
+                };
+                AutomationProperties.SetAutomationId(item, $"device.{index + 1}");
+                T3DevicePicker.Items.Add(item);
+                if (string.Equals(device.DeviceId, _t3PickerId, StringComparison.Ordinal))
+                {
+                    selectedItem = item;
+                }
             }
 
-            row.Update(device, grant);
+            T3DevicePicker.SelectedItem = selectedItem;
+        }
+        finally
+        {
+            _syncingT3Picker = false;
         }
     }
 
-    private bool ConfirmAlways(string deviceName) =>
-        KitDialogHelper.ShowQuestion(
+    private static string FormatT3DeviceEntry(RemoteControlSettings settings, ExchangeDeviceRecord device)
+    {
+        var presence = device.IsOnline
+            ? LocalizationService.Get("RemoteOnline")
+            : device.LastSeen is { } seen
+                ? LocalizationService.Format(
+                    RemoteControlPanelModel.ShowsLastSeenWhenOffline(device) ? "RemoteLastSeen" : "RemoteOfflineSince",
+                    RemoteControlText.Time(seen))
+                : LocalizationService.Get("RemoteOffline");
+
+        var summaryKey = RemoteControlTableModel.DeviceSummary(settings, device.DeviceId, TableStructure, AppRemoteSurface.Manifest) switch
+        {
+            RemoteDeviceSummaryKind.Safe => "RemoteSumSafe",
+            RemoteDeviceSummaryKind.All => "RemoteSumAll",
+            RemoteDeviceSummaryKind.Custom => "RemoteSumCustom",
+            _ => "RemoteSumNone"
+        };
+
+        return $"{device.DeviceName} · {RemoteControlText.Program(device.Product)} · {presence} · {LocalizationService.Get(summaryKey)}";
+    }
+
+    private void UpdateT3Toolbar(RemoteControlSettings settings, IReadOnlyList<ExchangeDeviceRecord> listed)
+    {
+        var targets = CurrentT3Targets();
+        var allListed = ToDevicePairs(listed);
+        var isSingle = !IsAllDevicesPicked;
+        var singleSourceId = isSingle ? _t3PickerId : null;
+
+        BulkNoneButton.IsEnabled = !_t3Busy && PlanBulk(settings, targets, allListed, singleSourceId, RemoteBulkOperation.DenyAll).ChangedCount > 0;
+        BulkSafeButton.IsEnabled = !_t3Busy && PlanBulk(settings, targets, allListed, singleSourceId, RemoteBulkOperation.SafeOnly).ChangedCount > 0;
+        BulkAskButton.IsEnabled = !_t3Busy && PlanBulk(settings, targets, allListed, singleSourceId, RemoteBulkOperation.AskAll).ChangedCount > 0;
+        BulkAlwaysButton.IsEnabled = !_t3Busy && PlanBulk(settings, targets, allListed, singleSourceId, RemoteBulkOperation.AllowAll).ChangedCount > 0;
+
+        BulkCopyButton.Visibility = isSingle && listed.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        BulkCopyButton.IsEnabled = !_t3Busy && isSingle && listed.Count > 1
+            && PlanBulk(settings, targets, allListed, singleSourceId, RemoteBulkOperation.CopyToAll).ChangedCount > 0;
+
+        T3DevicePicker.IsEnabled = !_t3Busy;
+        if (_t3UndoEntries is { Count: > 0 } && _t3UndoCount > 0)
+        {
+            T3UndoText.Text = LocalizationService.Format("RemoteBulkDone", _t3UndoCount);
+            T3UndoButton.IsEnabled = !_t3Busy;
+            T3UndoBar.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            T3UndoBar.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private void EnsureT3TableHost()
+    {
+        if (_t3TableRows is not null)
+        {
+            return;
+        }
+
+        var tableSetting = new ChoiceTableSetting("t3-table", string.Empty)
+        {
+            Read = BuildChoiceTableData,
+            SelectCell = OnChoiceTableCellSelectedAsync
+        };
+        var group = new SettingGroup("t3-table", string.Empty)
+        {
+            Collapsible = false,
+            InitiallyOpen = true,
+            Flow = GroupFlow.OneColumn,
+            Rows = [tableSetting]
+        };
+
+        _t3TableRows = new KitRows([group], session: null);
+        T3TableHost.Content = _t3TableRows;
+    }
+
+    private ChoiceTableData BuildChoiceTableData()
+    {
+        var targetIds = CurrentT3Targets().Select(target => target.DeviceId).ToArray();
+        var snapshots = RemoteControlTableModel.BuildSnapshot(
+            _t3Settings, targetIds, TableStructure, AppRemoteSurface.Manifest);
+
+        var groups = new ChoiceTableGroup[snapshots.Count];
+        for (var groupIndex = 0; groupIndex < snapshots.Count; groupIndex++)
+        {
+            var groupSnap = snapshots[groupIndex];
+            var rows = new ChoiceTableRow[groupSnap.Rows.Count];
+            for (var rowIndex = 0; rowIndex < groupSnap.Rows.Count; rowIndex++)
+            {
+                var rowSnap = groupSnap.Rows[rowIndex];
+                var caption = rowSnap.Def.IsBasics
+                    ? LocalizationService.Get("RemoteRowBasics")
+                    : RemoteControlText.Summary(rowSnap.Def.PrimaryEntry);
+                rows[rowIndex] = new ChoiceTableRow(rowSnap.Def.RowId, caption)
+                {
+                    Description = rowSnap.Def.ConfirmsOnDevice ? LocalizationService.Get("RemoteAsksHere") : null,
+                    SelectedColumnId = rowSnap.SelectedColumnId,
+                    Badge = rowSnap.IsMixed ? LocalizationService.Get("RemoteMixed") : null,
+                    BadgeTone = Tone.Warning,
+                    UnavailableColumns = rowSnap.OffersAlways ? null : [RemoteControlTableModel.ColAlways],
+                    IsEnabled = !_t3Busy,
+                    AutomationId = rowSnap.Def.AutomationId,
+                    CellIdPrefix = rowSnap.Def.CellIdPrefix
+                };
+            }
+
+            groups[groupIndex] = new ChoiceTableGroup(groupSnap.Def.RiskClass, RemoteControlText.ClassName(groupSnap.Def.RiskClass))
+            {
+                SelectedColumnId = groupSnap.SelectedColumnId,
+                UnavailableColumns = groupSnap.OffersAlways ? null : [RemoteControlTableModel.ColAlways],
+                Selectable = true,
+                IsEnabled = !_t3Busy,
+                AutomationId = groupSnap.Def.AutomationId,
+                CellIdPrefix = groupSnap.Def.CellIdPrefix,
+                Rows = rows
+            };
+        }
+
+        return new ChoiceTableData
+        {
+            CaptionHeading = LocalizationService.Get("RemoteColCommand"),
+            CaptionHeadingAutomationId = "col-command",
+            Columns =
+            [
+                new ChoiceTableColumn(
+                    RemoteControlTableModel.ColNone,
+                    LocalizationService.Get("RemoteColNone"),
+                    LocalizationService.Get("RemoteConsentNone"))
+                {
+                    AutomationId = "col-none"
+                },
+                new ChoiceTableColumn(
+                    RemoteControlTableModel.ColAsk,
+                    LocalizationService.Get("RemoteColAsk"),
+                    LocalizationService.Get("RemoteConsentAsk"))
+                {
+                    AutomationId = "col-ask"
+                },
+                new ChoiceTableColumn(
+                    RemoteControlTableModel.ColAlways,
+                    LocalizationService.Get("RemoteColAlways"),
+                    LocalizationService.Get("RemoteConsentAlways"))
+                {
+                    AutomationId = "col-always"
+                }
+            ],
+            Groups = groups
+        };
+    }
+
+    private void T3DevicePicker_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_syncingT3Picker || _t3Listed.Count == 0)
+        {
+            return;
+        }
+
+        if (T3DevicePicker.SelectedItem is ComboBoxItem { Tag: string pickedId })
+        {
+            _t3PickerId = pickedId;
+            _t3PickerInitialized = true;
+            UpdateT3Toolbar(_t3Settings, _t3Listed);
+            _t3TableRows?.RefreshInPlace();
+        }
+    }
+
+    private void BulkNone_Click(object sender, RoutedEventArgs e) =>
+        HandlerBoundary.Run(nameof(BulkNone_Click), () => RunBulkAsync(RemoteBulkOperation.DenyAll));
+
+    private void BulkSafe_Click(object sender, RoutedEventArgs e) =>
+        HandlerBoundary.Run(nameof(BulkSafe_Click), () => RunBulkAsync(RemoteBulkOperation.SafeOnly));
+
+    private void BulkAsk_Click(object sender, RoutedEventArgs e) =>
+        HandlerBoundary.Run(nameof(BulkAsk_Click), () => RunBulkAsync(RemoteBulkOperation.AskAll));
+
+    private void BulkAlways_Click(object sender, RoutedEventArgs e) =>
+        HandlerBoundary.Run(nameof(BulkAlways_Click), () => RunBulkAsync(RemoteBulkOperation.AllowAll));
+
+    private void BulkCopy_Click(object sender, RoutedEventArgs e) =>
+        HandlerBoundary.Run(nameof(BulkCopy_Click), () => RunBulkAsync(RemoteBulkOperation.CopyToAll));
+
+    private void T3Undo_Click(object sender, RoutedEventArgs e) =>
+        HandlerBoundary.Run(nameof(T3Undo_Click), UndoT3ChangeAsync);
+
+    private async Task RunBulkAsync(RemoteBulkOperation operation)
+    {
+        if (_t3Busy || _t3Listed.Count == 0)
+        {
+            return;
+        }
+
+        var allListed = ToDevicePairs(_t3Listed);
+        var targets = CurrentT3Targets();
+        var sourceId = IsAllDevicesPicked ? null : _t3PickerId;
+        RemoteGrantEditPlan PlanFor(RemoteControlSettings settings, IReadOnlySet<string> eligibleIds)
+        {
+            var liveAll = allListed.Where(device => eligibleIds.Contains(device.DeviceId)).ToArray();
+            var liveTargets = targets.Where(device => eligibleIds.Contains(device.DeviceId)).ToArray();
+            if (operation == RemoteBulkOperation.CopyToAll
+                && (string.IsNullOrEmpty(sourceId) || !eligibleIds.Contains(sourceId)))
+            {
+                return PlanBulk(settings, [], [], null, operation);
+            }
+
+            return PlanBulk(settings, liveTargets, liveAll, sourceId, operation);
+        }
+
+        await ApplyEditPlanAsync(
+            PlanFor,
+            isSingleRowSingleDevice: false,
+            isAllDevicesScope: IsAllDevicesPicked || operation == RemoteBulkOperation.CopyToAll,
+            fromTableCell: false);
+    }
+
+    private async Task OnChoiceTableCellSelectedAsync(ChoiceTableSelection selection)
+    {
+        if (_t3Busy || _t3Listed.Count == 0)
+        {
+            return;
+        }
+
+        var targets = CurrentT3Targets();
+        var isAllDevices = IsAllDevicesPicked;
+        RemoteGrantEditPlan PlanFor(RemoteControlSettings settings, IReadOnlySet<string> eligibleIds)
+        {
+            var liveTargets = targets.Where(device => eligibleIds.Contains(device.DeviceId)).ToArray();
+            return selection.IsGroup
+                ? RemoteControlTableModel.PlanGroupChange(
+                    settings, liveTargets, selection.GroupId, selection.ColumnId, TableStructure, AppRemoteSurface.Manifest)
+                : RemoteControlTableModel.PlanRowChange(
+                    settings, liveTargets, selection.RowId, selection.ColumnId, TableStructure, AppRemoteSurface.Manifest, isAllDevices);
+        }
+
+        await ApplyEditPlanAsync(
+            PlanFor,
+            isSingleRowSingleDevice: !selection.IsGroup && !isAllDevices,
+            isAllDevicesScope: isAllDevices,
+            fromTableCell: true);
+    }
+
+    private async Task ApplyEditPlanAsync(
+        Func<RemoteControlSettings, IReadOnlySet<string>, RemoteGrantEditPlan> buildPlan,
+        bool isSingleRowSingleDevice,
+        bool isAllDevicesScope,
+        bool fromTableCell)
+    {
+        var previewEligible = _t3Listed.Select(device => device.DeviceId).ToHashSet(StringComparer.Ordinal);
+        var preview = buildPlan(_t3Settings, previewEligible);
+        if (preview.ChangedCount == 0)
+        {
+            if (!fromTableCell)
+            {
+                RefreshControllers(Target.Settings);
+            }
+            return;
+        }
+
+        if (preview.RaisedNonSafeClasses.Count > 0)
+        {
+            var alreadyConfirmed = isSingleRowSingleDevice
+                && preview.RaisedNonSafeClasses.Count == 1
+                && _t3PickerId is { } pickerId
+                && _confirmedSingleRowClasses.Contains((pickerId, preview.RaisedNonSafeClasses[0]));
+
+            if (!alreadyConfirmed)
+            {
+                if (!ConfirmAlwaysRaise(preview, isSingleRowSingleDevice, isAllDevicesScope))
+                {
+                    if (!fromTableCell)
+                    {
+                        RefreshControllers(Target.Settings);
+                    }
+                    return;
+                }
+
+                if (isSingleRowSingleDevice
+                    && preview.RaisedNonSafeClasses.Count == 1
+                    && _t3PickerId is { } acceptedDeviceId)
+                {
+                    _confirmedSingleRowClasses.Add((acceptedDeviceId, preview.RaisedNonSafeClasses[0]));
+                }
+            }
+        }
+
+        _t3Busy = true;
+        UpdateT3Toolbar(_t3Settings, _t3Listed);
+        RemoteGrantEditPlan? committed = null;
+        var saved = await Target.UpdateSettingsAsync(settings =>
+        {
+            var eligibleIds = Target.Controllers.Select(device => device.DeviceId).ToHashSet(StringComparer.Ordinal);
+            var activePlan = buildPlan(settings, eligibleIds);
+            committed = activePlan;
+            return activePlan.ChangedCount == 0 ? settings : activePlan.NextSettings;
+        }, "external-control");
+
+        if (_closed)
+        {
+            return;
+        }
+
+        _t3Busy = false;
+        T3SaveError.Visibility = saved ? Visibility.Collapsed : Visibility.Visible;
+        if (saved && committed is { ChangedCount: > 0 } done)
+        {
+            _t3UndoEntries = done.RecordsUndo ? done.UndoEntries : null;
+            _t3UndoCount = done.RecordsUndo ? done.ChangedCount : 0;
+        }
+
+        RefreshControllers(Target.Settings);
+    }
+
+    private async Task UndoT3ChangeAsync()
+    {
+        if (_t3Busy || _t3UndoEntries is not { Count: > 0 } undoEntries)
+        {
+            return;
+        }
+
+        _t3Busy = true;
+        UpdateT3Toolbar(_t3Settings, _t3Listed);
+        var saved = await Target.UpdateSettingsAsync(settings =>
+        {
+            var eligibleIds = Target.Controllers.Select(device => device.DeviceId).ToHashSet(StringComparer.Ordinal);
+            return RemoteControlTableModel.ApplyUndo(settings, undoEntries, eligibleIds);
+        }, "external-control-undo");
+
+        if (_closed)
+        {
+            return;
+        }
+
+        _t3Busy = false;
+        T3SaveError.Visibility = saved ? Visibility.Collapsed : Visibility.Visible;
+        if (saved)
+        {
+            _t3UndoEntries = null;
+            _t3UndoCount = 0;
+        }
+
+        RefreshControllers(Target.Settings);
+    }
+
+    private bool ConfirmAlwaysRaise(RemoteGrantEditPlan plan, bool isSingleRowSingleDevice, bool isAllDevicesScope)
+    {
+        string body;
+        var singleDeviceName = _t3Listed
+            .FirstOrDefault(device => string.Equals(device.DeviceId, _t3PickerId, StringComparison.Ordinal))
+            ?.DeviceName ?? string.Empty;
+
+        if (isSingleRowSingleDevice
+            && plan.RaisedDeviceCount == 1
+            && plan.RaisedNonSafeClasses.Count == 1
+            && plan.RaisedRowCount == 1)
+        {
+            body = LocalizationService.Format("RemoteAlwaysBody", singleDeviceName);
+        }
+        else
+        {
+            var who = isAllDevicesScope || plan.RaisedDeviceCount > 1 || string.IsNullOrWhiteSpace(singleDeviceName)
+                ? LocalizationService.Format("RemoteAllDevices", _t3Listed.Count)
+                : singleDeviceName;
+            var classNames = string.Join(", ", plan.RaisedNonSafeClasses.Select(RemoteControlText.ClassName));
+            body = LocalizationService.Format("RemoteBulkAlwaysBody", who, classNames);
+        }
+
+        return KitDialogHelper.ShowQuestion(
             this,
             "remote-confirm-always",
             LocalizationService.Get("RemoteAlwaysTitle"),
-            LocalizationService.Format("RemoteAlwaysBody", deviceName),
+            body,
             Tone.Warning,
             [
                 new DialogAnswer("cancel", LocalizationService.Get("RemoteCancel"), AnswerRole.Cancel) { IsDefault = true },
                 new DialogAnswer("allow", LocalizationService.Get("RemoteConsentAlways"), AnswerRole.Affirmative)
             ]).IsAffirmative;
-
-    private sealed class ControllerRow
-    {
-        private readonly ExternalControlWindow _host;
-        private readonly string _id;
-        private readonly TextBlock _heading = new() { TextWrapping = TextWrapping.Wrap };
-        private readonly CheckBox _allowed = new();
-        private readonly StackPanel _body = new();
-        private readonly StackPanel _classes = new() { Margin = new Thickness(0, 6, 0, 0) };
-        private readonly TextBlock _error = new() { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
-        private readonly Dictionary<string, ComboBox> _choices = new(StringComparer.Ordinal);
-        private string _name = string.Empty;
-        private bool _syncing;
-
-        internal ControllerRow(ExternalControlWindow host, string id, bool expanded)
-        {
-            _host = host;
-            _id = id;
-            View = new Expander { Header = _heading, Content = _body, IsExpanded = expanded, Margin = new Thickness(0, 0, 0, 6) };
-            if (KitApp.Host is not null)
-            {
-                _allowed.SetResourceReference(FrameworkElement.StyleProperty, "Kit.CheckBox");
-            }
-
-            _allowed.SetResourceReference(ContentControl.ContentProperty, "RemoteAllowDevice");
-            _allowed.Click += Allowed_Click;
-            _error.SetResourceReference(TextBlock.TextProperty, "RemoteSaveFailed");
-            _body.Children.Add(_allowed);
-            _body.Children.Add(_classes);
-            _body.Children.Add(_error);
-            foreach (var risk in DisplayedClasses)
-            {
-                AddClass(risk);
-            }
-        }
-
-        internal Expander View { get; }
-
-        internal void Update(ExchangeDeviceRecord device, RemoteControllerGrant? grant)
-        {
-            _name = device.DeviceName;
-            var presence = device.IsOnline ? LocalizationService.Get("RemoteOnline") :
-                device.LastSeen is { } seen
-                    ? LocalizationService.Format(
-                        RemoteControlPanelModel.ShowsLastSeenWhenOffline(device) ? "RemoteLastSeen" : "RemoteOfflineSince",
-                        RemoteControlText.Time(seen))
-                    : LocalizationService.Get("RemoteOffline");
-            _heading.Text = $"{_name} · {RemoteControlText.Program(device.Product)} · {presence}";
-            AutomationProperties.SetName(_allowed, $"{_allowed.Content} - {_name}");
-            _syncing = true;
-            _allowed.IsChecked = grant is not null;
-            _classes.Visibility = grant is null ? Visibility.Collapsed : Visibility.Visible;
-            foreach (var (risk, choice) in _choices)
-            {
-                choice.SelectedIndex = grant?.ConsentFor(risk) switch
-                {
-                    RemoteConsent.Ask => 1,
-                    RemoteConsent.Always => 2,
-                    _ => 0
-                };
-            }
-
-            _syncing = false;
-        }
-
-        private void AddClass(string risk)
-        {
-            var name = RemoteControlText.ClassName(risk);
-            var heading = new TextBlock { Text = name, TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.SemiBold };
-            var summaries = string.Join(" ", RemoteCommands.Where(command => command.Risk == risk).Select(RemoteControlText.Summary));
-            // Leave room for the truncation mark even when the viewer is at minimum width.
-            var shortSummaries = summaries.Length > 100 ? summaries[..98].TrimEnd() + ".." : summaries;
-            var description = new TextBlock { Text = shortSummaries, ToolTip = summaries, TextTrimming = TextTrimming.CharacterEllipsis };
-            description.SetResourceReference(TextBlock.ForegroundProperty, KitApp.Host is not null ? "Theme.TextMuted" : "MutedBrush");
-            var choice = new ComboBox { HorizontalAlignment = HorizontalAlignment.Left, MinWidth = 160, Margin = new Thickness(0, 3, 0, 8) };
-            if (KitApp.Host is not null)
-            {
-                choice.SetResourceReference(FrameworkElement.StyleProperty, "Kit.ComboBox");
-            }
-            AutomationProperties.SetName(choice, name);
-            foreach (var key in new[] { "RemoteConsentNone", "RemoteConsentAsk", "RemoteConsentAlways" })
-            {
-                var item = new ComboBoxItem();
-                item.SetResourceReference(ContentControl.ContentProperty, key);
-                choice.Items.Add(item);
-            }
-
-            choice.SelectionChanged += (_, _) =>
-                HandlerBoundary.Run(nameof(ChangeClassAsync), () => ChangeClassAsync(risk, choice.SelectedIndex));
-            _choices.Add(risk, choice);
-            _classes.Children.Add(heading);
-            _classes.Children.Add(description);
-            _classes.Children.Add(choice);
-        }
-
-        private void Allowed_Click(object sender, RoutedEventArgs e) =>
-            HandlerBoundary.Run(nameof(Allowed_Click), SetAllowedAsync);
-
-        private async Task SetAllowedAsync()
-        {
-            var allowed = _allowed.IsChecked == true;
-            await SaveAsync(settings => allowed && _host.Target.IsController(_id)
-                ? settings.WithGrant(RemoteControllerGrant.Ticked(_id, _name))
-                : settings.WithoutGrant(_id));
-        }
-
-        private async Task ChangeClassAsync(string risk, int selected)
-        {
-            if (_syncing || selected < 0)
-            {
-                return;
-            }
-
-            var consent = selected switch
-            {
-                1 => RemoteConsent.Ask,
-                2 => RemoteConsent.Always,
-                _ => null
-            };
-            if (consent == RemoteConsent.Always && risk != RemoteRiskClass.Safe && !_host.ConfirmAlways(_name))
-            {
-                _host.RefreshState();
-                return;
-            }
-
-            await SaveAsync(settings => _host.Target.IsController(_id) && settings.GrantFor(_id) is { } grant
-                ? settings.WithGrant(grant.With(risk, consent))
-                : settings);
-        }
-
-        private async Task SaveAsync(Func<RemoteControlSettings, RemoteControlSettings> change)
-        {
-            _body.IsEnabled = false;
-            var saved = await _host.Target.UpdateSettingsAsync(change, "external-control");
-            if (!_host._closed)
-            {
-                _body.IsEnabled = true;
-                _error.Visibility = saved ? Visibility.Collapsed : Visibility.Visible;
-                _host.RefreshState();
-            }
-        }
     }
+
+    private bool IsAllDevicesPicked =>
+        string.IsNullOrEmpty(_t3PickerId)
+        || string.Equals(_t3PickerId, RemoteControlTableModel.AllDevicesId, StringComparison.Ordinal);
+
+    private IReadOnlyList<(string DeviceId, string DeviceName)> CurrentT3Targets()
+    {
+        if (IsAllDevicesPicked)
+        {
+            return ToDevicePairs(_t3Listed);
+        }
+
+        var selected = _t3Listed.FirstOrDefault(device => string.Equals(device.DeviceId, _t3PickerId, StringComparison.Ordinal));
+        return selected is null ? [] : [(selected.DeviceId, selected.DeviceName)];
+    }
+
+    private static IReadOnlyList<(string DeviceId, string DeviceName)> ToDevicePairs(IReadOnlyList<ExchangeDeviceRecord> listed) =>
+        listed.Select(device => (device.DeviceId, device.DeviceName)).ToArray();
+
+    private static RemoteGrantEditPlan PlanBulk(
+        RemoteControlSettings settings,
+        IReadOnlyList<(string DeviceId, string DeviceName)> targets,
+        IReadOnlyList<(string DeviceId, string DeviceName)> allListed,
+        string? sourceDeviceId,
+        RemoteBulkOperation operation) =>
+        RemoteControlTableModel.PlanBulkOperation(
+            settings, targets, allListed, sourceDeviceId, operation, TableStructure, AppRemoteSurface.Manifest);
 }

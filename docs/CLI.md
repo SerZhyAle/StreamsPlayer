@@ -30,7 +30,7 @@ See also the [command-line section of the guide](https://serzhyale.github.io/Str
 | [`commands`](#commands) | `safe` | `oneshot` | `StreamsPlayerCli.exe` | Print the list of commands this product accepts. |
 | [`version`](#version) | `safe` | `oneshot` | `StreamsPlayerCli.exe` | Print the product name, its version and the version of its command set. |
 | [`status`](#status) | `safe` | `refuse` | `StreamsPlayerCli.exe` | Say whether StreamsPlayer is running and ready to take commands. |
-| [`show`](#show) | `safe` | `start` | `StreamsPlayer.exe` | Bring the main window forward; started with no arguments the app opens (or comes forward) and plays nothing. |
+| [`show`](#show) | `safe` | `start` | `StreamsPlayer.exe` | Bring the main window forward, or open External control with --page external-control; started with no arguments the app opens (or comes forward) and plays nothing. |
 | [`quit`](#quit) | `safe` | `oneshot` | `StreamsPlayerCli.exe` | Close the running StreamsPlayer cleanly; with none running there is nothing to do. |
 | [`play`](#play) | `safe` | `start` | `StreamsPlayer.exe` | Play a saved channel, a stream address or a StreamsPlayer broadcast resource file. |
 | [`playback stop`](#playback-stop) | `safe` | `oneshot` | `StreamsPlayerCli.exe` | Stop the playing stream (all of them with --all); nothing playing is already the goal. |
@@ -89,6 +89,17 @@ Another device of the account may ask for it (confirm `grant`: the grants the pe
 | --- | --- | --- | --- | --- |
 | `--json` | bool | no | false | Print the manifest itself as JSON. |
 | `--lang` | string | no | - | BCP 47 language tag for remote command and argument titles (English when unsupported). |
+
+Returns, in the `data` member of the answer and in the `--result` file:
+
+| Name | Kind | What it is |
+| --- | --- | --- |
+| `schemaVersion` | int | manifest schema version (1) in the remote answer and --json output |
+| `product` | string | product name in the remote answer and --json output |
+| `exe` | string | primary executable name in the remote answer and --json output |
+| `cliVersion` | string | MAJOR.MINOR of the command set in the remote answer and --json output |
+| `environment` | array | environment variables that select or configure the instance |
+| `commands` | array | filtered command entries this copy accepts remotely, with live per-controller remote.access and localized titles |
 
 | Exit code | Meaning |
 | --- | --- |
@@ -175,10 +186,10 @@ Expected: the response object, then 0 while the app runs and is ready, 11 otherw
 
 ### show
 
-Bring the main window forward; started with no arguments the app opens (or comes forward) and plays nothing.
+Bring the main window forward, or open External control with --page external-control; started with no arguments the app opens (or comes forward) and plays nothing.
 
 ```text
-StreamsPlayer.exe show
+StreamsPlayer.exe show [--page external-control]
 ```
 
 Risk `safe`; with nothing running `start`; waits for `done` up to 5 s; never waits for a person; safe to run again; executable `StreamsPlayer.exe`; since 1.0.
@@ -189,16 +200,27 @@ Also accepted, as shipped spellings of this command:
 
 - no argument at all, a bare start of the application (shipped before this command line existed; starts the application and returns no answer)
 
+| Option | Kind | Required | Default | What it is |
+| --- | --- | --- | --- | --- |
+| `--page` | enum: external-control | no | - | Open the named window instead of the main window alone (local only; changes no setting). |
+
 | Exit code | Meaning |
 | --- | --- |
 | `0` | the window is forward |
+| `10` | unknown --page value |
 | `11` | busy (a dialog is open or the app is closing) |
 
 ```cmd
 start /wait StreamsPlayer.exe show
 ```
 
-Expected: exit 0 (errorlevel 0) when StreamsPlayer already runs; with none running this process is the player itself and ends when the player is closed.
+Expected: exit 0 (errorlevel 0) once the window is forward; with none running, a detached StreamsPlayer instance stays running while this command exits.
+
+```powershell
+StreamsPlayer.exe show --page external-control
+```
+
+Expected: opens (or brings forward) the External control window without changing any setting.
 
 ### quit
 
@@ -277,19 +299,19 @@ Returns, in the `data` member of the answer and in the `--result` file:
 start /wait StreamsPlayer.exe play --url https://example.org/live.mp3 --background
 ```
 
-Expected: exit 0 once the radio is audible, when StreamsPlayer already runs; with none running this process is the player itself and ends when the player is closed.
+Expected: exit 0 once the radio is audible; with none running, a detached StreamsPlayer instance stays playing while this command exits.
 
 ```powershell
 (Start-Process .\StreamsPlayer.exe -ArgumentList 'play','--id','<channel-guid>' -Wait -PassThru).ExitCode
 ```
 
-Expected: 0 while the saved channel plays, when StreamsPlayer already runs (see the first example for a cold start).
+Expected: 0 once the saved channel plays (starts a detached resident instance if none is running).
 
 ```powershell
 (Start-Process .\StreamsPlayer.exe -ArgumentList 'play','--url-file','.\camera-address.txt' -Wait -PassThru).ExitCode
 ```
 
-Expected: 0 once the stream of the address on the first line of the file plays, when StreamsPlayer already runs; the address never appears on the command line or in the log.
+Expected: 0 once the stream of the address on the first line of the file plays; the address never appears on the command line or in the log.
 
 ### playback stop
 
@@ -367,6 +389,7 @@ Returns, in the `data` member of the answer and in the `--result` file:
 | Name | Kind | What it is |
 | --- | --- | --- |
 | `channelId` | guid | the radio that plays again |
+| `kind` | enum | audio |
 | `state` | enum | playing |
 
 | Exit code | Meaning |
@@ -573,7 +596,7 @@ Returns, in the `data` member of the answer and in the `--result` file:
 Start-Process .\StreamsPlayer.exe -ArgumentList 'channel','add','--url','https://example.org/live.mp3','--title','Example' -Wait
 ```
 
-Expected: exit 0 when StreamsPlayer already runs; the channel is in My streams. With none running the channel is added, and this process is the player itself and ends when the player is closed.
+Expected: exit 0 once the channel is in My streams; with none running, a detached StreamsPlayer instance stays running while this command exits.
 
 ### broadcast start
 
@@ -641,7 +664,7 @@ Another device of the account may ask for it (confirm `grant`: the grants the pe
 | Option | Kind | Required | Default | What it is |
 | --- | --- | --- | --- | --- |
 | `--source` | enum: mic, system-audio, screen, camera | no | - | The source to stop. Required (or --id or --all) when more than one is broadcast. |
-| `--id` | string | no | - | The broadcast id returned by broadcast list. May not be combined with --source or --all. |
+| `--id` | string | no | - | The broadcast id returned by broadcast list for a live broadcast (starting entries have an empty id; stop them with --source or --all). May not be combined with --source or --all. |
 | `--all` | bool | no | false | Stop every broadcast, the ones still starting included. |
 | `--result` | path | no | - | Where to write the response data as JSON. |
 
@@ -684,20 +707,19 @@ Returns, in the `data` member of the answer and in the `--result` file:
 
 | Name | Kind | What it is |
 | --- | --- | --- |
-| `batteryPercent` | int | the battery charge in percent, or null with no battery |
-| `onExternalPower` | bool | whether the device runs on external power |
+| `batteryPercent` | int | the battery charge from 0 to 100 percent, or null when absent or unknown |
+| `onExternalPower` | bool | whether the device runs on external power, or null when unknown |
 | `uptimeSeconds` | int | seconds since the device started |
 | `idleSeconds` | int | seconds since the last input of any user of this session |
 | `locked` | bool | whether the workstation is locked |
 | `screenOn` | bool | whether the screen saver is off (the closest readable signal) |
-| `volume` | int | the master volume in percent, when the audio endpoint answered |
-| `muted` | bool | the master mute state, when the audio endpoint answered |
+| `volume` | int | the master volume in percent, or null when unavailable |
+| `muted` | bool | the master mute state, or null when unavailable |
 | `keepAwake` | bool | whether this program currently holds the device awake |
 
 | Exit code | Meaning |
 | --- | --- |
-| `0` | the state object |
-| `1` | the audio endpoint answered nothing |
+| `0` | the state object, with null for unavailable audio fields |
 | `10` | an option is missing, doubled, or outside its bound |
 | `11` | not running, or busy (a dialog is open or the app is closing) |
 
@@ -932,16 +954,16 @@ Returns, in the `data` member of the answer and in the `--result` file:
 
 | Exit code | Meaning |
 | --- | --- |
-| `0` | every monitor took the brightness command |
-| `1` | no monitor of this device takes a brightness command |
+| `0` | brightness was set on every detected physical monitor |
+| `1` | brightness could not be set on every monitor; the message reports whether any monitor was changed |
 | `10` | an option is missing, doubled, or outside its bound |
 | `11` | not running, or busy (a dialog is open or the app is closing) |
 
 ```cmd
-StreamsPlayerCli.exe device brightness-set
+StreamsPlayerCli.exe device brightness-set --level 50
 ```
 
-Expected: exit 0 when the monitors answered.
+Expected: exit 0 when brightness was set on every detected physical monitor.
 
 ### device notify
 
@@ -1032,6 +1054,7 @@ Another device of the account may ask for it (confirm `grant`: the grants the pe
 | --- | --- |
 | `0` | accepted: the countdown ran out and the OS took the request |
 | `1` | the OS refused the action and nothing was forced, or the countdown could not be shown on the screen |
+| `2` | not proven: the local 600 s completion bound passed (possible near --delay-seconds 600); the running copy may still be finishing the countdown or suspend |
 | `10` | an option is missing, doubled, or outside its bound |
 | `11` | not running, or busy (a dialog is open or the app is closing) |
 | `12` | this copy does not accept this command from this device (listening off, the device not allowed, or the class not granted) |
@@ -1063,6 +1086,7 @@ Another device of the account may ask for it (confirm `grant`: the grants the pe
 | --- | --- |
 | `0` | accepted: the countdown ran out and the OS took the request |
 | `1` | the OS refused the action and nothing was forced, or the countdown could not be shown on the screen |
+| `2` | not proven: the local 600 s completion bound passed (possible near --delay-seconds 600); the running copy may still be finishing the countdown or hibernate |
 | `10` | an option is missing, doubled, or outside its bound |
 | `11` | not running, or busy (a dialog is open or the app is closing) |
 | `12` | this copy does not accept this command from this device (listening off, the device not allowed, or the class not granted) |
@@ -1128,6 +1152,7 @@ Another device of the account may ask for it (confirm `grant`: the grants the pe
 | --- | --- |
 | `0` | accepted: the countdown ran out and the OS took the request |
 | `1` | the OS refused the action and nothing was forced, or the countdown could not be shown on the screen |
+| `2` | not proven: the local 600 s completion bound passed (possible near --delay-seconds 600 during the countdown or 15 s veto observation); the running copy may still be finishing the request |
 | `10` | an option is missing, doubled, or outside its bound |
 | `11` | not running, or busy (a dialog is open or the app is closing) |
 | `12` | this copy does not accept this command from this device (listening off, the device not allowed, or the class not granted) |
@@ -1159,6 +1184,7 @@ Another device of the account may ask for it (confirm `grant`: the grants the pe
 | --- | --- |
 | `0` | accepted: the countdown ran out and the OS took the request |
 | `1` | the OS refused the action and nothing was forced, or the countdown could not be shown on the screen |
+| `2` | not proven: the local 600 s completion bound passed (possible near --delay-seconds 600 during the countdown or 15 s veto observation); the running copy may still be finishing the request |
 | `10` | an option is missing, doubled, or outside its bound |
 | `11` | not running, or busy (a dialog is open or the app is closing) |
 | `12` | this copy does not accept this command from this device (listening off, the device not allowed, or the class not granted) |
@@ -1467,7 +1493,7 @@ The Microsoft Store edition does not carry this command.
 
 | Option | Kind | Required | Default | What it is |
 | --- | --- | --- | --- | --- |
-| `--command` | string | yes | - | The text of one command for cmd.exe, at most 8192 bytes of UTF-8, with no line break. It is kept whole in this PC's log of requests from other devices. |
+| `--command` | string | yes | - | The text of one command for cmd.exe, at most 8192 bytes of UTF-8, with no line break. It is kept whole in this PC's log of requests from other devices. Child processes are stopped when the command ends, access is revoked or the app closes. |
 | `--timeout` | int | no | 120 | How many seconds the command may run, 10 to 600; its processes are ended after that. |
 | `--json` | bool | no | false | Print the response line itself. |
 | `--result` | path | no | - | Where to write the response data as JSON. |
@@ -1552,7 +1578,7 @@ Returns, in the `data` member of the answer and in the `--result` file:
 
 | Name | Kind | What it is |
 | --- | --- | --- |
-| `broadcasts` | array | one object per active or starting broadcast: id, source, title, state (live or starting), startedAt, lan, exchange and receivers |
+| `broadcasts` | array | one object per active or starting broadcast: id (empty while starting), source, title, state (live or starting), startedAt (null while starting), lan, exchange and receivers |
 
 | Exit code | Meaning |
 | --- | --- |

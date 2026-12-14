@@ -27,6 +27,8 @@ public partial class MainWindow
         // SP-0120: first. Nothing cancels this close, and closing the players below runs their Closed callbacks,
         // which reach the preview funnel - with the latch still clear, the last one restarted capture.
         _shuttingDown = true;
+        // STRWIN-0398: remove the notification-area icon immediately as closing begins so quitting never leaves a ghost icon.
+        DisposeTrayIcon();
         // SP-0086: before the freeze. A hunt's in-flight probe is not a station the next launch should
         // bring back, and a hunt that outlived its window would write a status line into a dead one.
         CancelRandomStationHunt();
@@ -37,6 +39,7 @@ public partial class MainWindow
         CloseIncomingBroadcastWindows();
         _broadcastsWindow?.Close();
         _broadcastWindow?.Close();
+        _externalControlWindow?.Close();
         // SP-0080: the compact panel is a top-level window of this application's making, so it goes the
         // same way, while the catalog is still open.
         CloseCompactPanel();

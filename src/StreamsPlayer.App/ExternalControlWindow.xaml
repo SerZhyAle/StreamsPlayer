@@ -16,7 +16,8 @@
         <DockPanel Margin="0,0,0,8">
             <Button x:Name="HelpButton" DockPanel.Dock="Right" Style="{StaticResource HelpGlyphButton}"
                     ToolTip="{DynamicResource HelpTip}" AutomationProperties.Name="{DynamicResource HelpName}" />
-            <TextBlock Text="{DynamicResource RemoteControlTitle}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
+            <TextBlock Text="{DynamicResource RemoteControlTitle}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"
+                       AutomationProperties.AutomationId="name" />
         </DockPanel>
         <!-- STRWIN-0370 / REMOTE-CONTROL 0.20 / WINDOW.md section 4: two views (Control others, Who controls this one). -->
         <Border Grid.Row="1" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Margin="0,0,0,10">
@@ -39,13 +40,16 @@
                           AutomationProperties.AutomationId="t2">
                     <Expander.Header><TextBlock Text="{DynamicResource RemoteWaiting}" TextWrapping="Wrap" /></Expander.Header>
                     <StackPanel>
-                        <TextBlock x:Name="ConsentTitle" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <TextBlock x:Name="ConsentTitle" FontWeight="SemiBold" TextWrapping="Wrap"
+                                   AutomationProperties.AutomationId="prompt-title" />
                         <TextBlock x:Name="ConsentCommand" TextWrapping="Wrap" />
                         <TextBox x:Name="ConsentTerminalBox" IsReadOnly="True" FlowDirection="LeftToRight" TextWrapping="Wrap"
                                  MaxHeight="200" VerticalScrollBarVisibility="Auto" Visibility="Collapsed" Margin="0,4,0,4"
                                  AutomationProperties.Name="{DynamicResource RemoteTerminalText}" />
-                        <TextBlock x:Name="ConsentKind" TextWrapping="Wrap" />
-                        <TextBlock x:Name="ConsentCountdown" TextWrapping="Wrap" />
+                        <TextBlock x:Name="ConsentKind" TextWrapping="Wrap"
+                                   AutomationProperties.AutomationId="prompt-kind" />
+                        <TextBlock x:Name="ConsentCountdown" TextWrapping="Wrap"
+                                   AutomationProperties.AutomationId="prompt-countdown" />
                         <WrapPanel Margin="0,4,0,0">
                             <Button x:Name="DeclineButton" Style="{StaticResource CancelAnswerGlyphButton}" Content="{DynamicResource RemotePromptDecline}"
                                     AutomationProperties.AutomationId="decline" Click="Decline_Click" />
@@ -105,7 +109,10 @@
                         <Expander.Header><TextBlock Text="{DynamicResource RemoteThisDevice}" TextWrapping="Wrap" /></Expander.Header>
                         <StackPanel>
                             <local:BooleanOptionRow x:Name="RemoteListeningOption" local:HelpAnchor.Id="e-remote-listening" Caption="{DynamicResource RemoteListening}"
-                                                    Explanation="{DynamicResource RemoteListeningNote}" Toggled="Listening_Click" />
+                                                    Explanation="{DynamicResource RemoteListeningNote}"
+                                                    AutomationProperties.AutomationId="switch"
+                                                    ExplanationAutomationId="switch-note"
+                                                    Toggled="Listening_Click" />
                             <TextBlock x:Name="StateText" TextWrapping="Wrap" Margin="0,8,0,0" />
                             <TextBlock x:Name="ListeningError" Text="{DynamicResource RemoteSaveFailed}" Visibility="Collapsed" TextWrapping="Wrap"
                                        AutomationProperties.AutomationId="save-failed" />
@@ -118,7 +125,48 @@
                         <Expander.Header><TextBlock Text="{DynamicResource RemoteControllersTitle}" TextWrapping="Wrap" /></Expander.Header>
                         <StackPanel>
                             <TextBlock x:Name="ControllersState" TextWrapping="Wrap" />
-                            <StackPanel x:Name="ControllersList" />
+                            <StackPanel x:Name="ControllersTablePanel" Visibility="Collapsed">
+                                <DockPanel Margin="0,0,0,8">
+                                    <TextBlock x:Name="T3PickerLabel" DockPanel.Dock="Left"
+                                               Text="{DynamicResource RemoteT3For}"
+                                               AutomationProperties.AutomationId="t3-for"
+                                               VerticalAlignment="Center" Margin="0,0,10,0" />
+                                    <ComboBox x:Name="T3DevicePicker" HorizontalAlignment="Stretch"
+                                              SelectionChanged="T3DevicePicker_SelectionChanged"
+                                              AutomationProperties.LabeledBy="{Binding ElementName=T3PickerLabel}" />
+                                </DockPanel>
+                                <WrapPanel Margin="0,0,0,4">
+                                    <Button x:Name="BulkNoneButton" Content="{DynamicResource RemoteBulkNone}"
+                                            AutomationProperties.AutomationId="bulk-none"
+                                            Click="BulkNone_Click" Margin="0,0,6,6" Padding="10,5,10,5" />
+                                    <Button x:Name="BulkSafeButton" Content="{DynamicResource RemoteBulkSafe}"
+                                            AutomationProperties.AutomationId="bulk-safe"
+                                            Click="BulkSafe_Click" Margin="0,0,6,6" Padding="10,5,10,5" />
+                                    <Button x:Name="BulkAskButton" Content="{DynamicResource RemoteBulkAsk}"
+                                            AutomationProperties.AutomationId="bulk-ask"
+                                            Click="BulkAsk_Click" Margin="0,0,6,6" Padding="10,5,10,5" />
+                                    <Button x:Name="BulkAlwaysButton" Content="{DynamicResource RemoteBulkAlways}"
+                                            AutomationProperties.AutomationId="bulk-always"
+                                            Click="BulkAlways_Click" Margin="0,0,6,6" Padding="10,5,10,5" />
+                                    <Button x:Name="BulkCopyButton" Content="{DynamicResource RemoteBulkCopy}"
+                                            AutomationProperties.AutomationId="bulk-copy"
+                                            Click="BulkCopy_Click" Margin="0,0,6,6" Padding="10,5,10,5" Visibility="Collapsed" />
+                                </WrapPanel>
+                                <WrapPanel x:Name="T3UndoBar" Visibility="Collapsed" Margin="0,0,0,6" VerticalAlignment="Center">
+                                    <TextBlock x:Name="T3UndoText" VerticalAlignment="Center" Margin="0,0,10,0"
+                                               AutomationProperties.AutomationId="bulk-done"
+                                               AutomationProperties.LiveSetting="Polite" />
+                                    <local:LinkButton x:Name="T3UndoButton" Style="{StaticResource SettingsLinkButton}"
+                                                      Content="{DynamicResource RemoteUndo}"
+                                                      AutomationProperties.AutomationId="undo"
+                                                      Click="T3Undo_Click" VerticalAlignment="Center" />
+                                </WrapPanel>
+                                <TextBlock x:Name="T3SaveError" Text="{DynamicResource RemoteSaveFailed}"
+                                           Visibility="Collapsed" TextWrapping="Wrap" Margin="0,0,0,6"
+                                           AutomationProperties.AutomationId="save-failed"
+                                           AutomationProperties.LiveSetting="Polite" />
+                                <ContentControl x:Name="T3TableHost" Focusable="False" />
+                            </StackPanel>
                         </StackPanel>
                     </Expander>
                     <Expander x:Name="CommandsSection" Style="{StaticResource SettingsGroup}" local:HelpAnchor.Id="e-remote-commands"

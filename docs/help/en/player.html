@@ -54,7 +54,7 @@
         <p>The panel appears when the window opens and again each time you click the picture, press one of the player keys or open one of its menus. Four seconds after the last of these it hides and leaves the whole picture free. An open menu holds the countdown, and every click in the window starts it afresh.</p>
         <p>Click anywhere on the picture to bring a hidden panel back, or press <b><a href="#e-pin">Pin the playback controls</a></b> to keep it on screen.</p>
         <p>Hiding the panel changes nothing else: the sound, a recording and the captions over the picture go on as they were.</p>
-        <div class="note"><span class="tag">Tip</span><p>The channel's name, <a href="#e-status">Status line</a> and <a href="#e-signal">Signal quality</a> are part of the panel and hide with it; <a href="#e-notice">Caption over the picture</a>, <a href="#e-rec-badge">Recording badge</a> and <a href="#e-toast">Message over the picture</a> do not.</p></div>
+        <div class="note"><span class="tag">Tip</span><p>The channel's name, <a href="#e-status">Status line</a> and <a href="#e-signal">Signal quality</a> are part of the panel and hide with it; <a href="#e-notice">Caption over the picture</a>, <a href="#e-stream-stats">Stream stats</a>, <a href="#e-rec-badge">Recording badge</a> and <a href="#e-toast">Message over the picture</a> do not.</p></div>
       </div>
     </details>
     <details class="el" id="e-mute">
@@ -174,7 +174,49 @@
     <details class="el" id="e-actions">
       <summary><svg xmlns="http://www.w3.org/2000/svg" class="glyph" data-glyph="nav.more" width="20" height="20" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12,8c1.1,0 2,-0.9 2,-2s-0.9,-2 -2,-2 -2,0.9 -2,2 0.9,2 2,2zM12,10c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2zM12,16c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2z" fill="currentColor"/></svg><span><span class="name">More player actions</span><span class="one">Opens a menu of the actions that have no button of their own.</span></span></summary>
       <div class="full">
-        <p>The menu opens upward from the button and holds, in this order: <a href="#e-always-on-top">Always on top</a>, <a href="#e-pin-channel">Pin</a>, <a href="#e-about-channel">About channel</a>, <a href="#e-collections">Add to collection</a> and <a href="#e-new-collection">Add to new collection</a>. The control panel stays on screen while the menu is open.</p>
+        <p>The menu opens upward from the button and holds, in this order: <a href="#e-aspect-ratio">Aspect ratio</a>, <a href="#e-deinterlace">Deinterlace</a>, <a href="#e-stream-stats">Stream stats</a>, <a href="#e-sleep-timer">Sleep timer</a>, <a href="#e-always-on-top">Always on top</a>, <a href="#e-pin-channel">Pin</a>, <a href="#e-about-channel">About channel</a>, <a href="#e-tv-guide">TV guide..</a>, <a href="#e-collections">Add to collection</a> and <a href="#e-new-collection">Add to new collection</a>. The control panel stays on screen while the menu is open.</p>
+      </div>
+    </details>
+    <details class="el" id="e-aspect-ratio">
+      <summary><span><span class="name">Aspect ratio</span><span class="one">Adjusts the picture aspect ratio or fills the window without restarting the stream.</span></span></summary>
+      <div class="full">
+        <p>Choose <b>Default</b>, <b>16:9</b>, <b>4:3</b> or <b>Fill</b>. The live picture updates at once without reopening the stream, and your choice is remembered locally per channel separately from the channel list.</p>
+        <p>When a channel uses non-default picture settings, <b>Reset to default</b> appears at the bottom of the submenu to restore both aspect ratio and deinterlacing in one click.</p>
+        <dl class="facts">
+          <dt>Undo</dt><dd>Choose <b>Default</b> or <b>Reset to default</b>.</dd>
+          <dt>Shortcut</dt><dd><kbd>V</kbd> cycles through Default, 16:9, 4:3 and Fill.</dd>
+        </dl>
+      </div>
+    </details>
+    <details class="el" id="e-deinterlace">
+      <summary><span><span class="name">Deinterlace</span><span class="one">Switches live deinterlacing between Auto and Off when the active video engine supports it.</span></span></summary>
+      <div class="full">
+        <p>When the active video renderer can switch deinterlacing live (FlyleafLib on the D3D11 video processor), choose <b>Auto</b> or <b>Off</b> to update the picture at once without interrupting playback. The choice is remembered locally per channel.</p>
+        <p>On engines that cannot switch live (including pinned VLC and pixel-shader renderers), the submenu explains that live deinterlacing is unavailable and leaves playback untouched.</p>
+        <dl class="facts">
+          <dt>Shortcut</dt><dd><kbd>D</kbd> toggles deinterlacing where supported, or shows why it is unavailable.</dd>
+        </dl>
+      </div>
+    </details>
+    <details class="el" id="e-stream-stats">
+      <summary><span><span class="name">Stream stats</span><span class="one">Shows or hides a translucent corner overlay with live stream metrics.</span></span></summary>
+      <div class="full">
+        <p>Displays live resolution, frame rate, video codec, bitrate, buffer fill, signal health and dropped frames in the top left corner above the video. Clicks pass straight through it, and it stays visible when the control panel hides.</p>
+        <p>If the active playback engine does not expose a metric, that row shows a dash (-) instead of hiding the overlay or reporting an error.</p>
+        <dl class="facts">
+          <dt>Undo</dt><dd>Choose <b>Stream stats</b> again or press <kbd>I</kbd>.</dd>
+          <dt>Shortcut</dt><dd><kbd>I</kbd> shows and hides the overlay.</dd>
+        </dl>
+      </div>
+    </details>
+    <details class="el" id="e-sleep-timer">
+      <summary><span><span class="name">Sleep timer</span><span class="one">Stops video playback automatically after a preset duration or at a local clock time.</span></span></summary>
+      <div class="full">
+        <p>Choose 15, 30, 45 or 60 minutes, or type a 24-hour local time (HH:mm) within the next 24 hours and press <kbd>Enter</kbd>. While active, a subtle countdown appears in the top right corner and stays visible when the control panel hides.</p>
+        <p>When the timer expires, playback stops cleanly (finishing any active recording), the window stays open and displays a notice explaining why playback stopped, with <b>Play</b> to resume or <b>Close</b>.</p>
+        <dl class="facts">
+          <dt>Undo</dt><dd>Open <b>Sleep timer</b> and choose <b>Cancel timer</b>.</dd>
+        </dl>
       </div>
     </details>
     <details class="el" id="e-always-on-top">
@@ -199,6 +241,12 @@
       <summary><span><span class="name">About channel</span><span class="one">Opens the About the channel window for this channel.</span></span></summary>
       <div class="full">
         <p>Shows what the app knows about the channel, with the details the running stream reports. It uses the connection that is already playing and opens no new one.</p>
+      </div>
+    </details>
+    <details class="el" id="e-tv-guide">
+      <summary><span><span class="name">TV guide..</span><span class="one">Opens the 36-hour TV guide focused on this channel.</span></span></summary>
+      <div class="full">
+        <p>Opens the searchable 36-hour TV guide window on this channel's upcoming programmes, with a one-click switch to all pinned channels or a shortcut to TV schedule settings if no schedule is loaded yet.</p>
       </div>
     </details>
     <details class="el" id="e-collections">
@@ -261,7 +309,7 @@
     <details class="el" id="e-keys">
       <summary><span><span class="name">Keyboard</span><span class="one">The keys that work in the video window.</span></span></summary>
       <div class="full">
-        <p><kbd>M</kbd> mutes and unmutes; <kbd>Ctrl</kbd> + <kbd>↑</kbd> and <kbd>Ctrl</kbd> + <kbd>↓</kbd> raise and lower the volume by 10; <kbd>A</kbd> opens the audio track menu; <kbd>F</kbd> and <kbd>F11</kbd> switch full screen on and off; <kbd>Esc</kbd> leaves full screen; <kbd>R</kbd> starts and stops the recording; <kbd>F1</kbd> opens this page. Each of these keys, except <kbd>F1</kbd>, also brings the control panel back, so you see what the key did.</p>
+        <p><kbd>M</kbd> mutes and unmutes; <kbd>Ctrl</kbd> + <kbd>↑</kbd> and <kbd>Ctrl</kbd> + <kbd>↓</kbd> raise and lower the volume by 10; <kbd>A</kbd> opens the audio track menu; <kbd>V</kbd> cycles aspect ratio; <kbd>D</kbd> toggles deinterlacing where supported; <kbd>I</kbd> toggles the stream stats overlay; <kbd>F</kbd> and <kbd>F11</kbd> switch full screen on and off; <kbd>Esc</kbd> leaves full screen; <kbd>R</kbd> starts and stops the recording; <kbd>F1</kbd> opens this page. Each of these keys, except <kbd>F1</kbd>, also brings the control panel back, so you see what the key did.</p>
         <p>The letter keys and <kbd>F11</kbd> work on their own: with Ctrl, Shift, Alt or the Windows key held they do nothing, and holding one down does not repeat its action. Only the volume keys take Ctrl, and only Ctrl; holding them repeats the step. <kbd>Space</kbd> and <kbd>Enter</kbd> stay with the button that has the focus.</p>
         <p>The keys act on the window only when nothing else wants them: they do nothing while you type in the field for a new collection or while a menu of the control panel is open.</p>
       </div>

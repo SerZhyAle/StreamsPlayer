@@ -157,6 +157,7 @@ public partial class MainWindow
     private void UpdateSystemMediaMetadata(string? track)
     {
         _currentTrackText = track;
+        UpdateTrayTooltip();
         if (_systemMediaControls is null || _playingAudio is null)
         {
             return;

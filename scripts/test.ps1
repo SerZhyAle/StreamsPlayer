@@ -19,9 +19,17 @@ try {
     # SP-0246 S3-1: each default run leaves a tests-<guid> folder. Only the default location is pruned - a
     # caller-chosen -ResultsDirectory is the caller's to clean.
     if ($defaultResults) { Remove-StaleTestResults -Scratch (Join-Path $root 'temp/scratch') -Current $ResultsDirectory | Out-Null }
-    $projects = @(& dotnet sln StreamsPlayer.sln list | Where-Object { $_ -match '\.csproj$' })
+    $projects = @(& dotnet sln StreamsPlayer.sln list | Where-Object { $_ -match '\.csproj$' } |
+        ForEach-Object { $_.Replace('\', '/') })
     if ($LASTEXITCODE -ne 0) { throw 'Cannot enumerate solution projects.' }
-    $testProjects = @($projects | Where-Object { [System.IO.File]::ReadAllText((Join-Path $root $_)) -match 'Microsoft.NET.Test.Sdk' })
+    # TRX expectations must not shrink when a tracked test project drops out of the solution.
+    $trackedTests = @(git -c core.quotepath=false ls-files -- ':(top,glob)tests/**/*.csproj')
+    if ($LASTEXITCODE -ne 0 -or $trackedTests.Count -eq 0) { throw 'Cannot enumerate tracked test projects.' }
+    $missing = @($trackedTests | Where-Object { $_ -notin $projects -or -not (Test-Path -LiteralPath $_ -PathType Leaf) })
+    if ($missing.Count) { throw "Tracked test projects missing from the solution or checkout: $($missing -join ', ')." }
+    $testProjects = @($projects | Where-Object {
+        $_ -in $trackedTests -or [System.IO.File]::ReadAllText((Join-Path $root $_)) -match 'Microsoft.NET.Test.Sdk'
+    })
     $expected = $testProjects.Count
     # One project at a time, StreamsPlayer.Core.Tests first. A solution-level `dotnet test` starts every test project at
     # once, and on a two-core runner that left the loopback and pipe tests of Core.Tests (their deadlines run from one to

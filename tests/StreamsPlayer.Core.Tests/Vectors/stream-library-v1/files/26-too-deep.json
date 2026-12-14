@@ -1,0 +1,33 @@
+{
+  "format": "sza-stream-library",
+  "version": {
+    "major": 1,
+    "minor": 0
+  },
+  "producer": "streams-win",
+  "producerVersion": "26.1214.1200",
+  "createdAt": "2026-12-14T12:00:00Z",
+  "privateAddressCount": 0,
+  "channels": [],
+  "pins": [],
+  "collections": [],
+  "hidden": [],
+  "schedulePairings": [],
+  "later": {
+    "b": {
+      "c": {
+        "d": {
+          "e": {
+            "f": {
+              "g": {
+                "h": {
+                  "i": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

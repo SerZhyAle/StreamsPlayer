@@ -126,7 +126,7 @@ public partial class ExternalControlWindow
         heading.SetResourceReference(TextBlock.ForegroundProperty, KitApp.Host is not null ? "Theme.TextMuted" : "MutedBrush");
         if (GroupAutomationId(section.Group) is { } groupId)
         {
-            AutomationProperties.SetAutomationId(grid, groupId);
+            AutomationProperties.SetAutomationId(heading, groupId);
         }
 
         Grid.SetColumn(heading, 0);
@@ -194,12 +194,13 @@ public partial class ExternalControlWindow
                 wrap.Children.Add(BuildBrightnessControl(device, control.Entry, groupView));
                 break;
             case RemotePanelControlKind.ListButton:
-                wrap.Children.Add(BuildActionButton(
+                wrap.Children.Add(BuildAsyncActionButton(
                     RemoteControlText.VerbCaption(control.Entry),
                     $"do.{control.Entry.Name.Replace(' ', '-')}",
-                    () => HandlerBoundary.Run(nameof(SendPanelCommandAsync), () => SendPanelCommandAsync(
+                    nameof(SendPanelCommandAsync),
+                    () => SendPanelCommandAsync(
                         device, control.Entry, RemoteControlText.VerbCaption(control.Entry),
-                        new JsonObject(), 0, groupView, control.Entry.Name))));
+                        new JsonObject(), 0, groupView, control.Entry.Name)));
                 break;
             case RemotePanelControlKind.FormButton:
                 var formCaption = RemoteControlText.VerbCaption(control.Entry);
@@ -211,11 +212,12 @@ public partial class ExternalControlWindow
                 break;
             default:
                 var caption = RemoteControlText.VerbCaption(control.Entry);
-                wrap.Children.Add(BuildActionButton(
+                wrap.Children.Add(BuildAsyncActionButton(
                     caption,
                     $"do.{control.Entry.Name.Replace(' ', '-')}",
-                    () => HandlerBoundary.Run(nameof(SendPanelCommandAsync), () => SendPanelCommandAsync(
-                        device, control.Entry, caption, new JsonObject(), 0, groupView))));
+                    nameof(SendPanelCommandAsync),
+                    () => SendPanelCommandAsync(
+                        device, control.Entry, caption, new JsonObject(), 0, groupView)));
                 break;
         }
     }
@@ -232,11 +234,12 @@ public partial class ExternalControlWindow
         foreach (var (key, actionValue) in items)
         {
             var caption = LocalizationService.Get(key);
-            wrap.Children.Add(BuildActionButton(
+            wrap.Children.Add(BuildAsyncActionButton(
                 caption,
                 $"do.device-media-control.{actionValue}",
-                () => HandlerBoundary.Run(nameof(SendPanelCommandAsync), () => SendPanelCommandAsync(
-                    device, entry, caption, new JsonObject { ["action"] = actionValue }, 0, groupView))));
+                nameof(SendPanelCommandAsync),
+                () => SendPanelCommandAsync(
+                    device, entry, caption, new JsonObject { ["action"] = actionValue }, 0, groupView)));
         }
     }
 
@@ -244,14 +247,41 @@ public partial class ExternalControlWindow
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 8, 6), VerticalAlignment = VerticalAlignment.Center };
         var muteCaption = LocalizationService.Get("RemoteDoMute");
-        var muteButton = BuildActionButton(muteCaption, "do.device-volume-set.mute", () =>
-        {
-            var nextMute = !_volumeMuted;
-            _volumeMuted = nextMute;
-            UpdateMuteButtonVisual();
-            HandlerBoundary.Run(nameof(SendPanelCommandAsync), () => SendPanelCommandAsync(
-                device, entry, muteCaption, new JsonObject { ["mute"] = nextMute }, 0, groupView));
-        });
+        var muteButton = BuildAsyncActionButton(
+            muteCaption,
+            "do.device-volume-set.mute",
+            nameof(SendPanelCommandAsync),
+            async () =>
+            {
+                var nextMute = !_volumeMuted;
+                var outcome = await SendPanelCommandAsync(
+                    device, entry, muteCaption, new JsonObject { ["mute"] = nextMute }, 0, groupView);
+                if (!_closed
+                    && string.Equals(_currentDevice?.DeviceId, device.DeviceId, StringComparison.Ordinal)
+                    && outcome?.Answer is { Status: AppCommandStatus.Done } answer)
+                {
+                    if (answer.Data.ValueKind == JsonValueKind.Object
+                        && answer.Data.TryGetProperty("muted", out var mutedProp)
+                        && mutedProp.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                    {
+                        _volumeMuted = mutedProp.GetBoolean();
+                    }
+                    else
+                    {
+                        _volumeMuted = nextMute;
+                    }
+
+                    if (answer.Data.ValueKind == JsonValueKind.Object
+                        && answer.Data.TryGetProperty("level", out var levelProp)
+                        && levelProp.ValueKind == JsonValueKind.Number
+                        && levelProp.TryGetInt32(out var returnedLevel))
+                    {
+                        ShowVolume(returnedLevel);
+                    }
+
+                    UpdateMuteButtonVisual();
+                }
+            });
         muteButton.Margin = new Thickness(0, 0, 8, 0);
         row.Children.Add(muteButton);
 
@@ -314,20 +344,29 @@ public partial class ExternalControlWindow
 
         slider.ValueChanged += (_, e) =>
         {
-            valueText.Text = string.Create(CultureInfo.InvariantCulture, $"{(int)Math.Round(e.NewValue)} %");
+            var level = (int)Math.Round(e.NewValue);
+            valueText.Text = string.Create(CultureInfo.InvariantCulture, $"{level} %");
+            if (_syncingVolume)
+            {
+                lastCommitted = level;
+            }
         };
         slider.PreviewMouseLeftButtonDown += (_, _) => dragging = true;
+        slider.LostMouseCapture += (_, _) => dragging = false;
         slider.PreviewMouseLeftButtonUp += (_, _) =>
         {
+            dragging = false;
             if (_syncingVolume)
             {
                 return;
             }
 
-            dragging = false;
             var level = (int)Math.Round(slider.Value);
-            lastCommitted = level;
-            commit(level);
+            if (level != lastCommitted)
+            {
+                lastCommitted = level;
+                commit(level);
+            }
         };
         slider.KeyUp += (_, e) =>
         {
@@ -456,8 +495,32 @@ public partial class ExternalControlWindow
         };
         sendButton.SetResourceReference(FrameworkElement.StyleProperty, "ConfirmAnswerGlyphButton");
         sendButton.SetResourceReference(ContentControl.ContentProperty, "RemoteSend");
-        AutomationProperties.SetAutomationId(sendButton, $"send.{control.Entry.Name.Replace(' ', '-')}");
-        sendButton.Click += (_, _) => SubmitInlineForm(device, control.Entry, actionCaption, inputs, groupView);
+        AutomationProperties.SetAutomationId(sendButton, "send");
+        var submitting = false;
+        void TriggerSubmit()
+        {
+            if (submitting || !sendButton.IsEnabled)
+            {
+                return;
+            }
+
+            HandlerBoundary.Run(nameof(SubmitInlineFormAsync), async () =>
+            {
+                submitting = true;
+                sendButton.IsEnabled = false;
+                try
+                {
+                    await SubmitInlineFormAsync(device, control.Entry, actionCaption, inputs, groupView);
+                }
+                finally
+                {
+                    submitting = false;
+                    sendButton.IsEnabled = true;
+                }
+            });
+        }
+
+        sendButton.Click += (_, _) => TriggerSubmit();
         formStack.Children.Add(sendButton);
 
         foreach (var editor in inputs.Values.OfType<TextBox>())
@@ -467,7 +530,7 @@ public partial class ExternalControlWindow
                 if (e.Key == Key.Enter)
                 {
                     e.Handled = true;
-                    SubmitInlineForm(device, control.Entry, actionCaption, inputs, groupView);
+                    TriggerSubmit();
                 }
             };
         }
@@ -544,7 +607,7 @@ public partial class ExternalControlWindow
         return box;
     }
 
-    private void SubmitInlineForm(
+    private Task SubmitInlineFormAsync(
         ExchangeDeviceRecord device,
         AppCommandEntry entry,
         string actionCaption,
@@ -595,15 +658,15 @@ public partial class ExternalControlWindow
         {
             groupView.StatusText.Visibility = Visibility.Visible;
             groupView.StatusText.Text = LocalizationService.Get("RemoteOutcomeBadArgument");
+            AutomationProperties.SetAutomationId(groupView.StatusText, $"answer.{entry.Name.Replace(' ', '-')}");
             AnnounceStatus(groupView.StatusText);
-            return;
+            return Task.CompletedTask;
         }
 
         var delay = args.TryGetPropertyValue("delay-seconds", out var delayNode) && delayNode is JsonValue dv && dv.TryGetValue<int>(out var ds)
             ? ds
             : 0;
-        HandlerBoundary.Run(nameof(SendPanelCommandAsync), () => SendPanelCommandAsync(
-            device, entry, actionCaption, args, delay, groupView));
+        return SendPanelCommandAsync(device, entry, actionCaption, args, delay, groupView);
     }
 
     private void RenderListRows(ExchangeDeviceRecord device, string listVerb, JsonElement data, GroupView groupView)
@@ -643,12 +706,13 @@ public partial class ExternalControlWindow
             foreach (var action in actions)
             {
                 var actionCaption = RemoteControlText.VerbCaption(action);
-                var btn = BuildActionButton(
+                var btn = BuildAsyncActionButton(
                     actionCaption,
                     $"do.{action.Name.Replace(' ', '-')}.{i + 1}",
-                    () => HandlerBoundary.Run(nameof(SendPanelCommandAsync), () => SendPanelCommandAsync(
+                    nameof(SendPanelCommandAsync),
+                    () => SendPanelCommandAsync(
                         device, action, $"{actionCaption} - {row.Label}",
-                        new JsonObject { [row.ActionArgName] = row.ActionArgValue }, 0, groupView)));
+                        new JsonObject { [row.ActionArgName] = row.ActionArgValue }, 0, groupView));
                 btn.Margin = new Thickness(6, 0, 0, 0);
                 actionWrap.Children.Add(btn);
             }
@@ -659,7 +723,7 @@ public partial class ExternalControlWindow
         }
     }
 
-    private static Button BuildActionButton(string caption, string automationId, Action onClick)
+    private static Button CreateActionButton(string caption, string automationId)
     {
         var button = new Button
         {
@@ -670,7 +734,43 @@ public partial class ExternalControlWindow
         };
         AutomationProperties.SetName(button, caption);
         AutomationProperties.SetAutomationId(button, automationId);
+        return button;
+    }
+
+    private static Button BuildActionButton(string caption, string automationId, Action onClick)
+    {
+        var button = CreateActionButton(caption, automationId);
         button.Click += (_, _) => onClick();
+        return button;
+    }
+
+    private static Button BuildAsyncActionButton(
+        string caption, string automationId, string handlerName, Func<Task> onClickAsync)
+    {
+        var button = CreateActionButton(caption, automationId);
+        var inFlight = false;
+        button.Click += (_, _) =>
+        {
+            if (inFlight || !button.IsEnabled)
+            {
+                return;
+            }
+
+            HandlerBoundary.Run(handlerName, async () =>
+            {
+                inFlight = true;
+                button.IsEnabled = false;
+                try
+                {
+                    await onClickAsync();
+                }
+                finally
+                {
+                    inFlight = false;
+                    button.IsEnabled = true;
+                }
+            });
+        };
         return button;
     }
 

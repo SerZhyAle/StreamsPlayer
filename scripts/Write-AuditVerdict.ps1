@@ -68,7 +68,9 @@ foreach ($name in 'auditor', 'checks', 'findings') {
 $findings = @($in.findings)
 
 Import-Module (Join-Path $PSScriptRoot '..' 'tools' 'audit' 'AuditCampaign.psm1') -Force
-$files = @(Get-AuditFileSet -RepoRoot $Root | ForEach-Object {
+$trackedPaths = @(git -C $Root -c core.quotepath=false ls-tree -r --full-tree --name-only $commit)
+if ($LASTEXITCODE -ne 0) { throw "Cannot enumerate audited paths at $commit (git exit $LASTEXITCODE)." }
+$files = @(Get-AuditFileSet -RepoRoot $Root -TrackedPaths $trackedPaths | ForEach-Object {
     $p = $_.Path
     [ordered]@{ path = $p; read = $true; findings = @($findings | Where-Object { $_.file -ceq $p }).Count }
 })

@@ -50,6 +50,25 @@ public sealed record StreamPreferences
 
         return result;
     }
+
+    /// <summary>
+    /// Combines visible dialog selections with hidden adult selections when <paramref name="hideAdultContent"/>
+    /// is enabled so saving never silently drops a previously chosen adult preference (STRWIN-0386 S07-4).
+    /// </summary>
+    public static IReadOnlyList<string> MergeVisibleSelection(
+        IEnumerable<string?>? visibleSelected,
+        IEnumerable<string?>? initialTopics,
+        bool hideAdultContent)
+    {
+        var visible = NormalizeTopics(visibleSelected);
+        if (!hideAdultContent || initialTopics is null)
+        {
+            return visible;
+        }
+
+        var hiddenAdult = NormalizeTopics(initialTopics).Where(CatalogTopics.IsAdult);
+        return NormalizeTopics(visible.Concat(hiddenAdult));
+    }
 }
 
 /// <summary>
@@ -111,7 +130,17 @@ public sealed class StreamPreferencesStore
         {
             if (_unreadable)
             {
-                throw new IOException(UnreadablePreferencesMessage);
+                // STRWIN-0386 S20-5: re-probe under the gate so a fixed or removed file recovers in-session
+                // while a still-unreadable file stays preserved untouched (SP-0175).
+                var (_, status, _) = await DurableFile
+                    .ReadAsync<StreamPreferences>(_preferencesPath, _jsonOptions, cancellationToken)
+                    .ConfigureAwait(false);
+                if (status == FileReadStatus.Unreadable)
+                {
+                    throw new IOException(UnreadablePreferencesMessage);
+                }
+
+                _unreadable = false;
             }
 
             var normalized = preferences.Normalize();

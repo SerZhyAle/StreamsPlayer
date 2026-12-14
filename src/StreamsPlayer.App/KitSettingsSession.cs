@@ -23,6 +23,7 @@ internal sealed partial class KitSettingsSession
     private readonly List<Action> _closedHooks = [];
     private string _tvScheduleAddress;
     private bool _closeByRunningAction;
+    private bool _detached;
 
     internal KitSettingsSession(
         MainWindow mainWindow,
@@ -34,7 +35,8 @@ internal sealed partial class KitSettingsSession
         MainWindow = mainWindow ?? throw new ArgumentNullException(nameof(mainWindow));
         _runAction = runAction ?? throw new ArgumentNullException(nameof(runAction));
         _tvSchedule = tvSchedule ?? throw new ArgumentNullException(nameof(tvSchedule));
-        _tvScheduleAddress = _tvSchedule().Document?.SourceUrl ?? string.Empty;
+        _tvScheduleAddress = StreamsPlayerKitBootstrap.Ensure().LoadTvScheduleAddressDraft()
+            ?? FormatSavedTvScheduleAddresses(_tvSchedule().Document);
         InitialExchangeConnection = initialExchangeConnection;
         FocusExchangeSignIn = focusExchangeSignIn;
         InitializeMedia();
@@ -51,7 +53,46 @@ internal sealed partial class KitSettingsSession
     internal string TvScheduleAddress
     {
         get => _tvScheduleAddress;
-        set => _tvScheduleAddress = value ?? string.Empty;
+        set
+        {
+            var next = value ?? string.Empty;
+            if (string.Equals(_tvScheduleAddress, next, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            _tvScheduleAddress = next;
+            var trimmed = next.Trim();
+            var saved = FormatSavedTvScheduleAddresses(_tvSchedule().Document);
+            var draft = string.IsNullOrEmpty(trimmed) || string.Equals(NormalizeLines(trimmed), NormalizeLines(saved), StringComparison.Ordinal)
+                ? null
+                : trimmed;
+            StreamsPlayerKitBootstrap.Ensure().SaveTvScheduleAddressDraft(draft);
+        }
+    }
+
+    private static string FormatSavedTvScheduleAddresses(TvScheduleDocument? document) =>
+        document is null ? string.Empty : string.Join(Environment.NewLine, document.EffectiveSourceUrls);
+
+    private static string NormalizeLines(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return string.Empty;
+        }
+
+        var lines = new List<string>();
+        using var reader = new System.IO.StringReader(value);
+        while (reader.ReadLine() is { } line)
+        {
+            var trimmed = line.Trim();
+            if (trimmed.Length > 0)
+            {
+                lines.Add(trimmed);
+            }
+        }
+
+        return string.Join("\n", lines);
     }
 
     internal string TrimmedTvScheduleAddress => _tvScheduleAddress.Trim();
@@ -142,6 +183,10 @@ internal sealed partial class KitSettingsSession
         {
             window.IsEnabled = false;
         }
+        else if (!lockWindow)
+        {
+            RefreshExchangeViewUpdaters();
+        }
 
         try
         {
@@ -155,6 +200,7 @@ internal sealed partial class KitSettingsSession
             }
 
             IsActionRunning = false;
+            RefreshExchangeViewUpdaters();
             await RefreshActivePageAsync();
         }
     }
@@ -263,8 +309,21 @@ internal sealed partial class KitSettingsSession
             read,
             value => HandlerBoundary.Run(id, async () =>
             {
-                await writeAsync(value);
-                await RefreshActivePageAsync();
+                try
+                {
+                    await writeAsync(value);
+                }
+                finally
+                {
+                    try
+                    {
+                        await RefreshActivePageAsync();
+                    }
+                    catch (Exception refreshException)
+                    {
+                        HandlerBoundary.Report(id + ".refresh", refreshException, notifyUser: false);
+                    }
+                }
             }),
             helpAnchor,
             keywords,
@@ -322,8 +381,21 @@ internal sealed partial class KitSettingsSession
             read,
             value => HandlerBoundary.Run(id, async () =>
             {
-                await writeAsync(value);
-                await RefreshActivePageAsync();
+                try
+                {
+                    await writeAsync(value);
+                }
+                finally
+                {
+                    try
+                    {
+                        await RefreshActivePageAsync();
+                    }
+                    catch (Exception refreshException)
+                    {
+                        HandlerBoundary.Report(id + ".refresh", refreshException, notifyUser: false);
+                    }
+                }
             }),
             glyph,
             helpAnchor,
@@ -385,12 +457,14 @@ internal sealed partial class KitSettingsSession
         string? helpAnchor = null,
         string[]? keywords = null,
         Func<bool>? visibleWhen = null,
-        Func<bool>? enabledWhen = null) =>
+        Func<bool>? enabledWhen = null,
+        int lines = 1) =>
         new(id, caption)
         {
             Description = description,
             Placeholder = placeholder,
             LtrValue = ltrValue,
+            Lines = lines,
             Apply = ApplyMode.AtOnce,
             Read = read,
             Write = write,
@@ -474,8 +548,16 @@ internal sealed partial class KitSettingsSession
         OnMediaWindowClosing();
     }
 
-    private void OnWindowClosed(object? sender, EventArgs e)
+    private void OnWindowClosed(object? sender, EventArgs e) => Detach();
+
+    internal void Detach()
     {
+        if (_detached)
+        {
+            return;
+        }
+
+        _detached = true;
         IsClosed = true;
         if (ActiveWindow is { } window)
         {
@@ -484,6 +566,7 @@ internal sealed partial class KitSettingsSession
             window.Closed -= OnWindowClosed;
             OnMediaWindowClosed(window);
             OnExchangeWindowClosed(window);
+            ActiveWindow = null;
         }
 
         foreach (var closedHook in _closedHooks)

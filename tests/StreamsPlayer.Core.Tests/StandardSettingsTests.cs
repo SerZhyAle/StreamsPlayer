@@ -38,7 +38,8 @@ public sealed class StandardSettingsTests
         VideoRecordingFolder = @"D:\Video",
         AudioRecordingFolder = @"D:\Audio",
         ResumePlaybackOnStartup = true,
-        ResumeChannelIds = [Guid.NewGuid()]
+        ResumeChannelIds = [Guid.NewGuid()],
+        MinimizeToTray = true
     };
 
     [Fact]
@@ -100,10 +101,10 @@ public sealed class StandardSettingsTests
     {
         var hostile = """
             {"version":1,"groups":{
-              "appearance":{"theme":"Light","windowBounds":{"left":0},"window_bounds":"0,0,10,10"},
+              "appearance":{"theme":"Light","windowBounds":{"left":0},"window_bounds":"0,0,10,10","minimizeToTray":false},
               "playback":{"audioOutputDevice":"evil","frameFolder":"C:\\Windows","port_bindings":8080,"resumePlaybackOnStartup":true},
-              "interface":{"language":"Russian","device_key":"x","passwords":"y"},
-              "general":{"frameFolder":"C:\\Windows"}
+              "interface":{"language":"Russian","device_key":"x","passwords":"y","minimizeToTray":false},
+              "general":{"frameFolder":"C:\\Windows","minimizeToTray":false}
             }}
             """;
         var read = StandardSettings.Parse(1, hostile);
@@ -119,6 +120,7 @@ public sealed class StandardSettingsTests
         Assert.Equal(Customised.AudioRecordingFolder, applied.AudioRecordingFolder);
         Assert.Equal(Customised.ResumePlaybackOnStartup, applied.ResumePlaybackOnStartup);
         Assert.Equal(Customised.ResumeChannelIds, applied.ResumeChannelIds);
+        Assert.Equal(Customised.MinimizeToTray, applied.MinimizeToTray);
     }
 
     [Fact]

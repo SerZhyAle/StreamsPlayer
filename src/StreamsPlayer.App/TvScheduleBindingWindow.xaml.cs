@@ -23,56 +23,40 @@ public partial class TvScheduleBindingWindow : Window
 {
     private const int MaximumListed = 500;
 
-    private readonly IReadOnlyList<Option> _options;
+    private readonly IReadOnlyList<Option> _options = [];
+    private readonly IReadOnlyList<TvScheduleChannel> _channels;
     private readonly string _channelTitle;
     private readonly string? _currentId;
 
     internal TvScheduleBindingWindow(string channelTitle, IReadOnlyList<TvScheduleChannel> channels, string? currentId)
     {
         _channelTitle = channelTitle;
+        _channels = channels;
         _currentId = currentId;
-        InitializeComponent();
-        HintText.Text = LocalizationService.Format("TvScheduleBindingHint", channelTitle);
-        _options = channels
-            .Select(channel => new Option(channel.Id, channel.Names.Count > 0
-                ? $"{channel.Names[0]}  ·  {channel.Id}"
-                : channel.Id))
-            .OrderBy(option => option.Label, StringComparer.CurrentCultureIgnoreCase)
-            .ToList();
-        Filter(string.Empty);
-        if (currentId is not null && _options.FirstOrDefault(option => option.Id == currentId) is { } current)
-        {
-            // SP-0161: the cap may have cut the current binding out of the initial view, which read as
-            // nothing being bound. Pin it to the top so it is always shown and selected; the cap still
-            // holds, and a search rebuilds the plain filtered order.
-            var listed = (List<Option>)ChannelList.ItemsSource;
-            ChannelList.ItemsSource = listed.Any(option => option.Id == current.Id)
-                ? listed
-                : new List<Option>(MaximumListed) { current }
-                    .Concat(listed.Take(MaximumListed - 1))
-                    .ToList();
-            ChannelList.SelectedItem = current;
-            ChannelList.ScrollIntoView(current);
-        }
-
-        Loaded += (_, _) => SearchBox.Focus();
     }
 
     public new bool? ShowDialog()
     {
         Choice = TvScheduleBindingChoice.Automatic;
         SelectedChannelId = null;
-        var result = KitDialogHelper.ShowModalCanvas(
-            Owner,
-            "tv-schedule-binding",
-            LocalizationService.Get("TvScheduleBindingTitle"),
-            defaultWidth: 560,
-            defaultHeight: 500,
-            minWidth: 480,
-            minHeight: 380,
-            createBody: BuildKitBody,
-            helpSurface: "tv-schedule-binding");
-        return result is true;
+        try
+        {
+            var result = KitDialogHelper.ShowModalCanvas(
+                Owner,
+                "tv-schedule-binding",
+                LocalizationService.Get("TvScheduleBindingTitle"),
+                defaultWidth: 560,
+                defaultHeight: 500,
+                minWidth: 480,
+                minHeight: 380,
+                createBody: BuildKitBody,
+                helpSurface: "tv-schedule-binding");
+            return result is true;
+        }
+        finally
+        {
+            Close();
+        }
     }
 
     private FrameworkElement BuildKitBody(IPageSession session)
@@ -114,18 +98,25 @@ public partial class TvScheduleBindingWindow : Window
         Grid.SetRow(listBox, 2);
         grid.Children.Add(listBox);
 
+        var options = _channels
+            .Select(channel => new Option(channel.Id, channel.Names.Count > 0
+                ? $"{channel.Names[0]}  ·  {channel.Id}"
+                : channel.Id))
+            .OrderBy(option => option.Label, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+
         List<Option> FilterOptions(string text)
         {
             var term = text.Trim();
             return (term.Length == 0
-                    ? _options
-                    : _options.Where(option => option.Label.Contains(term, StringComparison.CurrentCultureIgnoreCase)))
+                    ? options
+                    : options.Where(option => option.Label.Contains(term, StringComparison.CurrentCultureIgnoreCase)))
                 .Take(MaximumListed)
                 .ToList();
         }
 
         var initialList = FilterOptions(string.Empty);
-        if (_currentId is not null && _options.FirstOrDefault(option => option.Id == _currentId) is { } current)
+        if (_currentId is not null && options.FirstOrDefault(option => option.Id == _currentId) is { } current)
         {
             listBox.ItemsSource = initialList.Any(option => option.Id == current.Id)
                 ? initialList

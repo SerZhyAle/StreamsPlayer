@@ -44,7 +44,9 @@ public static class UserAuthoredChannels
         var authored = new HashSet<Guid>();
         foreach (var channel in state.Channels)
         {
-            if (channel.Pinned)
+            if (channel.Pinned
+                || (channel.SourceOrigin is SourceOrigin.Manual or SourceOrigin.Imported
+                    && (channel.TvgId is not null || channel.HttpHeaders is not null)))
             {
                 authored.Add(channel.Id);
             }

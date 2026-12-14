@@ -139,6 +139,51 @@ public sealed class DiagnosticHandoffTests
         });
     }
 
+    [Fact]
+    public void BuildForReview_PrunesStaleStagedArchivesAndTempFilesOnly()
+    {
+        RunInTempDirectory(directory =>
+        {
+            var stateDir = Path.Combine(directory, "state");
+            var stagingDir = Path.Combine(directory, "staging");
+            Directory.CreateDirectory(stateDir);
+            Directory.CreateDirectory(stagingDir);
+            File.WriteAllText(Path.Combine(stateDir, DiagnosticLogFiles.CurrentLogName), "session");
+
+            var staleUtc = Stamp.UtcDateTime - DiagnosticArchiveBuilder.StaleStagingRetention - TimeSpan.FromMinutes(1);
+            var recentUtc = Stamp.UtcDateTime - TimeSpan.FromHours(1);
+
+            var staleArchive = Path.Combine(stagingDir, $"{DiagnosticArchiveBuilder.ArchivePrefix}20261201-000000.zip");
+            var staleTemp = Path.Combine(stagingDir, $".{DiagnosticArchiveBuilder.ArchivePrefix}old.tmp");
+            var lockedStaleArchive = Path.Combine(stagingDir, $"{DiagnosticArchiveBuilder.ArchivePrefix}20261201-000001.zip");
+            var recentArchive = Path.Combine(stagingDir, $"{DiagnosticArchiveBuilder.ArchivePrefix}20261204-011500.zip");
+            var unrelatedOld = Path.Combine(stagingDir, "keep-me.txt");
+
+            File.WriteAllText(staleArchive, "stale zip");
+            File.WriteAllText(staleTemp, "stale tmp");
+            File.WriteAllText(lockedStaleArchive, "locked stale zip");
+            File.WriteAllText(recentArchive, "recent zip");
+            File.WriteAllText(unrelatedOld, "unrelated");
+
+            File.SetLastWriteTimeUtc(staleArchive, staleUtc);
+            File.SetLastWriteTimeUtc(staleTemp, staleUtc);
+            File.SetLastWriteTimeUtc(lockedStaleArchive, staleUtc);
+            File.SetLastWriteTimeUtc(recentArchive, recentUtc);
+            File.SetLastWriteTimeUtc(unrelatedOld, staleUtc);
+
+            using var lockedHandle = new FileStream(lockedStaleArchive, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+
+            var package = DiagnosticArchiveBuilder.BuildForReview(stateDir, stagingDir, "summary\r\n", Stamp);
+
+            Assert.True(File.Exists(package.ArchivePath));
+            Assert.False(File.Exists(staleArchive));
+            Assert.False(File.Exists(staleTemp));
+            Assert.True(File.Exists(lockedStaleArchive));
+            Assert.True(File.Exists(recentArchive));
+            Assert.True(File.Exists(unrelatedOld));
+        });
+    }
+
     [Theory]
     [InlineData(0, NativeMailOutcome.Sent)]
     [InlineData(1, NativeMailOutcome.Cancelled)]

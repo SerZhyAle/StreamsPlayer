@@ -18,34 +18,28 @@ public partial class LogArchiveReviewWindow : Window
 
     public LogArchiveReviewWindow(DiagnosticArchivePackage package)
     {
-        InitializeComponent();
         _package = package;
-
-        ArchiveInfoText.Text = LocalizationService.Format(
-            "LogReviewArchiveInfo",
-            package.FileName,
-            DiagnosticArchiveInspector.FormatByteSize(package.ByteSize));
-
-        var rows = package.Entries.Select(entry => new EntryRow(entry, FormatEntry(entry))).ToList();
-        EntriesList.ItemsSource = rows;
-        if (rows.Count > 0)
-        {
-            EntriesList.SelectedIndex = 0;
-        }
     }
 
     public new bool? ShowDialog()
     {
-        var result = KitDialogHelper.ShowModalCanvas(
-            Owner,
-            "log-archive-review",
-            LocalizationService.Get("LogReviewTitle"),
-            defaultWidth: 680,
-            defaultHeight: 560,
-            minWidth: 540,
-            minHeight: 420,
-            createBody: BuildKitBody);
-        return result is true;
+        try
+        {
+            var result = KitDialogHelper.ShowModalCanvas(
+                Owner,
+                "log-archive-review",
+                LocalizationService.Get("LogReviewTitle"),
+                defaultWidth: 680,
+                defaultHeight: 560,
+                minWidth: 540,
+                minHeight: 420,
+                createBody: BuildKitBody);
+            return result is true;
+        }
+        finally
+        {
+            Close();
+        }
     }
 
     private FrameworkElement BuildKitBody(IPageSession session)

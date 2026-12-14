@@ -193,6 +193,35 @@ public sealed class CatalogRetirementTests
         Assert.DoesNotContain(hidden.Id, authored);
     }
 
+    [Fact]
+    public void Identify_ProtectsManualAndImportedRichMetadataWithoutHoldingCatalogTvgId()
+    {
+        var manualGuide = Channel("https://example.test/manual-tvg") with
+        {
+            SourceOrigin = SourceOrigin.Manual,
+            TvgId = "manual.tvg"
+        };
+        var importedHeaders = Channel("https://example.test/imported-headers") with
+        {
+            SourceOrigin = SourceOrigin.Imported,
+            HttpHeaders = new StreamHttpHeaders("CustomAgent/1.0", null)
+        };
+        var catalogGuide = Channel("https://example.test/catalog-tvg") with
+        {
+            SourceOrigin = SourceOrigin.Catalog,
+            TvgId = "bank.tvg"
+        };
+
+        var authored = UserAuthoredChannels.Identify(new CatalogState
+        {
+            Channels = [manualGuide, importedHeaders, catalogGuide]
+        });
+
+        Assert.Contains(manualGuide.Id, authored);
+        Assert.Contains(importedHeaders.Id, authored);
+        Assert.DoesNotContain(catalogGuide.Id, authored);
+    }
+
     /// <summary>
     /// The same cycle through the real refresh path, which is what actually runs: the service is what
     /// reads the state, computes the protected set and hands it to the merge, and a rule wired only in

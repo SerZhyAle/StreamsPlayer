@@ -21,6 +21,14 @@ public partial class MainWindow
         menu.IsOpen = true;
     }
 
+    private void OperationsButton_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        if (OperationsButton.ContextMenu is { } menu)
+        {
+            BuildOperationsMenu(menu);
+        }
+    }
+
     /// <summary>
     /// Rebuilt on every open rather than mounted once and kept in sync. That is what lets the
     /// always-on-top check mark read the live window state and the preview-refresh entry appear only in

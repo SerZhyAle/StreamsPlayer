@@ -1,0 +1,29 @@
+{
+  "format": "sza-stream-library",
+  "version": {
+    "major": 1,
+    "minor": 0
+  },
+  "producer": "streams-win",
+  "producerVersion": "26.1214.1200",
+  "createdAt": "2026-12-14T12:00:00Z",
+  "privateAddressCount": 0,
+  "channels": [
+    {
+      "id": "10000000-0000-4000-8000-000000000071",
+      "url": "https://a.example.com/1",
+      "title": "A",
+      "origin": "manual"
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000071",
+      "url": "https://a.example.com/2",
+      "title": "B",
+      "origin": "manual"
+    }
+  ],
+  "pins": [],
+  "collections": [],
+  "hidden": [],
+  "schedulePairings": []
+}

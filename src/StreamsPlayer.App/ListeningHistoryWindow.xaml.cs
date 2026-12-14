@@ -28,27 +28,32 @@ public partial class ListeningHistoryWindow : Window
 
     internal ListeningHistoryWindow(IReadOnlyList<HistoryRowView> rows, Func<Guid, Task> play, Func<Task> clear)
     {
-        InitializeComponent();
         _play = play;
         _clear = clear;
         _rows = new ObservableCollection<HistoryRowView>(rows);
-        HistoryList.ItemsSource = _rows;
-        UpdateEmptyState();
     }
 
     public new bool? ShowDialog()
     {
         Guid? pendingPlayId = null;
-        KitDialogHelper.ShowModalCanvas(
-            Owner,
-            "history",
-            LocalizationService.Get("HistoryTitle"),
-            defaultWidth: 620,
-            defaultHeight: 480,
-            minWidth: 480,
-            minHeight: 360,
-            createBody: session => BuildKitBody(session, id => pendingPlayId = id),
-            helpSurface: "history");
+        try
+        {
+            KitDialogHelper.ShowModalCanvas(
+                Owner,
+                "history",
+                LocalizationService.Get("HistoryTitle"),
+                defaultWidth: 620,
+                defaultHeight: 480,
+                minWidth: 480,
+                minHeight: 360,
+                createBody: session => BuildKitBody(session, id => pendingPlayId = id),
+                helpSurface: "history");
+        }
+        finally
+        {
+            Close();
+        }
+
         if (pendingPlayId is { } channelId)
         {
             HandlerBoundary.Run(nameof(ListeningHistoryWindow), () => _play(channelId));

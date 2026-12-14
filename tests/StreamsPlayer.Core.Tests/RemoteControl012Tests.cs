@@ -114,10 +114,38 @@ public sealed class RemoteControl012Tests
     }
 
     [Fact]
+    public void R18_LoggedArgumentsCanRedactExecAndBoundOversizedCommands()
+    {
+        var oversized = new string('z', RemoteCommandLog.MaximumCommandCharacters + 500);
+        using var args = JsonDocument.Parse($$"""{"command":"{{oversized}}","extra":"secret"}""");
+
+        var redacted = RemoteCommandLog.LoggedArguments(RemoteExec.Verb, args.RootElement, keepCommandValue: false);
+        var kept = RemoteCommandLog.LoggedArguments(RemoteExec.Verb, args.RootElement, keepCommandValue: true);
+
+        Assert.Equal(["--command=<redacted>", "--extra=<redacted>"], redacted);
+        Assert.Equal($"--command={new string('z', RemoteCommandLog.MaximumCommandCharacters)}", kept[0]);
+        Assert.Equal("--extra=<redacted>", kept[1]);
+    }
+
+    [Fact]
     public void HiddenCharactersAreWrittenOutForTheEye()
     {
         Assert.Equal("a<U+202E>b<U+0007>\tc", VisibleText.Escape("a\u202Eb\a\tc"));
         Assert.Equal("dir C:\\", VisibleText.Escape("dir C:\\"));
+    }
+
+    [Fact]
+    public void HiddenFillersFormatPrivateUseAndSupplementaryTagsAreEscaped()
+    {
+        var tag = char.ConvertFromUtf32(0xE0001) + char.ConvertFromUtf32(0xE0020) + char.ConvertFromUtf32(0xE0100);
+        var input = "a\u00AD\u034F\u115F\u1160\u17B4\u17B5\u180B\u180E\u2800\u3164\uFE0F\uFFA0\uFFF9\uFFFB\uE000"
+            + tag + "\uD800" + "\tпривет 한😀";
+
+        var escaped = VisibleText.Escape(input);
+
+        Assert.Equal(
+            "a<U+00AD><U+034F><U+115F><U+1160><U+17B4><U+17B5><U+180B><U+180E><U+2800><U+3164><U+FE0F><U+FFA0><U+FFF9><U+FFFB><U+E000><U+E0001><U+E0020><U+E0100><U+D800>\tпривет 한😀",
+            escaped);
     }
 
     [Fact]

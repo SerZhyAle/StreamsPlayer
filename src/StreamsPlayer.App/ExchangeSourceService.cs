@@ -302,12 +302,12 @@ internal sealed partial class ExchangeSourceService
         ConnectedSince = null;
         _directoryFresh = false;
         ExchangeBroadcastKeys.OwnKeyListed = false;
+        PublicEndpoint = null;
+        Features = [];
         Directory = null;
         DirectoryChanged?.Invoke();
         // The session is over in every direction this method is reached from; the producer's own
         // state follows the same edge, so no broadcast keeps an exchange endpoint a dead stream gave it.
-        PublicEndpoint = null;
-        Features = [];
         SessionOffline?.Invoke();
     }
 

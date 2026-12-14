@@ -37,6 +37,20 @@
                 </WrapPanel>
             </StackPanel>
         </Border>
+        <!-- STRWIN-0401: Centered notice shown when the video sleep timer stops playback while keeping the window open. -->
+        <Border x:Name="SleepStoppedPanel" VerticalAlignment="Center" HorizontalAlignment="Center"
+                Background="#E0000000" CornerRadius="6" Padding="20" Margin="24" Visibility="Collapsed">
+            <StackPanel MaxWidth="520">
+                <TextBlock x:Name="SleepStoppedText" Foreground="White" FontSize="15" FontWeight="SemiBold"
+                           TextWrapping="Wrap" TextAlignment="Center" />
+                <WrapPanel HorizontalAlignment="Center" Margin="0,14,0,0">
+                    <Button x:Name="SleepResumeButton" Content="{DynamicResource Play}" Style="{StaticResource PlayGlyphButton}"
+                            Click="SleepResume_Click" Margin="4,0" />
+                    <Button Style="{StaticResource PlayerOverlayCloseGlyphButton}" Content="{DynamicResource Close}"
+                            Click="Close_Click" Margin="4,0" />
+                </WrapPanel>
+            </StackPanel>
+        </Border>
         <Border x:Name="ControlPanel" VerticalAlignment="Bottom" Background="#B0000000" Padding="12">
             <Grid>
                 <Grid.ColumnDefinitions>
@@ -106,24 +120,71 @@
                 </StackPanel>
             </Grid>
         </Border>
-        <!-- SP-0102: Floating top recording badge with pulsing red dot, stays visible during recording regardless of auto-hide -->
-        <Border x:Name="RecordIndicator" VerticalAlignment="Top" HorizontalAlignment="Right"
-                Background="#D0000000" CornerRadius="4" Padding="10,6" Margin="16"
-                Visibility="Collapsed" IsHitTestVisible="False">
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <Ellipse Width="10" Height="10" Fill="#FFFF4D4D" Margin="0,0,6,0" VerticalAlignment="Center" />
-                <TextBlock x:Name="RecordTimerText" Foreground="#FFFF4D4D" FontWeight="SemiBold" FontSize="13" Text="REC 00:00" VerticalAlignment="Center" />
-            </StackPanel>
-        </Border>
-        <!-- SP-0072: why the screen is black, said in the layer that survives the control panel's
-             auto-hide. HorizontalAlignment is Left rather than a corner name so the overlay's
-             FlowDirection mirrors it into the trailing corner for right-to-left languages. -->
-        <Border x:Name="InterruptionNotice" VerticalAlignment="Top" HorizontalAlignment="Left"
-                Background="#B0000000" CornerRadius="4" Padding="10,6" Margin="12"
-                Visibility="Collapsed" IsHitTestVisible="False">
-            <TextBlock x:Name="InterruptionNoticeText" Foreground="White" FontSize="14" FontWeight="SemiBold"
-                MaxWidth="360" TextWrapping="Wrap" />
-        </Border>
+        <!-- SP-0102 + STRWIN-0401: Top-right floating badges (recording + subtle sleep timer countdown),
+             staying visible regardless of control-panel auto-hide and never blocking pointer input. -->
+        <StackPanel VerticalAlignment="Top" HorizontalAlignment="Right" Margin="16" IsHitTestVisible="False">
+            <Border x:Name="RecordIndicator" HorizontalAlignment="Right"
+                    Background="#D0000000" CornerRadius="4" Padding="10,6" Margin="0,0,0,6"
+                    Visibility="Collapsed" IsHitTestVisible="False">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Ellipse Width="10" Height="10" Fill="#FFFF4D4D" Margin="0,0,6,0" VerticalAlignment="Center" />
+                    <TextBlock x:Name="RecordTimerText" Foreground="#FFFF4D4D" FontWeight="SemiBold" FontSize="13" Text="REC 00:00" VerticalAlignment="Center" />
+                </StackPanel>
+            </Border>
+            <Border x:Name="SleepTimerBadge" HorizontalAlignment="Right"
+                    Background="#B0000000" CornerRadius="4" Padding="8,4"
+                    Visibility="Collapsed" IsHitTestVisible="False">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Viewbox Width="13" Height="13" Margin="0,0,5,0" VerticalAlignment="Center" FlowDirection="LeftToRight">
+                        <Path Data="{StaticResource Icon.media.sleep-timer}" Width="24" Height="24" Fill="#FFD4DCE8" />
+                    </Viewbox>
+                    <TextBlock x:Name="SleepTimerBadgeText" Foreground="#FFD4DCE8" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+        <!-- SP-0072 + STRWIN-0401: Top-left non-blocking stack holding the blackout caption and the
+             optional live Stream stats overlay so the two never overlap and clicks pass through. -->
+        <StackPanel VerticalAlignment="Top" HorizontalAlignment="Left" Margin="12" IsHitTestVisible="False">
+            <Border x:Name="InterruptionNotice" HorizontalAlignment="Left"
+                    Background="#B0000000" CornerRadius="4" Padding="10,6" Margin="0,0,0,6"
+                    Visibility="Collapsed" IsHitTestVisible="False">
+                <TextBlock x:Name="InterruptionNoticeText" Foreground="White" FontSize="14" FontWeight="SemiBold"
+                    MaxWidth="360" TextWrapping="Wrap" />
+            </Border>
+            <Border x:Name="StatsOverlay" HorizontalAlignment="Left"
+                    Background="#C4000000" CornerRadius="4" Padding="10,7"
+                    Visibility="Collapsed" IsHitTestVisible="False">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource FieldResolution}" Foreground="#FFA9B4C4" FontSize="12" Margin="0,0,12,2" />
+                    <TextBlock x:Name="StatsResolutionValue" Grid.Row="0" Grid.Column="1" Text="-" Foreground="White" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,2" />
+                    <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource FieldFrameRate}" Foreground="#FFA9B4C4" FontSize="12" Margin="0,0,12,2" />
+                    <TextBlock x:Name="StatsFrameRateValue" Grid.Row="1" Grid.Column="1" Text="-" Foreground="White" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,2" />
+                    <TextBlock Grid.Row="2" Grid.Column="0" Text="{DynamicResource FieldVideoCodec}" Foreground="#FFA9B4C4" FontSize="12" Margin="0,0,12,2" />
+                    <TextBlock x:Name="StatsCodecValue" Grid.Row="2" Grid.Column="1" Text="-" Foreground="White" FontSize="12" FontWeight="SemiBold" MaxWidth="260" TextTrimming="CharacterEllipsis" Margin="0,0,0,2" />
+                    <TextBlock Grid.Row="3" Grid.Column="0" Text="{DynamicResource FieldObservedBitrate}" Foreground="#FFA9B4C4" FontSize="12" Margin="0,0,12,2" />
+                    <TextBlock x:Name="StatsBitrateValue" Grid.Row="3" Grid.Column="1" Text="-" Foreground="White" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,2" />
+                    <TextBlock Grid.Row="4" Grid.Column="0" Text="{DynamicResource PlayerStatsBuffer}" Foreground="#FFA9B4C4" FontSize="12" Margin="0,0,12,2" />
+                    <TextBlock x:Name="StatsBufferValue" Grid.Row="4" Grid.Column="1" Text="-" Foreground="White" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,2" />
+                    <TextBlock Grid.Row="5" Grid.Column="0" Text="{DynamicResource SignalHealthName}" Foreground="#FFA9B4C4" FontSize="12" Margin="0,0,12,2" />
+                    <TextBlock x:Name="StatsSignalValue" Grid.Row="5" Grid.Column="1" Text="-" Foreground="White" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,2" />
+                    <TextBlock Grid.Row="6" Grid.Column="0" Text="{DynamicResource PlayerStatsDropped}" Foreground="#FFA9B4C4" FontSize="12" Margin="0,0,12,0" />
+                    <TextBlock x:Name="StatsDroppedValue" Grid.Row="6" Grid.Column="1" Text="-" Foreground="White" FontSize="12" FontWeight="SemiBold" />
+                </Grid>
+            </Border>
+        </StackPanel>
         <Border x:Name="FrameSavedToast" VerticalAlignment="Center" HorizontalAlignment="Center"
                 Background="#C8000000" CornerRadius="6" Padding="20,13" Opacity="0" IsHitTestVisible="False">
             <!-- SP-0038: the text now names the file written (or the failure), so it is assigned in code

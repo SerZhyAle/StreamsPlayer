@@ -1,4 +1,5 @@
 using System.Net.Http;
+using System.Runtime.ExceptionServices;
 
 namespace StreamsPlayer.Core;
 
@@ -27,6 +28,64 @@ public sealed class TvScheduleService(HttpClient httpClient)
         return true;
     }
 
+    /// <summary>
+    /// STRWIN-0400: parses one or more newline-separated XMLTV addresses (up to <see cref="TvScheduleLimits.MaximumSources"/>),
+    /// deduplicating repeated addresses while keeping first-seen priority order.
+    /// </summary>
+    public static bool TryParseSources(
+        string? text,
+        out IReadOnlyList<Uri> sources,
+        out TvScheduleSourcesError error,
+        out string? invalidEntry)
+    {
+        sources = [];
+        invalidEntry = null;
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            error = TvScheduleSourcesError.Empty;
+            return false;
+        }
+
+        var parsed = new List<Uri>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using var reader = new StringReader(text);
+        while (reader.ReadLine() is { } line)
+        {
+            var trimmed = line.Trim();
+            if (trimmed.Length == 0)
+            {
+                continue;
+            }
+
+            if (!TryParseSource(trimmed, out var uri))
+            {
+                error = TvScheduleSourcesError.InvalidAddress;
+                invalidEntry = trimmed;
+                return false;
+            }
+
+            if (seen.Add(uri.ToString()))
+            {
+                parsed.Add(uri);
+            }
+        }
+
+        if (parsed.Count == 0)
+        {
+            error = TvScheduleSourcesError.Empty;
+            return false;
+        }
+
+        if (parsed.Count > TvScheduleLimits.MaximumSources)
+        {
+            error = TvScheduleSourcesError.TooManySources;
+            return false;
+        }
+
+        sources = parsed;
+        error = TvScheduleSourcesError.None;
+        return true;
+    }
     /// <summary>How many redirects on the consented host are followed before the address is given up on.</summary>
     public const int MaximumRedirects = 5;
 
@@ -59,7 +118,73 @@ public sealed class TvScheduleService(HttpClient httpClient)
                 response, progress, TvScheduleLimits.MaximumDownloadBytes, TvScheduleLimits.IdleTimeout, cancellationToken)
             .ConfigureAwait(false);
         var channels = await Task.Run(() => XmltvParser.Parse(body, now, cancellationToken), cancellationToken).ConfigureAwait(false);
-        return new TvScheduleDocument(TvScheduleDocument.CurrentSchemaVersion, source.ToString(), now, channels);
+        return new TvScheduleDocument(TvScheduleDocument.CurrentSchemaVersion, source.ToString(), now, channels, [source.ToString()]);
+    }
+
+    /// <summary>
+    /// STRWIN-0400: downloads and merges 1..<see cref="TvScheduleLimits.MaximumSources"/> explicit XMLTV
+    /// sources sequentially. A failed source does not abort the remaining sources; a single failing source
+    /// rethrows so single-source callers keep their original exception behaviour.
+    /// </summary>
+    public async Task<TvScheduleDownloadResult> DownloadManyAsync(
+        IReadOnlyList<Uri> sources,
+        DateTimeOffset now,
+        IProgress<DownloadProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(sources);
+        if (sources.Count == 0 || sources.Count > TvScheduleLimits.MaximumSources)
+        {
+            throw new ArgumentOutOfRangeException(nameof(sources));
+        }
+
+        var loadedSources = new List<Uri>(sources.Count);
+        var loadedChannelLists = new List<IReadOnlyList<TvScheduleChannel>>(sources.Count);
+        var failures = new List<TvScheduleSourceFailure>();
+        ExceptionDispatchInfo? singleFailure = null;
+
+        foreach (var source in sources)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                var doc = await DownloadAsync(source, now, progress, cancellationToken).ConfigureAwait(false);
+                loadedSources.Add(source);
+                loadedChannelLists.Add(doc.Channels);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception exception) when (exception is HttpRequestException or InvalidDataException
+                or TimeoutException or OperationCanceledException or IOException or UnauthorizedAccessException)
+            {
+                if (sources.Count == 1)
+                {
+                    singleFailure = ExceptionDispatchInfo.Capture(exception);
+                }
+
+                failures.Add(new TvScheduleSourceFailure(source, exception));
+            }
+        }
+
+        if (singleFailure is not null)
+        {
+            singleFailure.Throw();
+        }
+
+        var sourceUrls = sources.Select(uri => uri.ToString()).ToArray();
+        if (loadedChannelLists.Count == 0)
+        {
+            var emptyDoc = new TvScheduleDocument(TvScheduleDocument.CurrentSchemaVersion, sourceUrls[0], now, [], sourceUrls);
+            return new TvScheduleDownloadResult(emptyDoc, loadedSources, failures);
+        }
+
+        var merged = loadedChannelLists.Count == 1
+            ? loadedChannelLists[0]
+            : TvScheduleMerger.Merge(loadedChannelLists, now);
+        var document = new TvScheduleDocument(TvScheduleDocument.CurrentSchemaVersion, sourceUrls[0], now, merged, sourceUrls);
+        return new TvScheduleDownloadResult(document, loadedSources, failures);
     }
 
     private async Task<HttpResponseMessage> GetFollowingConsentedRedirectsAsync(Uri source, CancellationToken cancellationToken)

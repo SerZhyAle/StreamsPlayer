@@ -145,6 +145,16 @@ public sealed partial class ExchangeLoopRecoveryTests
     }
 
     [Fact]
+    public void DragOverExtensionCheckDoesNotRequireReadingTheFile()
+    {
+        Assert.True(ExchangeConnectionImport.IsExchangeFileExtension(@"Z:\nonexistent-share\folder\device.fmsexch"));
+        Assert.True(ExchangeConnectionImport.IsExchangeFileExtension(@"C:\temp\CONNECTION.FMSEXCH"));
+        Assert.False(ExchangeConnectionImport.IsExchangeFileExtension(@"C:\temp\stream.m3u8"));
+        Assert.False(ExchangeConnectionImport.IsExchangeFileExtension(null));
+        Assert.False(ExchangeConnectionImport.IsExchangeFileExtension(""));
+    }
+
+    [Fact]
     public async Task AnUntrustedDescriptorLeafCanBePresentedAndThenAcceptedOnlyByItsExactPin()
     {
         using var certificate = Certificate();

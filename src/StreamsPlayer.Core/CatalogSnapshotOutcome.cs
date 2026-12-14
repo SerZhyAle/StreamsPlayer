@@ -27,12 +27,17 @@ public sealed record CatalogSnapshotOutcome(CatalogSnapshot Snapshot)
                 RevivesRetired: false,
                 // SP-0177: offered after any failed refresh, so it can meet a list a later download wrote.
                 PreservesLiveDownloadedRows: currentState.LastCatalogRefreshAt > Snapshot.SourceDate));
+        var nextState = FaviconAtlasReferences.ReleaseUnreferenced(currentState with
+        {
+            Channels = merge.Channels.ToList(),
+            AppliedSnapshotDate = Snapshot.SourceDate
+        }, AtlasSlot.Snapshot);
+
+        // STRWIN-0402 / STREAM-LIBRARY-BACKUP rule 23: settle waiting catalog references in the same commit.
+        nextState = LibraryBackupRestorer.SettlePendingCatalogState(nextState);
+
         return new CatalogSnapshotApplyResult(
-            FaviconAtlasReferences.ReleaseUnreferenced(currentState with
-            {
-                Channels = merge.Channels.ToList(),
-                AppliedSnapshotDate = Snapshot.SourceDate
-            }, AtlasSlot.Snapshot),
+            nextState,
             merge.Added,
             merge.Updated,
             Snapshot.SourceDate);

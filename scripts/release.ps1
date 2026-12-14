@@ -63,6 +63,7 @@ try {
      runs ./scripts/Assert-AuditVerdict.ps1 and refuses a verdict whose audited commit is followed by any
      change outside release-verdicts/ - after a material change, audit again.
 4. Run: ./scripts/smoke-playback.ps1
+   If the default video source is unavailable, supply a reachable live source with -VideoUrl.
    Publishes the committed tree, then plays a live radio station and a live video stream through the
    shipping binary. Red here blocks the release outright. check.ps1 cannot cover this and never
    could: it exercises this repository's code, and SP-0093 was a defect in the WPF runtime

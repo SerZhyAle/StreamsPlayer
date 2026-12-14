@@ -156,4 +156,41 @@ public sealed class CatalogFacetFoldingTests
         Assert.Equal("spanish", CatalogFacetFolding.RemapLanguageFilterSelection("Spanish", available));
         Assert.Equal("klingon", CatalogFacetFolding.RemapLanguageFilterSelection("klingon", available));
     }
+
+    [Fact]
+    public void FoldCache_MatchesDirectHelpersMemoisesRepeatedLookupsAndClears()
+    {
+        var cache = new CatalogFacetFoldCache();
+
+        var firstCatalogLang = cache.Languages("English, deutsch", SourceOrigin.Catalog);
+        var secondCatalogLang = cache.Languages("English, deutsch", SourceOrigin.Catalog);
+        Assert.Equal(CatalogFacetFolding.CanonicalLanguagesForFilter("English, deutsch", SourceOrigin.Catalog), firstCatalogLang);
+        Assert.Same(firstCatalogLang, secondCatalogLang);
+        Assert.Equal(1, cache.LanguageFoldCount);
+
+        var manualLang = cache.Languages("English, deutsch", SourceOrigin.Manual);
+        Assert.Equal(CatalogFacetFolding.CanonicalLanguagesForFilter("English, deutsch", SourceOrigin.Manual), manualLang);
+        Assert.Equal(2, cache.LanguageFoldCount);
+
+        var firstCountry = cache.Country("Czech Republic", SourceOrigin.Catalog);
+        var secondCountry = cache.Country("Czech Republic", SourceOrigin.Catalog);
+        Assert.Equal("CZ", firstCountry);
+        Assert.Equal(firstCountry, secondCountry);
+        Assert.Equal(1, cache.CountryFoldCount);
+
+        Assert.Equal("Neverland", cache.Country("Neverland", SourceOrigin.Imported));
+        Assert.Equal(2, cache.CountryFoldCount);
+
+        // Blank values never enter the cache or trigger folds.
+        Assert.Empty(cache.Languages("   ", SourceOrigin.Catalog));
+        Assert.Null(cache.Country(null, SourceOrigin.Catalog));
+        Assert.Equal(2, cache.LanguageFoldCount);
+        Assert.Equal(2, cache.CountryFoldCount);
+
+        cache.Clear();
+        Assert.Equal(0, cache.LanguageFoldCount);
+        Assert.Equal(0, cache.CountryFoldCount);
+        cache.Languages("English, deutsch", SourceOrigin.Catalog);
+        Assert.Equal(1, cache.LanguageFoldCount);
+    }
 }

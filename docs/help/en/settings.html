@@ -104,6 +104,16 @@
         </dl>
       </div>
     </details>
+    <details class="el" id="e-minimize-to-tray">
+      <summary><span><span class="name">Minimize to notification area</span><span class="one">Shows a notification-area icon and hides the main window from the taskbar when minimized.</span></span></summary>
+      <div class="full">
+        <p>Places a STREAMS Player icon in the Windows notification area. Minimizing the main catalog window hides its taskbar button while radio keeps playing, and right-clicking the icon opens everyday radio controls: stop or resume, previous, next, random station, mute, sleep timer, show catalog and quit. Closing the window still exits the application as usual, and open video windows stay on the taskbar. It is off by default and stays local to this PC.</p>
+        <dl class="facts">
+          <dt>Why</dt><dd>To keep radio playing quietly without a taskbar button.</dd>
+          <dt>Next</dt><dd>The notification-area icon appears or disappears at once.</dd>
+        </dl>
+      </div>
+    </details>
     <details class="el" id="e-accepts-restricted-commands">
       <summary><span><span class="name">Let other programs ask STREAMS Player to work with my files, screen, clipboard or the network</span><span class="one">Decides whether other programs may ask the app to read, write or send your data off this PC, beyond controlling it.</span></span></summary>
       <div class="full">
@@ -180,7 +190,7 @@
       </div>
     </details>
     <details class="el" id="e-import-catalog">
-      <summary><svg xmlns="http://www.w3.org/2000/svg" class="glyph" data-glyph="action.import" width="20" height="20" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M19,9h-4V3H9v6H5l7,7 7,-7zM5,18v2h14v-2H5z" fill="currentColor"/></svg><span><span class="name">Import catalog archive…</span><span class="one">Adds the channels of a stream-catalog.zip archive you already have on this computer.</span></span></summary>
+      <summary><svg xmlns="http://www.w3.org/2000/svg" class="glyph" data-glyph="action.import" width="20" height="20" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M19,9h-4V3H9v6H5l7,7 7,-7zM5,18v2h14v-2H5z" fill="currentColor"/></svg><span><span class="name">Import catalog archive..</span><span class="one">Adds the channels of a stream-catalog.zip archive you already have on this computer.</span></span></summary>
       <div class="full">
         <p>Opens a file picker for a stream catalog archive (a .zip file). The app reads it, adds its channels to your list and updates the matching ones; it removes none.</p>
         <p>If the file is not a usable catalog archive, or exceeds the limits, the app says so and your list stays as it was.</p>
@@ -218,7 +228,7 @@
     <details class="el" id="e-delete-imported">
       <summary><svg xmlns="http://www.w3.org/2000/svg" class="glyph" data-glyph="action.delete" width="20" height="20" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M6,19c0,1.1 0.9,2 2,2h8c1.1,0 2,-0.9 2,-2L18,7H6v12ZM19,4h-3.5l-1,-1h-5l-1,1H5v2h14V4Z" fill="currentColor"/></svg><span><span class="name">Delete imported catalog</span><span class="one">Removes every channel that came from an imported catalog archive.</span></span></summary>
       <div class="full">
-        <p>Deletes the channels added with <a href="#e-import-catalog">Import catalog archive…</a>. Channels you added yourself, those from the downloaded catalog, and those you pinned, put in a collection or have listening history for are kept.</p>
+        <p>Deletes the channels added with <a href="#e-import-catalog">Import catalog archive..</a>. Channels you added yourself, those from the downloaded catalog, and those you pinned, put in a collection or have listening history for are kept.</p>
         <p>If there is nothing to delete, the app says so. Otherwise it asks first, naming how many channels would go.</p>
         <dl class="facts">
           <dt>Next</dt><dd>The channel list shrinks at once, and the main window says how many channels were removed.</dd>
@@ -239,9 +249,10 @@
       </div>
     </details>
     <details class="el" id="e-import-file">
-      <summary><svg xmlns="http://www.w3.org/2000/svg" class="glyph" data-glyph="action.import" width="20" height="20" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M19,9h-4V3H9v6H5l7,7 7,-7zM5,18v2h14v-2H5z" fill="currentColor"/></svg><span><span class="name">From file…</span><span class="one">Adds the channels of a playlist file (M3U) from your computer to your list.</span></span></summary>
+      <summary><svg xmlns="http://www.w3.org/2000/svg" class="glyph" data-glyph="action.import" width="20" height="20" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M19,9h-4V3H9v6H5l7,7 7,-7zM5,18v2h14v-2H5z" fill="currentColor"/></svg><span><span class="name">From file..</span><span class="one">Adds the channels of a playlist file (M3U) from your computer to your list.</span></span></summary>
       <div class="full">
         <p>Opens a file picker for playlists (.m3u, .m3u8). Before anything is added, the app shows a preview of what it found and you confirm or cancel.</p>
+        <p>The preview counts channels with groups, TV guide IDs or custom headers and flags ignored headers. Groups become categories. To make matching collections too, select <b>Create collections from playlist groups</b>.</p>
         <p>The picker also takes live broadcast files (.fmsbcast) and broadcast resource files (.spres); the app reads those as what they are.</p>
         <dl class="facts">
           <dt>Next</dt><dd>Confirmed channels are added to your list as imported channels, and the main window says how many.</dd>
@@ -250,7 +261,7 @@
       </div>
     </details>
     <details class="el" id="e-import-url">
-      <summary><svg xmlns="http://www.w3.org/2000/svg" class="glyph" data-glyph="action.import" width="20" height="20" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M19,9h-4V3H9v6H5l7,7 7,-7zM5,18v2h14v-2H5z" fill="currentColor"/></svg><span><span class="name">From URL…</span><span class="one">Adds the channels of a playlist found at a web address to your list.</span></span></summary>
+      <summary><svg xmlns="http://www.w3.org/2000/svg" class="glyph" data-glyph="action.import" width="20" height="20" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M19,9h-4V3H9v6H5l7,7 7,-7zM5,18v2h14v-2H5z" fill="currentColor"/></svg><span><span class="name">From URL..</span><span class="one">Adds the channels of a playlist found at a web address to your list.</span></span></summary>
       <div class="full">
         <p>Asks for the address of an M3U playlist. When you confirm, Settings closes and the main window downloads the playlist with a progress bar and a <b>Cancel</b> button; then you see the same preview as for a file and confirm before anything is added.</p>
         <p>If the computer is offline, the app says so before it tries.</p>
@@ -265,6 +276,7 @@
       <summary><svg xmlns="http://www.w3.org/2000/svg" class="glyph" data-glyph="action.export" width="20" height="20" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M9,16h6v-6h4l-7,-7 -7,7h4zM5,18h14v2H5z" fill="currentColor"/></svg><span><span class="name">All my channels</span><span class="one">Saves the channels you added or imported to an M3U file.</span></span></summary>
       <div class="full">
         <p>Writes every channel that is yours - added by hand or imported - to a standard M3U playlist file. Channels from the downloaded catalog are not exported. If you have none of your own, the app says so.</p>
+        <p>The file keeps groups and TV guide IDs. To save custom HTTP headers as well, read the privacy warning and select <b>Include custom headers</b>.</p>
         <p>If a channel's address carries a login or an access key, the app asks you to confirm first, because the file can be handed to anyone; the question defaults to No. Then a save dialog opens, proposing streamsplayer.m3u.</p>
         <dl class="facts">
           <dt>Next</dt><dd>The main window says how many channels were written.</dd>
@@ -278,24 +290,57 @@
         <p>The same as <a href="#e-export-all">All my channels</a>, limited to your own channels that you pinned. If none of them is pinned, the app says so and writes nothing.</p>
       </div>
     </details>
-    <details class="el" id="e-tv-address">
-      <summary><span><span class="name">TV schedule address (XMLTV)</span><span class="one">The web address of an XMLTV programme guide (.xml or .xml.gz).</span></span></summary>
+    <details class="el" id="e-export-backup">
+      <summary><svg xmlns="http://www.w3.org/2000/svg" class="glyph" data-glyph="action.export" width="20" height="20" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M9,16h6v-6h4l-7,-7 -7,7h4zM5,18h14v2H5z" fill="currentColor"/></svg><span><span class="name">Export library backup</span><span class="one">Saves your personal channels, collections, pins, hidden catalog channels, TV schedule pairings and optional non-secret settings to one portable file.</span></span></summary>
       <div class="full">
-        <p>Paste the address of an XMLTV guide, for example one published by the iptv-org/epg project. It must begin with http or https. Nothing is downloaded when you type or paste: the address is used only when you press <b>Download schedule</b>.</p>
-        <p>When a schedule is already on this computer, the box shows the address it came from.</p>
+        <p>Creates one local .sza-library.json backup file you can move to another PC or keep before reinstalling Windows. Non-secret preferences (theme, language, layout and playback defaults) are included by default and can be unchecked before saving.</p>
+        <p>Built-in catalog channels, exchange sign-in credentials, device keys, local folder paths and listening history are never exported. If any saved address holds an embedded password, custom headers or a private broadcast token, a privacy warning asks you to confirm before writing any bytes; Cancel is the default.</p>
+        <dl class="facts">
+          <dt>Next</dt><dd>The main window reports how many channels, collections and pins were written.</dd>
+          <dt>Undo</dt><dd>The file is written beside its destination and moved into place, so a failed export leaves any older file untouched.</dd>
+        </dl>
+      </div>
+    </details>
+    <details class="el" id="e-restore-backup">
+      <summary><svg xmlns="http://www.w3.org/2000/svg" class="glyph" data-glyph="action.import" width="20" height="20" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M19,9h-4V3H9v6H5l7,7 7,-7zM5,18v2h14v-2H5z" fill="currentColor"/></svg><span><span class="name">Restore library backup</span><span class="one">Previews a portable library backup file and restores it by merging or replacing your personal library.</span></span></summary>
+      <div class="full">
+        <p>Opens a file picker for a .sza-library.json backup and shows a summary of its channels, collections, pins, hidden catalog channels, TV schedule pairings, preferences and any entries that wait for a catalog update.</p>
+        <p><b>Merge</b> (the default) adds missing items while keeping your existing channels, names, pins and non-default preferences. <b>Replace</b> removes your current personal library and replaces it with the backup after a second confirmation that defaults to Cancel; built-in catalog channels, accounts, keys, folders and listening history stay untouched.</p>
+        <dl class="facts">
+          <dt>Next</dt><dd>Both the library and TV schedule pairings commit together atomically; the main window shows how many items were added, kept, skipped and left waiting.</dd>
+          <dt>Undo</dt><dd>Damaged or incompatible files are refused without touching your current library. Export a fresh backup before using Replace.</dd>
+        </dl>
+      </div>
+    </details>
+    <details class="el" id="e-waiting-references">
+      <summary><svg xmlns="http://www.w3.org/2000/svg" class="glyph" data-glyph="action.delete" width="20" height="20" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M6,19c0,1.1 0.9,2 2,2h8c1.1,0 2,-0.9 2,-2L18,7H6v12ZM19,4h-3.5l-1,-1h-5l-1,1H5v2h14V4Z" fill="currentColor"/></svg><span><span class="name">Clear waiting references</span><span class="one">Removes restored catalog pins, collection members, hidden channels and schedule pairings that are still waiting for a catalog update.</span></span></summary>
+      <div class="full">
+        <p>Shown only when a restored backup references published catalog channels that are not installed on this PC yet. Normally those references settle automatically as soon as you download the catalog or apply the built-in copy.</p>
+        <p>Use this button if you no longer want to keep those waiting references; it asks for confirmation with Cancel as the default.</p>
+        <dl class="facts">
+          <dt>Next</dt><dd>The waiting references are cleared and the waiting counter disappears.</dd>
+          <dt>Undo</dt><dd>Restoring the backup file again brings those waiting references back.</dd>
+        </dl>
+      </div>
+    </details>
+    <details class="el" id="e-tv-address">
+      <summary><span><span class="name">TV schedule address (XMLTV)</span><span class="one">Up to five web addresses of XMLTV programme guides (.xml or .xml.gz), one per line.</span></span></summary>
+      <div class="full">
+        <p>Paste one to five XMLTV guide addresses, one per line, for example guides published by the iptv-org/epg project. Each address must begin with http or https. Nothing is downloaded when you type or paste: the addresses are used only when you press <b>Download schedule</b>.</p>
+        <p>When a schedule is already on this computer, the box shows the addresses it came from.</p>
       </div>
     </details>
     <details class="el" id="e-tv-download">
-      <summary><svg xmlns="http://www.w3.org/2000/svg" class="glyph" data-glyph="action.download" width="20" height="20" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><g transform="translate(12 12) scale(0.917 0.917) translate(-12 -12)"><path d="M19.35,10.04C18.67,6.59 15.64,4 12,4 9.11,4 6.6,5.64 5.35,8.04 2.34,8.36 0,10.91 0,14c0,3.31 2.69,6 6,6h13c2.76,0 5,-2.24 5,-5 0,-2.64 -2.05,-4.78 -4.65,-4.96zM17,13l-5,5 -5,-5h3V9h4v4h3z" fill="currentColor"/></g></svg><span><span class="name">Download schedule</span><span class="one">Downloads the guide from the address above, once, now.</span></span></summary>
+      <summary><svg xmlns="http://www.w3.org/2000/svg" class="glyph" data-glyph="action.download" width="20" height="20" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><g transform="translate(12 12) scale(0.917 0.917) translate(-12 -12)"><path d="M19.35,10.04C18.67,6.59 15.64,4 12,4 9.11,4 6.6,5.64 5.35,8.04 2.34,8.36 0,10.91 0,14c0,3.31 2.69,6 6,6h13c2.76,0 5,-2.24 5,-5 0,-2.64 -2.05,-4.78 -4.65,-4.96zM17,13l-5,5 -5,-5h3V9h4v4h3z" fill="currentColor"/></g></svg><span><span class="name">Download schedule</span><span class="one">Downloads and merges the guides from the addresses above, once, now.</span></span></summary>
       <div class="full">
-        <p>Checks the address, then asks you to confirm, naming the host it will download from; the question defaults to No. After you agree, Settings closes and the main window downloads the guide with a progress bar and a <b>Cancel</b> button.</p>
-        <p>The guide is kept on this computer for 36 hours ahead and is never updated in the background. A guide with nothing ahead is not saved, so a working schedule is never replaced by an empty one.</p>
+        <p>Checks the addresses, then asks you to confirm, naming the hosts it will download from; the question defaults to No. After you agree, Settings closes and the main window downloads and merges the guides with a progress bar and a <b>Cancel</b> button. Channels are matched automatically by their TV guide identifier first and by channel name second.</p>
+        <p>The merged guide is kept on this computer for 36 hours ahead within the local size limits and is never updated in the background. If one of several sources fails, the remaining valid sources still load; a guide with nothing ahead never replaces a working schedule.</p>
         <dl class="facts">
-          <dt>Why</dt><dd>It shows what is on now and next on your TV channels.</dd>
-          <dt>Next</dt><dd>When it finishes, the main window says how many TV channels were matched. Channels without a match simply show no programme.</dd>
+          <dt>Why</dt><dd>It shows what is on now and next on your TV channels and fills the 36-hour TV guide.</dd>
+          <dt>Next</dt><dd>When it finishes, the main window says how many TV channels were matched and names any source that could not be loaded.</dd>
           <dt>Undo</dt><dd>A new download replaces the schedule; <a href="#e-tv-remove">Remove schedule</a> deletes it.</dd>
         </dl>
-        <div class="note"><span class="tag">Tip</span><p>The line under the address says whether a schedule is on this computer, whether it has run out, and how many TV channels have a programme and until when. When it is running out, the main window suggests downloading again; nothing is downloaded because of that.</p></div>
+        <div class="note"><span class="tag">Tip</span><p>The line under the addresses says whether a schedule is on this computer, whether it has run out, and how many TV channels have a programme and until when. When it is running out, the main window suggests downloading again; nothing is downloaded because of that.</p></div>
       </div>
     </details>
     <details class="el" id="e-tv-remove">

@@ -15,7 +15,7 @@ internal sealed partial class KitSettingsSession
 {
     internal async Task RunExchangeActionAsync(Func<Task> action)
     {
-        if (_exchangeBusy || IsActionRunning)
+        if (IsExchangeBusy)
         {
             return;
         }
@@ -60,7 +60,7 @@ internal sealed partial class KitSettingsSession
 
     internal async Task EnrollExchangeAsync()
     {
-        if (_exchangeBusy)
+        if (IsExchangeBusy)
         {
             return;
         }
@@ -226,6 +226,11 @@ internal sealed partial class KitSettingsSession
 
     internal async Task AcceptExchangeTrustAsync()
     {
+        if (IsExchangeBusy)
+        {
+            return;
+        }
+
         if (Exchange.PresentedFingerprint is { } pin && ConfirmExchangePin(pin))
         {
             await RunExchangeActionAsync(() => Exchange.AcceptReplacementPinAsync(pin));
@@ -240,7 +245,7 @@ internal sealed partial class KitSettingsSession
 
     internal async Task ForgetExchangeAsync()
     {
-        if (_exchangeBusy || !Exchange.HasAccount)
+        if (IsExchangeBusy || !Exchange.HasAccount)
         {
             return;
         }
@@ -269,7 +274,7 @@ internal sealed partial class KitSettingsSession
 
     internal async Task SignOutGuestAsync(ExchangeAccount entry)
     {
-        if (_exchangeBusy)
+        if (IsExchangeBusy)
         {
             return;
         }
@@ -287,7 +292,7 @@ internal sealed partial class KitSettingsSession
 
     internal void ChangeExchangePassword()
     {
-        if (_exchangeBusy || Exchange.Account.Token is null)
+        if (IsExchangeBusy || Exchange.Account.Token is null)
         {
             return;
         }

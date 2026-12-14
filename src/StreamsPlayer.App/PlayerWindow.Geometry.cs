@@ -39,7 +39,7 @@ public partial class PlayerWindow
     /// </remarks>
     internal void ApplyRememberedPlacement(Visual dpiSource)
     {
-        if (PlayerGeometryFile.Recall(_channel.Url) is not { } remembered)
+        if (PlayerGeometryFile.Recall(_openedUrl) is not { } remembered)
         {
             return;
         }
@@ -133,7 +133,7 @@ public partial class PlayerWindow
         // Fire and forget on purpose: the disk write must not hold up a window the user has closed, and
         // its failure costs one placement. The in-memory half of the record has already happened
         // synchronously inside the call, which is the half this session still needs.
-        _ = PlayerGeometryFile.RecordAsync(_channel.Url, rectangle, DateTimeOffset.UtcNow);
+        _ = PlayerGeometryFile.RecordAsync(_openedUrl, rectangle, DateTimeOffset.UtcNow);
     }
 
     private ScreenRect Fit(ScreenRect wanted, Visual dpiSource) =>

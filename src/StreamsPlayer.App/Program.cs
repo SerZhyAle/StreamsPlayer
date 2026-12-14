@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.IO;
 using StreamsPlayer.Core;
 
 namespace StreamsPlayer.App;
@@ -11,12 +10,12 @@ namespace StreamsPlayer.App;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Three things reach <see cref="App"/> unchanged: the launch grammar (<c>--url</c>, <c>--id</c>, a <c>.spres</c> path -
-/// the aliases of the default verb, SP-0272), whose hand-over <see cref="App"/> still makes exactly as SP-0118 and
-/// SP-0170 built it; a bare start that the running copy did not answer <c>done</c>; and a verb whose cold start is
-/// <c>start</c> with nothing running, which hands <see cref="App"/> the single-instance lock it already took. The lock
-/// is taken on this thread, which is the thread <see cref="System.Windows.Application.Run()"/> runs on, so the UI
-/// thread releases it as before.
+/// Two things reach <see cref="App"/> directly: a bare start (<c>""</c> legacy alias of <c>show</c>, <c>APP-COMMANDS</c>
+/// 0.4 item AA) when nothing is running or the running copy did not answer <c>done</c>, which hands <see cref="App"/> the
+/// single-instance lock it already took; and a fallback launch when the manifest is broken or launch arguments exceed bounds.
+/// Every answering <c>coldStart: start</c> call (<c>show</c>, <c>play</c>, <c>channel add</c>) takes the waiting client
+/// hand-off of <c>APP-COMMANDS</c> 0.4 item AC: it launches a detached resident first instance, waits for its pipe listener,
+/// forwards the canonical request, reports the answer, and exits while the resident instance stays running.
 /// </para>
 /// <para>A broken manifest never stops the player starting: every argument then takes the path it had before.</para>
 /// </remarks>
@@ -31,7 +30,7 @@ internal static class Program
             return HelpWindowCapture.Run(capture);
         }
 
-        if (args is [UiShowcaseWindow.Argument])
+        if (args is [UiShowcaseWindow.Argument] && UiShowcaseWindow.HasIsolatedProfile())
         {
             return UiShowcaseWindow.RunStandalone();
         }
@@ -42,11 +41,9 @@ internal static class Program
             return exitCode;
         }
 
-        var app = new App { HandedLock = startup.Lock, LaunchArguments = startup.LaunchArguments, StartCommand = startup.StartCommand };
+        var app = new App { HandedLock = startup.Lock };
         app.InitializeComponent();
-        var appExit = app.Run();
-        // SP-0274: a start verb answered while the window loaded hands its exit code to the process that started it.
-        return app.StartCommandExitCode ?? appExit;
+        return app.Run();
     }
 
     private static Startup Decide(string[] args)
@@ -113,44 +110,22 @@ internal static class Program
         var lockResult = SingleInstanceLock.TryAcquire(identity.MutexName, TimeSpan.Zero, out var held);
         if (lockResult == SingleInstanceLockResult.Acquired)
         {
+            // Released first: the invoked process holds no single-instance claim (rule 10, 0.4 item AC).
+            held!.Dispose();
             switch (AppCommandPolicy.ColdStartOf(entry))
             {
                 case AppCommandColdStart.Start:
-                    if (entry.Name == AppPlaybackCommands.PlayVerb)
-                    {
-                        // SP-0279, item H: the window reads a launch target, not a file, so a --url-file is read here, in the
-                        // caller's own process and folder, before the start. A problem with it ends the command at once.
-                        var urlFile = AppUrlFile.Resolve(requestId, parse.Options, Environment.CurrentDirectory,
-                            AppPlaybackMessages.PlayFileAddressNotLaunchable);
-                        if (urlFile.Refusal is { } unreadable)
-                        {
-                            held!.Dispose();
-                            return Finish(unreadable, json, resultPath);
-                        }
-
-                        parse = parse with { Options = urlFile.Options };
-                    }
-
-                    // The verb is the start itself. "show" has no launch target (the window would read the word as one);
-                    // "play" starts with its target exactly as a double-clicked shortcut or .spres always did (SP-0272).
-                    return Startup.RunApp(held) with
-                    {
-                        LaunchArguments = StartArguments(parse),
-                        StartCommand = StartCommandFor(entry, parse, requestId, json, resultPath)
-                    };
+                    return ColdStartVerb(identity, entry, parse, requestId, json, resultPath);
                 case AppCommandColdStart.Oneshot:
-                    // Released first, so a copy the person starts meanwhile is the first instance (rule 10).
-                    held!.Dispose();
                     return Finish(AppCommandCaller.Oneshot(requestId, entry), json, resultPath);
                 default:
-                    held!.Dispose();
                     return Finish(AppCommandPolicy.NotRunning(requestId), json, resultPath);
             }
         }
 
         // A command that brings the window forward is the one process that may ask Windows to let it (the same call a
         // forwarded launch made before): "show", and "play" unless it was told to stay in the background.
-        if (entry.Name == "show" || (entry.Name == AppPlaybackCommands.PlayVerb && !AppPlaybackCommands.IsTrue(parse.Options, "background")))
+        if (BringsWindowForward(entry, parse))
         {
             ForegroundActivation.AllowAnyProcessToTakeForeground();
         }
@@ -186,13 +161,30 @@ internal static class Program
     }
 
     /// <summary>
-    /// What <see cref="App"/> is told to start with when a verb with the cold start <c>start</c> becomes the first
-    /// instance: nothing for <c>show</c>, the target of <c>play</c> in the launch grammar the window has always read.
+    /// STRWIN-0394, <c>APP-COMMANDS</c> 0.4 item AC: waiting client hand-off for answering <c>coldStart: start</c>
+    /// verbs. Starts a detached resident copy, waits for its pipe listener within <c>timeoutMs</c>, forwards the
+    /// canonical request once, reports the answer, and exits while the resident instance stays running.
     /// </summary>
-    private static IReadOnlyList<string> StartArguments(AppCommandParse parse) =>
-        parse.Entry!.Name == AppPlaybackCommands.PlayVerb
-            ? AppPlaybackCommands.LaunchArguments(parse.Options, Environment.CurrentDirectory)
-            : [];
+    private static Startup ColdStartVerb(
+        SingleInstanceIdentity identity, AppCommandEntry entry, AppCommandParse parse, string requestId, bool json, string? resultPath)
+    {
+        if (BringsWindowForward(entry, parse))
+        {
+            ForegroundActivation.AllowAnyProcessToTakeForeground();
+        }
+
+        var request = Request(entry, parse.ArgumentsAfterVerb, requestId);
+        var response = AppCommandColdStartHandoff.Run(
+            entry,
+            request,
+            identity,
+            DetachedProcessLauncher.LaunchSelfBare,
+            () => OlderFirstInstance(identity, entry, parse, requestId));
+        return Finish(response, json, resultPath);
+    }
+
+    private static bool BringsWindowForward(AppCommandEntry entry, AppCommandParse parse) =>
+        entry.Name == "show" || (entry.Name == AppPlaybackCommands.PlayVerb && !AppPlaybackCommands.IsTrue(parse.Options, "background"));
 
     /// <summary>
     /// The research proposal of 2026-11-14, item 4: a running copy older than the profile answered with its plain line.
@@ -237,38 +229,6 @@ internal static class Program
     private static Startup Finish(AppCommandResponse response, bool json, string? resultPath) =>
         Startup.Exit(CommandConsole.Report(response, json, resultPath));
 
-    /// <summary>
-    /// SP-0274: a start verb other than <c>show</c> (whose start is the window itself) and <c>play</c> (whose start is its launch
-    /// target) is run by the window once its catalog has loaded, as the first thing it does. Its answer then goes to
-    /// <c>--result</c> and standard output as a second process's would.
-    /// </summary>
-    private static AppStartCommand? StartCommandFor(
-        AppCommandEntry entry, AppCommandParse parse, string requestId, bool json, string? resultPath) =>
-        entry.Name is "show" or AppPlaybackCommands.PlayVerb
-            ? null
-            : new AppStartCommand(Request(entry, parse.ArgumentsAfterVerb, requestId), json, AbsolutePath(resultPath));
-
-    /// <summary>
-    /// The <c>--result</c> path as the caller meant it: the window that writes it may start in another folder. A path the
-    /// file system refuses is kept as given, so the write fails where it always fails (exit 14).
-    /// </summary>
-    private static string? AbsolutePath(string? path)
-    {
-        if (path is null)
-        {
-            return null;
-        }
-
-        try
-        {
-            return Path.GetFullPath(path);
-        }
-        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
-        {
-            return path;
-        }
-    }
-
     private static AppCommandRequest Request(AppCommandEntry entry, IReadOnlyList<string> args, string requestId) =>
         AppCommandCaller.NewRequest(entry, args, requestId);
 
@@ -279,12 +239,6 @@ internal static class Program
     /// <summary>What <see cref="Main"/> does next: exit with a code, or run the application, holding the lock or not.</summary>
     private sealed record Startup(int? ExitCode, SingleInstanceLock? Lock)
     {
-        /// <summary>The arguments the window reads as its launch target; <see langword="null"/> is the process's own.</summary>
-        internal IReadOnlyList<string>? LaunchArguments { get; init; }
-
-        /// <summary>SP-0274: the command the window runs once it has loaded, when a start verb started it.</summary>
-        internal AppStartCommand? StartCommand { get; init; }
-
         internal static Startup Exit(int exitCode) => new(exitCode, null);
 
         internal static Startup RunApp(SingleInstanceLock? held) => new(null, held);

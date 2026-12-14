@@ -166,6 +166,14 @@ internal sealed partial class RemoteCommandTarget
     internal bool IsController(string deviceId) => _exchange.IsActive && _exchange.IsDirectoryFresh &&
         Controllers.Any(device => string.Equals(device.DeviceId, deviceId, StringComparison.Ordinal));
 
+    internal void ReleaseNewDeviceOffer(string deviceId)
+    {
+        lock (_directoryGate)
+        {
+            _offeredNewDevices.Remove(deviceId);
+        }
+    }
+
     private async Task<bool> AskAsync(RemoteConsentQuestion question, CancellationToken cancellationToken)
     {
         if (ShowConsent is not { } show)

@@ -106,4 +106,264 @@ public sealed class AppCommandColdStartTests
         Assert.DoesNotContain(StandardSettings.Declarations,
             declaration => string.Equals(declaration.Key, "acceptsRestrictedCommands", StringComparison.OrdinalIgnoreCase));
     }
+
+    // STRWIN-0394, APP-COMMANDS 0.4 items AA and AC (case C24): cold start verbs and bare show alias.
+    [Fact]
+    public void BareShowAliasRemainsLegacyAndAnswerlessWhileStartVerbsDeclareStart()
+    {
+        var show = Entry("show");
+        var bare = Assert.Single(show.AliasDetails, alias => alias.Spelling == string.Empty);
+        Assert.True(bare.Legacy);
+        Assert.False(bare.Answers);
+        Assert.Equal(AppCommandColdStart.Start, AppCommandPolicy.ColdStartOf(show));
+        Assert.Equal(AppCommandColdStart.Start, AppCommandPolicy.ColdStartOf(Entry("play")));
+        Assert.Equal(AppCommandColdStart.Start, AppCommandPolicy.ColdStartOf(Entry("channel add")));
+    }
+
+    // STRWIN-0394, case C24: real pipe listener starts after launch; waiting client connects, forwards once, and returns answer.
+    [Theory]
+    [InlineData("show")]
+    [InlineData("play")]
+    [InlineData("channel add")]
+    public async Task ColdStartHandoffForwardsCanonicalRequestOnceOverPipeAndReturnsAnswer(string verb)
+    {
+        var identity = new SingleInstanceIdentity(
+            @"Local\sp-test-c24-lock-" + Guid.NewGuid().ToString("N"),
+            "sp-test-c24-pipe-" + Guid.NewGuid().ToString("N"));
+        var requestId = AppCommandCaller.NewRequestId();
+        var request = new AppCommandRequest(verb, [], requestId) { WorkingDir = Environment.CurrentDirectory };
+        var received = 0;
+
+        await using var listener = new ActivationPipeListener(
+            identity.PipeName,
+            _ => { },
+            (_, _) => { },
+            (incoming, _) =>
+            {
+                Interlocked.Increment(ref received);
+                return Task.FromResult(AppCommandResponse.Done(incoming.RequestId, "handled " + incoming.Command));
+            });
+
+        var resident = new FakeColdStartProcess();
+        var response = await Task.Run(() => AppCommandColdStartHandoff.Run(
+            request,
+            identity,
+            TimeSpan.FromSeconds(5),
+            () =>
+            {
+                _ = Task.Delay(80).ContinueWith(_ => listener.Start(), TaskScheduler.Default);
+                return resident;
+            },
+            () => SingleInstanceLockResult.HeldByAnotherCopy,
+            AppCommandClient.Send,
+            () => AppCommandCaller.OlderInstance(requestId)));
+
+        Assert.Equal(AppCommandStatus.Done, response.Status);
+        Assert.Equal(AppCommandExit.Done, response.ExitCode);
+        Assert.Equal(requestId, response.RequestId);
+        Assert.Equal(1, Volatile.Read(ref received));
+        Assert.True(resident.Disposed);
+        Assert.False(resident.HasExited);
+    }
+
+    // STRWIN-0394, item AC.3 (case C24): timeoutMs bounds launch + wait without killing the started instance.
+    [Fact]
+    public void ColdStartHandoffTimesOutWithExit2AndDoesNotKillResident()
+    {
+        var identity = new SingleInstanceIdentity("m", "p");
+        var request = new AppCommandRequest("show", [], "c24-timeout");
+        var resident = new FakeColdStartProcess();
+
+        var response = AppCommandColdStartHandoff.Run(
+            request,
+            identity,
+            TimeSpan.FromMilliseconds(80),
+            () => resident,
+            () => SingleInstanceLockResult.HeldByAnotherCopy,
+            (_, _, _, _) => new AppCommandExchange(AppCommandDelivery.NotConnected),
+            () => AppCommandCaller.OlderInstance(request.RequestId),
+            pollInterval: TimeSpan.FromMilliseconds(10),
+            connectSlice: TimeSpan.FromMilliseconds(20));
+
+        Assert.Equal(AppCommandStatus.Failed, response.Status);
+        Assert.Equal(AppCommandExit.NotProven, response.ExitCode);
+        Assert.Equal(AppCommandReason.Timeout, response.Reason);
+        Assert.True(resident.Disposed);
+        Assert.False(resident.HasExited);
+    }
+
+    // STRWIN-0394, item AC.3: once the connection is accepted and the request line is written, never retry.
+    [Theory]
+    [InlineData(AppCommandDelivery.NoAnswer, AppCommandExit.NotProven)]
+    [InlineData(AppCommandDelivery.Closed, AppCommandExit.NotProven)]
+    [InlineData(AppCommandDelivery.LegacyReply, AppCommandExit.NotProven)]
+    [InlineData(AppCommandDelivery.Unreadable, AppCommandExit.NotProven)]
+    public void ColdStartHandoffNeverRetriesAfterConnectionIsAccepted(AppCommandDelivery delivery, int expectedExit)
+    {
+        var identity = new SingleInstanceIdentity("m", "p");
+        var request = new AppCommandRequest("show", [], "c24-once");
+        var sendCalls = 0;
+
+        var response = AppCommandColdStartHandoff.Run(
+            request,
+            identity,
+            TimeSpan.FromSeconds(5),
+            () => new FakeColdStartProcess(),
+            () => SingleInstanceLockResult.HeldByAnotherCopy,
+            (_, _, _, _) =>
+            {
+                sendCalls++;
+                return new AppCommandExchange(delivery);
+            },
+            () => AppCommandCaller.OlderInstance(request.RequestId),
+            waitStep: _ => { });
+
+        Assert.Equal(1, sendCalls);
+        Assert.Equal(expectedExit, response.ExitCode);
+    }
+
+    // STRWIN-0394, item AC.3: launched process exits and no instance holds the single-instance claim -> exit 1, reason error.
+    [Fact]
+    public void ColdStartHandoffFailsWithExit1WhenLaunchExitsWithNoLockHeld()
+    {
+        var identity = new SingleInstanceIdentity("m", "p");
+        var request = new AppCommandRequest("show", [], "c24-exited");
+        var resident = new FakeColdStartProcess { HasExited = true };
+
+        var response = AppCommandColdStartHandoff.Run(
+            request,
+            identity,
+            TimeSpan.FromSeconds(5),
+            () => resident,
+            () => SingleInstanceLockResult.Acquired,
+            (_, _, _, _) => new AppCommandExchange(AppCommandDelivery.NotConnected),
+            () => AppCommandCaller.OlderInstance(request.RequestId),
+            waitStep: _ => { });
+
+        Assert.Equal(AppCommandStatus.Failed, response.Status);
+        Assert.Equal(AppCommandExit.Failed, response.ExitCode);
+        Assert.Equal(AppCommandReason.Error, response.Reason);
+        Assert.Equal(AppCommandMessages.StartFailed, response.Message);
+    }
+
+    // STRWIN-0394, item AC.4 (case C24): two cold calls race; this client's spawned copy loses the lock and exits,
+    // while the winning resident holds the claim and opens its pipe -> client keeps waiting and succeeds once.
+    [Fact]
+    public void ColdStartHandoffKeepsWaitingWhenSpawnedCopyLosesRaceToAnotherResident()
+    {
+        var identity = new SingleInstanceIdentity("m", "p");
+        var request = new AppCommandRequest("show", [], "c24-race");
+        var spawned = new FakeColdStartProcess { HasExited = true };
+        var attempts = 0;
+
+        var response = AppCommandColdStartHandoff.Run(
+            request,
+            identity,
+            TimeSpan.FromSeconds(5),
+            () => spawned,
+            () => SingleInstanceLockResult.HeldByAnotherCopy,
+            (_, req, _, _) => ++attempts < 3
+                ? new AppCommandExchange(AppCommandDelivery.NotConnected)
+                : new AppCommandExchange(AppCommandDelivery.Answered, AppCommandResponse.Done(req.RequestId, AppCommandMessages.Shown)),
+            () => AppCommandCaller.OlderInstance(request.RequestId),
+            waitStep: _ => { });
+
+        Assert.Equal(3, attempts);
+        Assert.Equal(AppCommandStatus.Done, response.Status);
+        Assert.Equal(AppCommandExit.Done, response.ExitCode);
+    }
+
+    // STRWIN-0394, item AC.3: a busy answer from the starting instance (e.g. first-run wizard) is the client's answer.
+    [Fact]
+    public void ColdStartHandoffReturnsBusyAnswerDirectlyWithoutRetrying()
+    {
+        var identity = new SingleInstanceIdentity("m", "p");
+        var request = new AppCommandRequest("show", [], "c24-busy");
+        var attempts = 0;
+
+        var response = AppCommandColdStartHandoff.Run(
+            request,
+            identity,
+            TimeSpan.FromSeconds(5),
+            () => new FakeColdStartProcess(),
+            () => SingleInstanceLockResult.HeldByAnotherCopy,
+            (_, req, _, _) =>
+            {
+                attempts++;
+                return new AppCommandExchange(AppCommandDelivery.Answered, AppCommandResponse.Busy(req.RequestId, AppCommandMessages.Busy));
+            },
+            () => AppCommandCaller.OlderInstance(request.RequestId),
+            waitStep: _ => { });
+
+        Assert.Equal(1, attempts);
+        Assert.Equal(AppCommandStatus.Busy, response.Status);
+        Assert.Equal(AppCommandExit.NotReady, response.ExitCode);
+        Assert.Equal(AppCommandReason.Busy, response.Reason);
+    }
+
+    // STRWIN-0394: elevated instance holding the claim returns exit 12 (elevation); oversized request refuses without launch.
+    [Fact]
+    public void ColdStartHandoffReturnsElevationAndRefusesOversizedWithoutLaunch()
+    {
+        var identity = new SingleInstanceIdentity("m", "p");
+        var request = new AppCommandRequest("show", [], "c24-elevated");
+        var elevated = AppCommandColdStartHandoff.Run(
+            request,
+            identity,
+            TimeSpan.FromSeconds(5),
+            () => new FakeColdStartProcess { HasExited = true },
+            () => SingleInstanceLockResult.Inaccessible,
+            (_, _, _, _) => new AppCommandExchange(AppCommandDelivery.NotConnected),
+            () => AppCommandCaller.OlderInstance(request.RequestId),
+            waitStep: _ => { });
+
+        Assert.Equal(AppCommandExit.Permission, elevated.ExitCode);
+        Assert.Equal(AppCommandReason.Elevation, elevated.Reason);
+
+        var launched = false;
+        var oversized = new AppCommandRequest("play", ["--url", new string('a', AppCommandLimits.MaximumRequestBytes)], "c24-big");
+        var refused = AppCommandColdStartHandoff.Run(
+            oversized,
+            identity,
+            TimeSpan.FromSeconds(5),
+            () => { launched = true; return new FakeColdStartProcess(); },
+            () => SingleInstanceLockResult.Acquired,
+            (_, _, _, _) => throw new InvalidOperationException("must not send"),
+            () => AppCommandCaller.OlderInstance(oversized.RequestId),
+            waitStep: _ => { });
+
+        Assert.False(launched);
+        Assert.Equal(AppCommandExit.Usage, refused.ExitCode);
+        Assert.Equal(AppCommandReason.TooLarge, refused.Reason);
+    }
+
+    [Fact]
+    public void ColdStartHandoffReturnsErrorExit1WhenLaunchFails()
+    {
+        var identity = new SingleInstanceIdentity("m", "p");
+        var request = new AppCommandRequest("show", [], "c24-nolaunch");
+
+        var response = AppCommandColdStartHandoff.Run(
+            request,
+            identity,
+            TimeSpan.FromSeconds(5),
+            () => null,
+            () => SingleInstanceLockResult.Acquired,
+            (_, _, _, _) => throw new InvalidOperationException("must not send"),
+            () => AppCommandCaller.OlderInstance(request.RequestId),
+            waitStep: _ => { });
+
+        Assert.Equal(AppCommandStatus.Failed, response.Status);
+        Assert.Equal(AppCommandExit.Failed, response.ExitCode);
+        Assert.Equal(AppCommandReason.Error, response.Reason);
+    }
+
+    private sealed class FakeColdStartProcess : IColdStartProcess
+    {
+        public bool HasExited { get; set; }
+
+        public bool Disposed { get; private set; }
+
+        public void Dispose() => Disposed = true;
+    }
 }

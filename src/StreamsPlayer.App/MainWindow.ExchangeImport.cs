@@ -90,8 +90,7 @@ public partial class MainWindow
     {
         text = path = null;
         if (e.Data.GetDataPresent(DataFormats.FileDrop) && e.Data.GetData(DataFormats.FileDrop) is string[] files
-            && files.Length == 1 && (ExchangeConnectionImport.RecognizesFile(files[0])
-                || Path.GetExtension(files[0]).Equals(".fmsexch", StringComparison.OrdinalIgnoreCase)))
+            && files.Length == 1 && ExchangeConnectionImport.IsExchangeFileExtension(files[0]))
         {
             path = files[0];
             return true;

@@ -1,3 +1,4 @@
+using System.IO;
 using StreamsPlayer.Core;
 
 namespace StreamsPlayer.App;
@@ -71,6 +72,42 @@ public partial class MainWindow
     }
 
     private void ForgetBroadcastPassword(Guid channelId) => BroadcastPasswords.Delete(channelId);
+
+    private void TryForgetBroadcastPassword(Guid channelId)
+    {
+        try
+        {
+            BroadcastPasswords.Delete(channelId);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _log.Event("BROADCAST PASSWORDS", "op=delete", "ok=false", $"err={exception.GetType().Name}");
+        }
+    }
+
+    private void TryForgetBroadcastPasswords(IEnumerable<Guid> channelIds)
+    {
+        try
+        {
+            BroadcastPasswords.DeleteMany(channelIds);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _log.Event("BROADCAST PASSWORDS", "op=delete_many", "ok=false", $"err={exception.GetType().Name}");
+        }
+    }
+
+    private void TryClearBroadcastPasswords()
+    {
+        try
+        {
+            BroadcastPasswords.Clear();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _log.Event("BROADCAST PASSWORDS", "op=clear", "ok=false", $"err={exception.GetType().Name}");
+        }
+    }
 
     /// <summary>
     /// SP-0226: the keys a sealed link carries in its endpoints, kept under the secret store the moment the link is read,

@@ -135,7 +135,10 @@ public partial class MainWindow
 
         // UnhideAsync already persists, re-facets and re-filters; repeating any of that here would only
         // write the state twice.
-        await UnhideAsync(existing.Url);
+        if (!await UnhideAsync(existing.Url))
+        {
+            return;
+        }
         SetStatus("PasteChannelRestored", title);
         await RevealChannelAsync(existing.Id);
     }

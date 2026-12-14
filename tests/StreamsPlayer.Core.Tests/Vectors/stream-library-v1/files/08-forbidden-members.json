@@ -1,0 +1,53 @@
+{
+  "format": "sza-stream-library",
+  "version": {
+    "major": 1,
+    "minor": 0
+  },
+  "producer": "streams-win",
+  "producerVersion": "26.1214.1200",
+  "createdAt": "2026-12-14T12:00:00Z",
+  "privateAddressCount": 0,
+  "channels": [
+    {
+      "id": "10000000-0000-4000-8000-000000000061",
+      "url": "https://radio.example.com/one.mp3",
+      "title": "One",
+      "origin": "catalog",
+      "password": "not-real",
+      "lastPlayedAt": "2026-12-14T12:00:00Z",
+      "certificatePin": "not-real",
+      "broadcast": {
+        "mode": "AUDIO_ONLY",
+        "sourceId": "example-device-3:microphone",
+        "auth": {
+          "scheme": "digest",
+          "user": "not-real"
+        },
+        "seal": {
+          "key": "not-real"
+        }
+      }
+    }
+  ],
+  "pins": [],
+  "collections": [],
+  "hidden": [],
+  "schedulePairings": [],
+  "preferences": {
+    "appearance": {
+      "theme": "Dark",
+      "acceptsRestrictedCommands": true
+    },
+    "folders": {
+      "frameFolder": "C:\\Users\\example\\Pictures"
+    }
+  },
+  "listeningHistory": [
+    {
+      "channelId": "10000000-0000-4000-8000-000000000061",
+      "lastPlayedAt": "2026-12-14T12:00:00Z"
+    }
+  ],
+  "deviceKey": "not-real"
+}

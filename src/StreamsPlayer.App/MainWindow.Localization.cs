@@ -224,6 +224,7 @@ public partial class MainWindow
         RefreshBroadcastIndicator();
         RefreshLocalizedStateText();
         ReserveMainButtonWidths();
+        _tvGuideWindow?.RefreshView();
     }
 
     private void UpdateLocalizedOptions()
@@ -296,6 +297,7 @@ public partial class MainWindow
         NowPlayingText.Text = LocalizationService.Format(resourceKey, arguments);
         RefreshWindowTitle();
         UpdateCompactPanel();
+        UpdateTrayTooltip();
     }
 
     // The title bar (and therefore the taskbar button) names the station currently playing or paused,
@@ -321,5 +323,6 @@ public partial class MainWindow
         // SP-0080: the panel is a copy of these two lines, so a language change reaches it here and
         // nowhere else. Its own captions are DynamicResource and follow the switch on their own.
         UpdateCompactPanel();
+        UpdateTrayTooltip();
     }
 }

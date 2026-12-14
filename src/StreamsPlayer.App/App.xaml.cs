@@ -97,6 +97,8 @@ public partial class App : Application
         // is before its asynchronous close work had got past its first await. The process now ends when that
         // work is done (EndAfterCloseWorkAsync), or at the deadline.
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        // STRWIN-0382 (L3, REMOTE-CONTROL rule 22): end after ordinary programs during Windows restart/shutdown.
+        AppDeviceInterop.SetLateShutdownOrder();
         _log = new CurrentLog(AppPaths.DataDirectory);
         HandlerBoundary.Initialize(_log);
         DispatcherUnhandledException += App_DispatcherUnhandledException;
@@ -127,12 +129,11 @@ public partial class App : Application
                 $"requested={requested}", $"path={AppPaths.DataDirectory}");
         }
 
-        // Listening before the window exists keeps a later copy's bounded connect from timing out on a
-        // slow start; what arrives is marshalled to the dispatcher, which runs it once this method ends.
+        // STRWIN-0394 (APP-COMMANDS 0.4 item AC): constructed here and started by MainWindow once its initial catalog
+        // load finishes, so a cold-start waiting client connects only when the window is ready to execute commands.
         _activationListener = new ActivationPipeListener(
             identity.PipeName, OnForwardedLaunch, OnForwardedLaunchRejected, OnCommandAsync,
             waitsAside: request => AppDeviceCommands.IsPowerVerb(request.Command));
-        _activationListener.Start();
 
         Exchange = new ExchangeSourceService(AppPaths.DataDirectory, line => _log.Information(line));
         Drive = new DriveSourceService(AppPaths.DataDirectory);
@@ -154,16 +155,12 @@ public partial class App : Application
         _ = RemoteTarget.StartAsync(_remoteCommands.Token);
         Exchange.Start();
 
-        var window = new MainWindow(_log, StreamLaunchRequest.Parse(LaunchArguments ?? e.Args));
+        var window = new MainWindow(_log, StreamLaunchRequest.Parse(e.Args));
         window.InitializeExchangeStatus(Exchange);
         window.InitializeBroadcastIndicator();
+        window.StartupReady = StartActivationListener;
         _mainWindow = window;
         MainWindow = window;
-        // SP-0274: a start verb (cold start) runs as the first thing the window does once its catalog has loaded.
-        if (StartCommand is { } startCommand)
-        {
-            window.StartupCommand = () => RunStartCommandAsync(startCommand);
-        }
         // Registered after the window's own Closed handler, which is what starts the close work read below.
         window.Closed += (_, _) => HandlerBoundary.Run("App.MainWindow.Closed", () => EndAfterCloseWorkAsync(window));
         // SP-0170: the moment the close is under way - nothing cancels it - a forwarded launch is refused, and the
@@ -174,6 +171,14 @@ public partial class App : Application
             _activationListener?.StopAccepting();
         };
         window.Show();
+    }
+
+    private void StartActivationListener()
+    {
+        if (!_mainWindowClosing && !_mainWindowClosed)
+        {
+            _activationListener?.Start();
+        }
     }
 
     /// <summary>
@@ -480,6 +485,7 @@ public partial class App : Application
         }
 
         _log?.Event("PROCESS TERMINATING", $"type={exception.GetType().Name}");
+        _mainWindow?.DisposeTrayIcon();
         WakeGuard.Reset();
         if (showNotice)
         {

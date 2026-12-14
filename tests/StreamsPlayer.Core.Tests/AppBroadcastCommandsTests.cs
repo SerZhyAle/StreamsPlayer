@@ -268,4 +268,39 @@ public sealed class AppBroadcastCommandsTests
         Assert.Equal("bcast-mic", AppBroadcastCommands.IdOf(validId.Options));
         Assert.NotNull(stopEntry.FindArgument("id"));
     }
+
+    [Fact]
+    public void BroadcastListStartingEntryHasEmptyIdAndNullStartedAtAndMatchesManifest()
+    {
+        var started = new DateTimeOffset(2026, 12, 13, 1, 21, 0, TimeSpan.Zero);
+        var response = AppBroadcastCommands.List(Id,
+        [
+            new AppBroadcastItem("", BroadcastSource.Screen, "Screen", Starting: true, StartedAt: null, Lan: false, Exchange: false, Receivers: 0),
+            new AppBroadcastItem("bcast-1", BroadcastSource.Microphone, "Mic", Starting: false, StartedAt: started, Lan: true, Exchange: true, Receivers: 2)
+        ]);
+
+        var list = response.Data!["broadcasts"]!.AsArray();
+        Assert.Equal(2, list.Count);
+        Assert.Equal("", list[0]!["id"]!.GetValue<string>());
+        Assert.Equal("starting", list[0]!["state"]!.GetValue<string>());
+        Assert.Null(list[0]!["startedAt"]);
+        Assert.Equal("bcast-1", list[1]!["id"]!.GetValue<string>());
+        Assert.Equal("live", list[1]!["state"]!.GetValue<string>());
+        Assert.NotNull(list[1]!["startedAt"]);
+
+        using var document = JsonDocument.Parse(AppCommandManifest.EmbeddedBytes);
+        var commands = document.RootElement.GetProperty("commands").EnumerateArray()
+            .ToDictionary(command => command.GetProperty("name").GetString()!);
+        var listDesc = commands[AppBroadcastCommands.ListVerb]
+            .GetProperty("returns").EnumerateArray().Single()
+            .GetProperty("description").GetString()!;
+        var stopIdDesc = commands[AppBroadcastCommands.StopVerb]
+            .GetProperty("args").EnumerateArray()
+            .Single(arg => arg.GetProperty("name").GetString() == "id")
+            .GetProperty("description").GetString()!;
+
+        Assert.Contains("empty while starting", listDesc, StringComparison.Ordinal);
+        Assert.Contains("null while starting", listDesc, StringComparison.Ordinal);
+        Assert.Contains("empty id", stopIdDesc, StringComparison.Ordinal);
+    }
 }

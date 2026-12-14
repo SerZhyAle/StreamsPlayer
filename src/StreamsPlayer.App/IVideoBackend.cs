@@ -47,6 +47,21 @@ internal interface IVideoBackend
     string? AudioOutputDevice { set; }
     AudioChannelMode AudioChannelMode { set; }
 
+    /// <summary>STRWIN-0401: live aspect ratio and fill mode applied without restarting playback.</summary>
+    VideoAspectMode AspectMode { get; set; }
+
+    /// <summary>
+    /// STRWIN-0401: true only when the active renderer supports switching deinterlacing between
+    /// Off and Auto live without interrupting playback (owner decision 2026-12-14).
+    /// </summary>
+    bool CanSwitchDeinterlaceLive { get; }
+
+    /// <summary>
+    /// STRWIN-0401: live deinterlacing mode. Ignored without touching the engine whenever
+    /// <see cref="CanSwitchDeinterlaceLive"/> is false.
+    /// </summary>
+    VideoDeinterlaceMode DeinterlaceMode { get; set; }
+
     /// <summary>
     /// Opens and plays a live URL. <paramref name="cacheMilliseconds"/> sizes the live buffer
     /// (initial vs reconnect is decided by the caller). Returns false if the engine rejects the play.
@@ -64,7 +79,7 @@ internal interface IVideoBackend
     /// record that it did, rather than claim a cap that does not cap.</para>
     /// </param>
     bool Play(Uri url, uint cacheMilliseconds, bool rtspOverTcp, bool softwareDecode, StreamQualityRung? qualityCeiling,
-        bool liveBroadcast = false);
+        bool liveBroadcast = false, StreamHttpHeaders? httpHeaders = null);
 
     /// <summary>
     /// Stops and disposes the engine, doing the blocking native teardown off the UI thread; the view-side
@@ -164,6 +179,12 @@ internal interface IVideoBackend
     /// silence from a less-instrumented engine must not be able to look like good news.</para>
     /// </summary>
     VideoRendition? ReadRendition();
+
+    /// <summary>
+    /// STRWIN-0401: live metrics for the non-blocking Stream stats overlay. Read on the existing
+    /// stats tick without opening or polling anything extra; unavailable fields stay null.
+    /// </summary>
+    LiveStreamStatsSnapshot? ReadLiveStats();
 
     /// <summary>
     /// SP-0121: null when this engine can record; otherwise the localization key of the reason it cannot, which the

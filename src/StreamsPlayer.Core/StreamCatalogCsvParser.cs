@@ -45,7 +45,8 @@ public static class StreamCatalogCsvParser
                 Optional("format"),
                 Optional("bitrate"),
                 ParseIsLive(Cell("is_live")),
-                ParseAccess(Cell("access"))));
+                ParseAccess(Cell("access")),
+                Optional("tvg_id") ?? Optional("tvg-id")));
 
             string Cell(string name) =>
                 header.TryGetValue(name, out var index) && index < row.Count ? row[index] : string.Empty;

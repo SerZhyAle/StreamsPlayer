@@ -40,7 +40,7 @@ public static class StandardSettings
         "captureFoldersSchema",
         "resumePlaybackOnStartup", "resumeChannelIds", "listeningHistory", "lastSelectedChannelId", "catalogScrollAnchorId",
         "window", "windowBounds", "deviceKey", "deviceToken", "token", "password", "pin", "port", "host",
-        "acceptsRestrictedCommands"
+        "acceptsRestrictedCommands", "minimizeToTray"
     });
 
     /// <summary>One exchangeable setting: its group, its key, how it is read from the state and how a value is applied.</summary>

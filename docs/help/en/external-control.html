@@ -60,7 +60,7 @@
     <li>Under Commands, press a button or drag a slider to run an action immediately, or open a command ending in .. to fill its fields and Send.</li>
     <li>List commands such as Broadcasts Show display active items with row buttons so you can stop or act on a row without typing an ID; commands the target does not permit sit disabled under Not allowed on that device.</li>
     <li>Switch to Who controls this one and turn on <a href="#e-remote-listening">Listen to commands from my other devices</a> on this PC.</li>
-    <li>Allow your other device under <a href="#e-remote-controllers">Who can control this device</a> and choose whether it must ask you before running a command.</li>
+    <li>Pick a device or All devices under <a href="#e-remote-controllers">Who can control this device</a> and choose Never, Ask or Always per command or group.</li>
     <li>Answer incoming prompts in <a href="#e-remote-consent">Waiting for your answer</a> or inspect recent activity in <a href="#e-remote-log">Recent requests</a>.</li>
   </ol>
 
@@ -80,11 +80,11 @@
       </div>
     </details>
     <details class="el" id="e-remote-controllers">
-      <summary><span><span class="name">Who can control this device</span><span class="one">Chooses which of your devices may send commands.</span></span></summary>
+      <summary><span><span class="name">Who can control this device</span><span class="one">Chooses which of your devices may send commands and what each command may do.</span></span></summary>
       <div class="full">
-        <p>Listening must be on and the other device must be signed in to the same account. Allow a device to give it Safe commands with Always allow. Choose No access to take away a kind of command, or Ask each time to approve it on this PC.</p>
-        <p>Every other kind starts at No access. The kind that reads your data lets a device see what plays here, open a saved resource file on this PC by its path and take screenshots.</p>
-        <p>Where the list has a kind for commands that run your terminal text on this PC, grant it only to a device you trust with everything your Windows account can do. The Microsoft Store edition does not have that kind.</p>
+        <p>Listening must be on and the other device must be signed in to the same account. In Set up for, pick one device or All devices, then set each command or group row to Never, Ask or Always, or use Deny everything, Safe only, Ask about everything, Allow everything and Same for all devices. Put it back undoes the last bulk, group or All devices change.</p>
+        <p>Raising any command outside Safe commands to Always asks once for confirmation first. Commands that read your data let a device see what plays here, open a saved resource file on this PC by its path and take screenshots.</p>
+        <p>Where the table has a group for commands that run your terminal text on this PC, grant Always only to a device you trust with everything your Windows account can do. The Microsoft Store edition does not have that group.</p>
         <p>A device that leaves the account or changes its key loses its access.</p>
       </div>
     </details>
@@ -94,7 +94,7 @@
         <p>Open the section to see each command and its kind. Commands that always need an answer on this PC say so.</p>
         <p>Among them are pausing and resuming, the next and previous station, the state and full screen of a window, opening a saved resource file by its full path on this PC, and a screenshot. A screenshot is a picture of the whole screen saved in the screenshot folder of Settings; the other device gets the path of the file, not the picture. It cannot be taken while this PC is locked.</p>
         <p>A power command that passed the grants shows a countdown on this PC before it runs; anyone present can cancel it, and so can a command from another device.</p>
-        <p>A terminal command, in the editions that have it, runs one command in the Windows command shell under your account, never as administrator. It is stopped when its time limit runs out, when you take the access away or when the app closes. A copy of the app started as administrator does not offer it.</p>
+        <p>A terminal command, in the editions that have it, runs one command in the Windows command shell under your account, never as administrator. The command and its child processes stop when the time limit runs out, when you take the access away or when the app closes. Any remaining child processes also stop when the command finishes. A copy of the app started as administrator does not offer it.</p>
       </div>
     </details>
     <details class="el" id="e-remote-log">

@@ -1,0 +1,125 @@
+{
+  "id": "11-private-addresses",
+  "summary": "Private addresses come back exactly as they were written.",
+  "mode": "replace",
+  "file": "files/04-private-addresses.json",
+  "bank": [
+    {
+      "id": "30000000-0000-4000-8000-000000000001",
+      "url": "https://radio.example.org/jazz.mp3"
+    },
+    {
+      "id": "30000000-0000-4000-8000-000000000002",
+      "url": "https://radio.example.org/classic.mp3"
+    },
+    {
+      "id": "30000000-0000-4000-8000-000000000003",
+      "url": "https://radio.example.org/talk.mp3"
+    },
+    {
+      "id": "30000000-0000-4000-8000-000000000004",
+      "url": "https://tv.example.org/cinema.m3u8?key=public"
+    },
+    {
+      "id": "30000000-0000-4000-8000-000000000005",
+      "url": "https://radio.example.org/town.aac"
+    },
+    {
+      "id": "30000000-0000-4000-8000-000000000006",
+      "url": "https://radio.example.org/folk.mp3"
+    }
+  ],
+  "before": {
+    "channels": [],
+    "pins": [],
+    "collections": [],
+    "hidden": [],
+    "schedulePairings": [],
+    "preferences": {}
+  },
+  "after": {
+    "channels": [
+      {
+        "id": "10000000-0000-4000-8000-000000000021",
+        "url": "http://listener:not-a-real-password@radio.example.com/paid.mp3",
+        "title": "Login in the address",
+        "origin": "manual"
+      },
+      {
+        "id": "10000000-0000-4000-8000-000000000022",
+        "url": "https://cdn.example.com/live.m3u8?Token=not-a-real-token&quality=high",
+        "title": "Token in the query",
+        "origin": "imported"
+      },
+      {
+        "id": "10000000-0000-4000-8000-000000000023",
+        "url": "http://panel.example.net:8080/live/not-a-user/not-a-password/1001.ts",
+        "title": "Login in the path",
+        "origin": "imported"
+      },
+      {
+        "id": "10000000-0000-4000-8000-000000000024",
+        "url": "http://192.0.2.20:55272/b/not-a-real-token",
+        "title": "Shared film",
+        "origin": "imported",
+        "resource": {
+          "path": "/b/not-a-real-token",
+          "alternateUrls": [
+            "http://[2001:db8::20]:55272/b/not-a-real-token"
+          ],
+          "expiresAt": "2027-01-01T00:00:00Z",
+          "playlist": false,
+          "accessNote": "The PC is off."
+        }
+      },
+      {
+        "id": "10000000-0000-4000-8000-000000000025",
+        "url": "https://exchange.example.com/v2/b/not-a-real-broadcast/stream",
+        "title": "Broadcast by relay",
+        "origin": "imported",
+        "broadcast": {
+          "mode": "AUDIO_ONLY",
+          "sourceId": "example-device-2:screen"
+        }
+      },
+      {
+        "id": "10000000-0000-4000-8000-000000000026",
+        "url": "https://video.example.com/plain.m3u8",
+        "title": "Custom request headers",
+        "origin": "imported",
+        "httpUserAgent": "ExamplePlayer/1.0",
+        "httpReferrer": "https://www.example.com/member"
+      },
+      {
+        "id": "10000000-0000-4000-8000-000000000027",
+        "url": "https://radio.example.com/open.mp3?quality=high",
+        "title": "Nothing private",
+        "origin": "manual"
+      }
+    ],
+    "pins": [
+      {
+        "channel": "10000000-0000-4000-8000-000000000021"
+      },
+      {
+        "catalog": "https://tv.example.org/cinema.m3u8?key=public"
+      }
+    ],
+    "collections": [],
+    "hidden": [
+      {
+        "catalog": "https://old.example.net/member.mp3?password=not-a-real-password"
+      }
+    ],
+    "schedulePairings": [],
+    "preferences": {}
+  },
+  "numbers": {
+    "added": 7,
+    "present": 0,
+    "takenOver": 0,
+    "kept": 0
+  },
+  "waiting": 1,
+  "mintedIds": []
+}

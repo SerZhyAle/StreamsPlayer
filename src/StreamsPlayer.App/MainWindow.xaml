@@ -212,6 +212,10 @@
                         Content="{DynamicResource BroadcastsTitle}" ToolTip="{DynamicResource BroadcastsTitle}"
                         AutomationProperties.Name="{DynamicResource BroadcastsTitle}"
                         Click="BroadcastsButton_Click" Visibility="Collapsed" Margin="0,0,8,0" />
+                <Button IsVisibleChanged="HeaderAction_IsVisibleChanged" x:Name="TvGuideButton" local:HelpAnchor.Id="e-tv-guide"
+                        Content="{DynamicResource TvGuideTitle}" ToolTip="{DynamicResource TvGuideTip}"
+                        AutomationProperties.Name="{DynamicResource TvGuideTitle}"
+                        Click="TvGuideButton_Click" Visibility="Collapsed" Margin="0,0,8,0" />
                 <Button x:Name="SettingsButton" local:HelpAnchor.Id="e-settings" Style="{StaticResource SettingsGlyphButton}" Content="{DynamicResource Settings}" Click="SettingsButton_Click"
                         ToolTip="{DynamicResource SettingsTip}" AutomationProperties.Name="{DynamicResource SettingsName}" />
                 <!-- SP-0050: the rare and the mode-conditional actions live here. The menu is rebuilt on
@@ -219,6 +223,7 @@
                      mark and the grid-only preview entry honest without a single subscription. -->
                 <Button x:Name="OperationsButton" local:HelpAnchor.Id="e-operations" Style="{StaticResource OperationsGlyphButton}"
                         Content="{DynamicResource Operations}" Click="OperationsButton_Click"
+                        ContextMenuOpening="OperationsButton_ContextMenuOpening"
                         ToolTip="{DynamicResource OperationsTip}" AutomationProperties.Name="{DynamicResource OperationsTip}">
                     <Button.ContextMenu>
                         <ContextMenu x:Name="OperationsMenu" />

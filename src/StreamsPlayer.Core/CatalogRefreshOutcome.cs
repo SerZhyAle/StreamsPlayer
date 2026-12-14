@@ -44,6 +44,9 @@ public sealed record CatalogRefreshOutcome(StreamBank Bank, DateTimeOffset Refre
             state = state with { SnapshotAtlasFileName = null, AppliedSnapshotDate = null };
         }
 
+        // STRWIN-0402 / STREAM-LIBRARY-BACKUP rule 23: settle waiting catalog pins, collection members, and hides in the same step.
+        state = LibraryBackupRestorer.SettlePendingCatalogState(state);
+
         return new CatalogRefreshResult(
             state,
             merge.Added,

@@ -25,6 +25,24 @@ public partial class MainWindow
         });
 
         var after = _stateCommitter?.Requested ?? _state;
+        var languageChanged = await ApplyLivePreferencesAfterStateChangeAsync(
+            before, after, applyWindowModeWithoutPersisting: false);
+
+        await SetViewModeAsync(target.ViewMode);
+        await SetPlayerTopmostAsync(target.PlayerWindowTopmost);
+        await SetKeepPlayerControlsVisibleAsync(target.KeepPlayerControlsVisible);
+        return languageChanged;
+    }
+
+    /// <summary>
+    /// Applies live UI and playback side effects for portable preferences already committed in <paramref name="after"/>.
+    /// Used by exchange standard settings and portable library backup restore (STRWIN-0402).
+    /// </summary>
+    private async Task<bool> ApplyLivePreferencesAfterStateChangeAsync(
+        CatalogState before,
+        CatalogState after,
+        bool applyWindowModeWithoutPersisting)
+    {
         if (after.Theme != before.Theme)
         {
             ThemeService.Apply(after.Theme);
@@ -60,6 +78,33 @@ public partial class MainWindow
             ApplySystemMediaControlsSetting();
         }
 
+        if (after.AudioVolume != before.AudioVolume)
+        {
+            _audioVolumeSaveTimer.Stop();
+            _pendingAudioVolume = null;
+            _suppressAudioVolumeSave = true;
+            try
+            {
+                AudioVolumeSlider.Value = after.AudioVolume;
+            }
+            finally
+            {
+                _suppressAudioVolumeSave = false;
+            }
+
+            _standardAudioPlayback.SetVolume(after.AudioVolume);
+            _fastMediaSorterAudioPlayback?.SetVolume(after.AudioVolume);
+            UpdateCompactPanel();
+        }
+
+        if (after.VideoVolume != before.VideoVolume || after.VideoMuted != before.VideoMuted)
+        {
+            foreach (var player in _playerWindows.Where(candidate => !candidate.IsClosingForCommand).ToArray())
+            {
+                player.ApplyVolumeFromCommand(after.VideoVolume, after.VideoMuted, persist: false);
+            }
+        }
+
         if (after.AudioChannelMode != before.AudioChannelMode)
         {
             _standardAudioPlayback.AudioChannelMode = after.AudioChannelMode;
@@ -79,9 +124,42 @@ public partial class MainWindow
             await ApplyPreviewPreferenceAsync();
         }
 
-        await SetViewModeAsync(target.ViewMode);
-        await SetPlayerTopmostAsync(target.PlayerWindowTopmost);
-        await SetKeepPlayerControlsVisibleAsync(target.KeepPlayerControlsVisible);
+        if (applyWindowModeWithoutPersisting)
+        {
+            if (after.ViewMode != before.ViewMode)
+            {
+                IsGridMode = after.ViewMode == CatalogViewMode.Grid;
+                UpdateViewModeControls();
+                UpdatePinnedSectionLayout();
+                _catalogColumns = 0;
+                UpdateCatalogColumns();
+                if (IsGridMode)
+                {
+                    await StartPreviewsAsync();
+                }
+                else if (_previewCoordinator is not null)
+                {
+                    await _previewCoordinator.StopAsync();
+                }
+            }
+
+            if (after.PlayerWindowTopmost != before.PlayerWindowTopmost)
+            {
+                foreach (var window in _playerWindows)
+                {
+                    window.ApplyPlayerTopmost(after.PlayerWindowTopmost);
+                }
+            }
+
+            if (after.KeepPlayerControlsVisible != before.KeepPlayerControlsVisible)
+            {
+                foreach (var window in _playerWindows)
+                {
+                    window.ApplyControlsPin(after.KeepPlayerControlsVisible);
+                }
+            }
+        }
+
         return languageChanged;
     }
 }

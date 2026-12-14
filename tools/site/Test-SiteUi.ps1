@@ -1,14 +1,14 @@
 #requires -Version 7.0
 <#
 .SYNOPSIS
-  STRWIN-0334 / STRWIN-0350 (PAGE-STYLE 3.15 / Sza.UiKit.Web 0.1.0 / UI-SIZING 1.5 / BUTTONS 2.4): site UI conformance gate.
+  STRWIN-0334 / STRWIN-0350 / STRWIN-0389 (PAGE-STYLE 3.16 / Sza.UiKit.Web 0.1.0 / UI-SIZING 1.5 / BUTTONS 2.4): site UI conformance gate.
 
 .DESCRIPTION
   Verifies that docs/style.css, docs/assets/sza-kit.css, docs/help/sza-kit.css, the vendored
   Sza.UiKit.Web 0.1.0 library (docs/assets/uikit/* and docs/help/uikit/*) and the generated pages
-  under docs/ adopt PAGE-STYLE 3.15 (including the icon-only theme button and strict additive
-  stylesheet/classic-script order) and retire the legacy .button* / .theme-button /
-  pill / hover-lift / fixed-floor overrides.
+  under docs/ adopt PAGE-STYLE 3.16 (including the icon-only theme button, light-theme step numeral
+  contrast and strict additive stylesheet/classic-script order) and retire the legacy .button* /
+  .theme-button / pill / hover-lift / fixed-floor overrides.
 
   With -Rendered, launches headless Microsoft Edge or Google Chrome (when installed) over a local HTTP
   server against docs/ to check rendered geometry, contrast and overflow across 360 / 1920 / 2560 px
@@ -131,6 +131,9 @@ try {
         if ([regex]::IsMatch($styleText, $rule.Pattern, [System.Text.RegularExpressions.RegexOptions]::Singleline)) {
             Add-Failure "docs/style.css still contains $($rule.Name)."
         }
+    }
+    if (-not [regex]::IsMatch($styleText, 'html\[data-theme="light"\]\s+\.step::before\s*\{[^}]*color\s*:\s*var\(--accent-strong\)', [System.Text.RegularExpressions.RegexOptions]::Singleline)) {
+        Add-Failure 'docs/style.css must set light-theme .step::before color to var(--accent-strong) (PAGE-STYLE 3.16).'
     }
 
     # 3. Generated HTML checks across root pages and RTL samples.
@@ -367,7 +370,7 @@ try {
         exit 0
     }
 
-    Write-Host "site-ui: PASS (static, $($rootPages.Count) root pages + 4 locale pages, kit 3.15 + Sza.UiKit.Web 0.1.0 verified)"
+    Write-Host "site-ui: PASS (static, $($rootPages.Count) root pages + 4 locale pages, kit 3.16 + Sza.UiKit.Web 0.1.0 verified)"
     exit 0
 }
 catch {

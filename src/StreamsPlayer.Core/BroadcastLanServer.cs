@@ -44,15 +44,18 @@ public sealed class BroadcastLanServer : IAsyncDisposable
 
     private const int RequestHeadLimit = 8192;
     private static readonly TimeSpan RequestReadTimeout = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan TerminalChunkTimeout = TimeSpan.FromSeconds(1);
 
     private readonly BroadcastLanServerOptions _options;
     private readonly List<ClientSession> _clients = [];
     private readonly object _gate = new();
+    private readonly object _countEventGate = new();
     private readonly BroadcastAttemptDamper _damper;
     private readonly CancellationTokenSource _stopping = new();
     private TcpListener? _loopbackListener;
     private TcpListener? _lanListener;
     private int _lanClients;
+    private int _lastReportedLanClients;
     private volatile bool _stopped;
     private int _port;
 
@@ -94,6 +97,14 @@ public sealed class BroadcastLanServer : IAsyncDisposable
         _loopbackListener.Start(backlog: 8);
         _ = AcceptAsync(_loopbackListener, countsTowardCap: false);
         SetLanAddress(lanAddress);
+    }
+
+    internal void StartLoopbackCountedForTest(int port)
+    {
+        _port = port;
+        _loopbackListener = new TcpListener(IPAddress.Loopback, port);
+        _loopbackListener.Start(backlog: 8);
+        _ = AcceptAsync(_loopbackListener, countsTowardCap: true);
     }
 
     /// <summary>Changing the LAN opt-in closes LAN clients; loopback tunnels keep their independent connection.</summary>
@@ -236,6 +247,23 @@ public sealed class BroadcastLanServer : IAsyncDisposable
         exception is InvalidOperationException
             or SocketException { SocketErrorCode: SocketError.OperationAborted or SocketError.Interrupted };
 
+    private void NotifyLanListenerCount()
+    {
+        int count;
+        lock (_countEventGate)
+        {
+            count = Volatile.Read(ref _lanClients);
+            if (count == _lastReportedLanClients)
+            {
+                return;
+            }
+
+            _lastReportedLanClients = count;
+        }
+
+        LanListenerCountChanged?.Invoke(count);
+    }
+
     private async Task ObserveAsync(ClientSession session)
     {
         try
@@ -247,14 +275,20 @@ public sealed class BroadcastLanServer : IAsyncDisposable
             // A listener's socket failing is its own end; the broadcast keeps serving the others.
         }
 
+        var notifyCount = false;
         lock (_gate)
         {
             _clients.Remove(session);
             if (session.CountsTowardCap && session.Live)
             {
                 _lanClients--;
-                LanListenerCountChanged?.Invoke(_lanClients);
+                notifyCount = true;
             }
+        }
+
+        if (notifyCount)
+        {
+            NotifyLanListenerCount();
         }
 
         session.Tcp.Dispose();
@@ -262,7 +296,8 @@ public sealed class BroadcastLanServer : IAsyncDisposable
 
     private async Task ServeAsync(ClientSession session)
     {
-        using var timeout = new CancellationTokenSource(RequestReadTimeout);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_stopping.Token);
+        timeout.CancelAfter(RequestReadTimeout);
         var request = await ReadRequestHeadAsync(session.Tcp, timeout.Token).ConfigureAwait(false);
         var (admitted, grant) = await AdmitAsync(session, request).ConfigureAwait(false);
         if (!admitted)
@@ -277,23 +312,38 @@ public sealed class BroadcastLanServer : IAsyncDisposable
             return;
         }
 
-        if (session.CountsTowardCap && _options.MaxListeners > 0 && Volatile.Read(ref _lanClients) >= _options.MaxListeners)
-        {
-            await WriteSimpleResponseAsync(session.Tcp, "503 Service Unavailable", close: true, timeout.Token).ConfigureAwait(false);
-            return;
-        }
-
-        // Admitted and made live under one lock: a pair swap that lands between the check above and here is seen by
-        // this test, and one that lands after is seen by CloseListenersNoLongerAdmitted, which scans the same lock.
+        // Admitted, cap-checked, made live and counted under one lock: a pair swap or cap boundary cannot race
+        // between separate checks, and events fire only after the lock is released.
+        bool stopped;
         bool stillAdmitted;
+        var capExceeded = false;
+        var counted = false;
         lock (_gate)
         {
-            stillAdmitted = IsAdmitted(grant);
+            stopped = _stopped;
+            stillAdmitted = !stopped && IsAdmitted(grant);
             if (stillAdmitted)
             {
-                session.Grant = grant;
-                session.Live = true;
+                if (session.CountsTowardCap && _options.MaxListeners > 0 && _lanClients >= _options.MaxListeners)
+                {
+                    capExceeded = true;
+                }
+                else
+                {
+                    session.Grant = grant;
+                    session.Live = true;
+                    if (session.CountsTowardCap)
+                    {
+                        _lanClients++;
+                        counted = true;
+                    }
+                }
             }
+        }
+
+        if (stopped)
+        {
+            return;
         }
 
         if (!stillAdmitted)
@@ -302,17 +352,18 @@ public sealed class BroadcastLanServer : IAsyncDisposable
             return;
         }
 
-        ListenerAdmitted?.Invoke();
-
-        if (session.CountsTowardCap)
+        if (capExceeded)
         {
-            lock (_gate)
-            {
-                _lanClients++;
-            }
-
-            LanListenerCountChanged?.Invoke(Volatile.Read(ref _lanClients));
+            await WriteSimpleResponseAsync(session.Tcp, "503 Service Unavailable", close: true, timeout.Token).ConfigureAwait(false);
+            return;
         }
+
+        if (counted)
+        {
+            NotifyLanListenerCount();
+        }
+
+        ListenerAdmitted?.Invoke();
         var head = new StringBuilder()
             .Append("HTTP/1.1 200 OK\r\n")
             .Append("Content-Type: ").Append(_options.ContentType).Append("\r\n")
@@ -357,9 +408,10 @@ public sealed class BroadcastLanServer : IAsyncDisposable
         // failure that may reach the stop path.
         try
         {
-            await stream.WriteAsync(new byte[] { 48, 13, 10, 13, 10 }, CancellationToken.None).ConfigureAwait(false);
+            using var terminal = new CancellationTokenSource(TerminalChunkTimeout);
+            await stream.WriteAsync(new byte[] { 48, 13, 10, 13, 10 }, terminal.Token).ConfigureAwait(false);
         }
-        catch (Exception exception) when (exception is IOException or SocketException or ObjectDisposedException)
+        catch (Exception exception) when (exception is IOException or SocketException or ObjectDisposedException or OperationCanceledException)
         {
         }
     }
@@ -403,9 +455,10 @@ public sealed class BroadcastLanServer : IAsyncDisposable
     }
 
     /// <summary>The same 401 for every refusal: both challenges, no body, and the connection closed.</summary>
-    private static async Task RefuseAsync(ClientSession session, AuthResult challenge)
+    private async Task RefuseAsync(ClientSession session, AuthResult challenge)
     {
-        using var write = new CancellationTokenSource(RequestReadTimeout);
+        using var write = CancellationTokenSource.CreateLinkedTokenSource(_stopping.Token);
+        write.CancelAfter(RequestReadTimeout);
         await WriteSimpleResponseAsync(session.Tcp, "401 Unauthorized", close: true, write.Token, challenge.Challenge).ConfigureAwait(false);
     }
 
@@ -501,7 +554,7 @@ public sealed class BroadcastLanServer : IAsyncDisposable
         {
             await tcp.GetStream().WriteAsync(Encoding.UTF8.GetBytes(response), cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception exception) when (exception is IOException or SocketException or OperationCanceledException)
+        catch (Exception exception) when (exception is IOException or SocketException or ObjectDisposedException or OperationCanceledException)
         {
             // The listener's socket is gone; nothing more is owed to it.
         }

@@ -38,62 +38,63 @@ public partial class FirstRunCatalogWindow : Window
     public FirstRunCatalogWindow(bool bundledSnapshotAvailable)
     {
         _bundledSnapshotAvailable = bundledSnapshotAvailable;
-        InitializeComponent();
-        if (!bundledSnapshotAvailable)
-        {
-            BundledButton.Visibility = Visibility.Collapsed;
-        }
-
-        Loaded += (_, _) => InternetButton.Focus();
     }
 
     public new bool? ShowDialog()
     {
-        var answers = new List<DialogAnswer>
+        Choice = FirstRunCatalogChoice.Decline;
+        try
         {
-            new DialogAnswer("guide", LocalizationService.Get("Documentation"), AnswerRole.Other)
+            var answers = new List<DialogAnswer>
             {
-                Glyph = "nav.open-external",
-                OnPress = () => GuideHelp.Open(Owner, GuideSection.FirstRun)
-            },
-            new DialogAnswer("help", LocalizationService.Get("HelpName"), AnswerRole.Other)
-            {
-                Glyph = "app.help",
-                OnPress = () => HelpService.Open("first-run")
-            },
-            new DialogAnswer("skip", LocalizationService.Get("FirstRunSkip"), AnswerRole.Cancel)
-        };
+                new DialogAnswer("guide", LocalizationService.Get("Documentation"), AnswerRole.Other)
+                {
+                    Glyph = "nav.open-external",
+                    OnPress = () => GuideHelp.Open(Owner, GuideSection.FirstRun)
+                },
+                new DialogAnswer("help", LocalizationService.Get("HelpName"), AnswerRole.Other)
+                {
+                    Glyph = "app.help",
+                    OnPress = () => HelpService.Open("first-run")
+                },
+                new DialogAnswer("skip", LocalizationService.Get("FirstRunSkip"), AnswerRole.Cancel)
+            };
 
-        if (_bundledSnapshotAvailable)
-        {
-            answers.Add(new DialogAnswer("bundled", LocalizationService.Get("CatalogSnapshotUse"), AnswerRole.Apply));
+            if (_bundledSnapshotAvailable)
+            {
+                answers.Add(new DialogAnswer("bundled", LocalizationService.Get("CatalogSnapshotUse"), AnswerRole.Apply));
+            }
+
+            answers.Add(new DialogAnswer("internet", LocalizationService.Get("UpdateCatalogPlain"), AnswerRole.Affirmative)
+            {
+                IsDefault = true
+            });
+
+            var spec = new QuestionDialog(
+                "first-run",
+                LocalizationService.Get("FirstRunTitle"),
+                LocalizationService.Get("FirstRunIntro"))
+            {
+                Detail = LocalizationService.Get("FirstRunSkipTip"),
+                HelpSurface = "first-run",
+                Width = DialogWidth.Wide,
+                Answers = [.. answers]
+            };
+
+            var outcome = KitDialogHelper.ShowDialog(Owner, spec);
+            Choice = outcome.AnswerId switch
+            {
+                "internet" => FirstRunCatalogChoice.Internet,
+                "bundled" => FirstRunCatalogChoice.Bundled,
+                _ => FirstRunCatalogChoice.Decline
+            };
+
+            return Choice != FirstRunCatalogChoice.Decline;
         }
-
-        answers.Add(new DialogAnswer("internet", LocalizationService.Get("UpdateCatalogPlain"), AnswerRole.Affirmative)
+        finally
         {
-            IsDefault = true
-        });
-
-        var spec = new QuestionDialog(
-            "first-run",
-            LocalizationService.Get("FirstRunTitle"),
-            LocalizationService.Get("FirstRunIntro"))
-        {
-            Detail = LocalizationService.Get("FirstRunSkipTip"),
-            HelpSurface = "first-run",
-            Width = DialogWidth.Wide,
-            Answers = [.. answers]
-        };
-
-        var outcome = KitDialogHelper.ShowDialog(Owner, spec);
-        Choice = outcome.AnswerId switch
-        {
-            "internet" => FirstRunCatalogChoice.Internet,
-            "bundled" => FirstRunCatalogChoice.Bundled,
-            _ => FirstRunCatalogChoice.Decline
-        };
-
-        return Choice != FirstRunCatalogChoice.Decline;
+            Close();
+        }
     }
 
     private void Internet_Click(object sender, RoutedEventArgs e) => Answer(FirstRunCatalogChoice.Internet);

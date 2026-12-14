@@ -61,12 +61,10 @@ public partial class CollectionsWindow : Window
         Func<Guid, string, Task<bool>> rename,
         Func<Guid, Task> delete)
     {
-        InitializeComponent();
         _read = read;
         _create = create;
         _rename = rename;
         _delete = delete;
-        Reload();
     }
 
     public new bool? ShowDialog()
@@ -136,7 +134,7 @@ public partial class CollectionsWindow : Window
             return new CommandContext(keys, selected, session);
         }
 
-        var renameCommand = new KitCommand("rename", LocalizationService.Get("CollectionRename"), ctx =>
+        var renameCommand = new KitCommand("rename", LocalizationService.Get("CollectionRenameAction"), ctx =>
         {
             if (list is not null && ctx.SelectedKeys.Count == 1)
             {
@@ -146,7 +144,7 @@ public partial class CollectionsWindow : Window
             return Task.CompletedTask;
         })
         {
-            Glyph = "app.settings",
+            Glyph = "action.rename",
             Shortcut = "F2",
             NeedsSelection = true,
             SingleSelection = true,
@@ -223,7 +221,7 @@ public partial class CollectionsWindow : Window
                         }
                     }
                 },
-                new ListColumn<CollectionRowView>("count", LocalizationService.Get("FieldCollections"), row => row.CountText)
+                new ListColumn<CollectionRowView>("count", LocalizationService.Get("MainSectionHeader"), row => row.CountText)
                 {
                     MinWidth = 110,
                     Weight = 0.8

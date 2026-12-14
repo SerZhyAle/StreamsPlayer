@@ -131,6 +131,9 @@ STREAMS Player è un'app desktop indipendente per Windows dedicata alla radio vi
 @@what-p2
 L'idea è la calma: un lettore che resta un lettore. Il catalogo si aggiorna solo quando lo chiedi, i flussi aggiunti a mano e importati non vengono mai sovrascritti da un aggiornamento, e non esistono account obbligatori, pubblicità, analisi o servizi gestiti dall'autore. Sul tuo PC gira solo quello che hai avviato.
 
+@@demo-caption
+Breve demo senza audio: sfogliare il catalogo, ascoltare la radio, guardare un video in diretta e passare l'interfaccia a una lingua scritta da destra a sinistra.
+
 @@streams-note
 Il catalogo elenca flussi gestiti da altre persone - per chiedere la rimozione di uno di essi, scrivi a [[email]].
 
@@ -247,6 +250,12 @@ Una cronologia privata «Riprodotti di recente» dei tuoi ultimi 100 canali, con
 
 @@cap-yours-7
 Importa canali da un file M3U o da un URL di playlist, con un'anteprima prima che venga aggiunto qualcosa, ed esporta in M3U i tuoi canali o quelli fissati.
+
+@@guide-playlist-details
+In Libreria, nelle Impostazioni, importa un file M3U o un URL per conservare gruppi e ID della guida TV. L’anteprima conta questi campi e le intestazioni personalizzate, segnala quelle ignorate e permette di creare raccolte dai gruppi. Nell’editor del canale, apri Avanzate per modificare l’ID della guida TV, User-Agent o Referer. L’esportazione conserva gruppi e ID. Per includere le intestazioni scegli Includi intestazioni personalizzate dopo aver letto l’avviso sulla privacy.
+
+@@privacy-playlist-headers
+I valori personalizzati di User-Agent e Referer sono salvati su questo PC e inviati nelle richieste HTTP quando riproduci il flusso associato. Entrano nei file esportati solo se lo scegli dopo l’avviso sulla privacy.
 
 @@cap-yours-8
 Accedi a un server di scambio tutto tuo: la finestra «Le mie trasmissioni» elenca ciò che trasmettono i tuoi altri dispositivi, ogni trasmissione si riproduce in una finestra propria e «Controlla la connessione» indica il primo passaggio che fallisce. L'accesso Google per trovare le trasmissioni è facoltativo e i contenuti multimediali non passano mai da Drive.
@@ -626,6 +635,9 @@ Portfolio
 
 @@type-storage-cli
 Strumento da riga di comando per l'archiviazione su Windows
+
+@@type-survival-puzzle
+Rompicapo di sopravvivenza a turni
 
 @@type-tray-launcher
 Avvio dall'area di notifica per Windows

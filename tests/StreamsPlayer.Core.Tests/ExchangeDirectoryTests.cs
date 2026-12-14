@@ -300,6 +300,26 @@ public sealed class ExchangeDirectoryTests
         Assert.Equal("Watch", group.DeviceName);
         Assert.False(group.IsOnline);
         Assert.Equal("b2", Assert.Single(group.Broadcasts).Record.BroadcastId);
+        Assert.Equal("watch", Assert.Single(visible.Devices!).DeviceId);
+    }
+
+    [Fact]
+    public void TheOwnDeviceIsHiddenFromDevicesEvenWhenNotBroadcasting()
+    {
+        var json = """
+        {"schemaVersion":2,"type":"directory","revision":3,
+         "devices":[{"deviceId":"pc","deviceName":"Desk","presence":"online","capabilities":["command-v1"]},
+                    {"deviceId":"phone","deviceName":"Pixel 8","presence":"online","capabilities":["command-v1"]}],
+         "broadcasts":[]}
+        """;
+
+        var snapshot = new ExchangeDirectoryState().ApplyFull(Parse(json)).Snapshot;
+        var visible = ExchangeDirectoryState.HideOwnDevice(snapshot, "pc");
+
+        Assert.Empty(visible.Groups);
+        var device = Assert.Single(visible.Devices!);
+        Assert.Equal("phone", device.DeviceId);
+        Assert.True(device.TakesCommands);
     }
 
     [Fact]

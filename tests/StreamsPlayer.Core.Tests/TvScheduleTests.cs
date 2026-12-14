@@ -1,4 +1,6 @@
 using System.IO.Compression;
+using System.Net;
+using System.Net.Http;
 using System.Text;
 using StreamsPlayer.Core;
 
@@ -570,5 +572,166 @@ public sealed class TvScheduleTests
                 Directory.Delete(directory, recursive: true);
             }
         }
+    }
+
+    [Fact]
+    public void TryParseSources_ParsesUpToFiveDeduplicatesAndRejectsInvalidOrExcess()
+    {
+        var validText = """
+
+            https://one.test/a.xml
+            http://two.test/b.xml.gz
+            HTTPS://ONE.TEST/a.xml
+            https://three.test/c.xml
+            """;
+        Assert.True(TvScheduleService.TryParseSources(validText, out var parsed, out var error, out var invalid));
+        Assert.Equal(TvScheduleSourcesError.None, error);
+        Assert.Null(invalid);
+        Assert.Equal(3, parsed.Count);
+        Assert.Equal("https://one.test/a.xml", parsed[0].ToString());
+
+        Assert.False(TvScheduleService.TryParseSources("   \n  ", out _, out error, out _));
+        Assert.Equal(TvScheduleSourcesError.Empty, error);
+
+        Assert.False(TvScheduleService.TryParseSources("https://ok.test/a.xml\nftp://bad.test/b.xml", out _, out error, out invalid));
+        Assert.Equal(TvScheduleSourcesError.InvalidAddress, error);
+        Assert.Equal("ftp://bad.test/b.xml", invalid);
+
+        var sixLines = string.Join('\n', Enumerable.Range(1, TvScheduleLimits.MaximumSources + 1).Select(i => $"https://s{i}.test/g.xml"));
+        Assert.False(TvScheduleService.TryParseSources(sixLines, out _, out error, out _));
+        Assert.Equal(TvScheduleSourcesError.TooManySources, error);
+    }
+
+    [Fact]
+    public void TvScheduleMerger_MergesSourcesAndEarlierSourceWinsDuplicateSlot()
+    {
+        var first = new[]
+        {
+            new TvScheduleChannel("c1", ["First Name"], [
+                new TvProgramme(Now, Now.AddHours(1), "First Show"),
+                new TvProgramme(Now.AddHours(40), Now.AddHours(41), "Beyond 36h")
+            ])
+        };
+        var second = new[]
+        {
+            new TvScheduleChannel("c1", ["First Name", "Alt Name"], [
+                new TvProgramme(Now, Now.AddHours(1), "Duplicate Overridden"),
+                new TvProgramme(Now.AddHours(1), Now.AddHours(2), "Second Show")
+            ]),
+            new TvScheduleChannel("c2", ["Second Channel"], [
+                new TvProgramme(Now.AddHours(2), Now.AddHours(3), "Other Show")
+            ])
+        };
+
+        var merged = TvScheduleMerger.Merge([first, second], Now);
+
+        Assert.Equal(2, merged.Count);
+        var c1 = merged.Single(c => c.Id == "c1");
+        Assert.Equal(["First Name", "Alt Name"], c1.Names);
+        Assert.Equal(["First Show", "Second Show"], c1.Programmes.Select(p => p.Title));
+        Assert.Single(merged.Single(c => c.Id == "c2").Programmes);
+    }
+
+    [Fact]
+    public async Task DownloadManyAsync_MergesValidSourcesAndReportsPartialFailures()
+    {
+        var xmlA = $"""
+            <tv>
+              <channel id="a.tv"><display-name>Alpha</display-name></channel>
+              <programme start="{Now:yyyyMMddHHmmss} +0000" stop="{Now.AddHours(1):yyyyMMddHHmmss} +0000" channel="a.tv"><title>Show A</title></programme>
+            </tv>
+            """;
+        var xmlB = $"""
+            <tv>
+              <channel id="b.tv"><display-name>Beta</display-name></channel>
+              <programme start="{Now.AddHours(1):yyyyMMddHHmmss} +0000" stop="{Now.AddHours(2):yyyyMMddHHmmss} +0000" channel="b.tv"><title>Show B</title></programme>
+            </tv>
+            """;
+
+        using var handler = new StubHttpMessageHandler(uri => uri.Host switch
+        {
+            "a.test" => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(xmlA, Encoding.UTF8, "application/xml") },
+            "b.test" => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(xmlB, Encoding.UTF8, "application/xml") },
+            "bad.test" => new HttpResponseMessage(HttpStatusCode.InternalServerError),
+            _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("not xml", Encoding.UTF8, "text/plain") }
+        });
+        using var client = new HttpClient(handler);
+        var service = new TvScheduleService(client);
+
+        var bothOk = await service.DownloadManyAsync(
+            [new Uri("https://a.test/g.xml"), new Uri("https://b.test/g.xml")],
+            Now, progress: null, CancellationToken.None);
+        Assert.Equal(2, bothOk.LoadedSources.Count);
+        Assert.Empty(bothOk.Failures);
+        Assert.Equal(2, bothOk.Document.Channels.Count);
+        Assert.Equal(["https://a.test/g.xml", "https://b.test/g.xml"], bothOk.Document.EffectiveSourceUrls);
+
+        var partial = await service.DownloadManyAsync(
+            [new Uri("https://a.test/g.xml"), new Uri("https://bad.test/g.xml"), new Uri("https://broken.test/g.xml")],
+            Now, progress: null, CancellationToken.None);
+        Assert.Single(partial.LoadedSources);
+        Assert.Equal(2, partial.Failures.Count);
+        Assert.Single(partial.Document.Channels);
+        Assert.Equal("a.tv", partial.Document.Channels[0].Id);
+    }
+
+    [Fact]
+    public void TvScheduleIndex_MatchesByTvgIdAheadOfNameAndHonoursManualOverride()
+    {
+        var document = new TvScheduleDocument(
+            TvScheduleDocument.CurrentSchemaVersion,
+            "https://s.test/g.xml",
+            Now,
+            ParseSample());
+        var byGuideId = Channel("Completely Different Name") with { TvgId = "One.uk" };
+        var byCaseFoldedGuideId = Channel("Another Name") with { TvgId = "two.uk" };
+        var fallbackByName = Channel("Channel Two");
+        var manualNoneBeatsTvgId = Channel("Manual Override") with { TvgId = "One.uk" };
+        var radioWithTvgId = Channel("Radio One", MediaKind.Audio) with { TvgId = "One.uk" };
+
+        var index = TvScheduleIndex.Build(
+            document,
+            [new TvScheduleBinding(manualNoneBeatsTvgId.Url, null)],
+            [byGuideId, byCaseFoldedGuideId, fallbackByName, manualNoneBeatsTvgId, radioWithTvgId]);
+
+        Assert.Equal("One.uk", index.ChannelFor(byGuideId.Url)?.Id);
+        Assert.Equal("Two.uk", index.ChannelFor(byCaseFoldedGuideId.Url)?.Id);
+        Assert.Equal("Two.uk", index.ChannelFor(fallbackByName.Url)?.Id);
+        Assert.Null(index.ChannelFor(manualNoneBeatsTvgId.Url));
+        Assert.Null(index.ChannelFor(radioWithTvgId.Url));
+    }
+
+    [Fact]
+    public void TvGuideQueries_Builds36HourChronologicalListFiltersAndHandlesEmptySchedule()
+    {
+        var ch1 = Channel("Alpha TV") with { Pinned = true, TvgId = "One.uk" };
+        var ch2 = Channel("Beta TV") with { Pinned = true, TvgId = "Two.uk" };
+        var unpinned = Channel("Gamma TV") with { Pinned = false, TvgId = "One.uk" };
+        var document = new TvScheduleDocument(TvScheduleDocument.CurrentSchemaVersion, "https://s.test/g.xml", Now, ParseSample());
+        var index = TvScheduleIndex.Build(document, [], [ch1, ch2, unpinned]);
+
+        Assert.Equal(TvGuideScope.SelectedChannel, TvGuideQueries.DefaultScope(ch1));
+        Assert.Equal(TvGuideScope.PinnedChannels, TvGuideQueries.DefaultScope(null));
+
+        var selectedEntries = TvGuideQueries.BuildEntries(index, [ch1, ch2, unpinned], TvGuideScope.SelectedChannel, unpinned, null, Now);
+        Assert.Equal(["News", "Film"], selectedEntries.Select(e => e.Programme.Title));
+        Assert.True(selectedEntries[0].IsOnNow);
+        Assert.False(selectedEntries[1].IsOnNow);
+
+        var pinnedEntries = TvGuideQueries.BuildEntries(index, [ch1, ch2, unpinned], TvGuideScope.PinnedChannels, ch1, null, Now);
+        Assert.Equal(["Open", "News", "After", "Film"], pinnedEntries.Select(e => e.Programme.Title));
+
+        var filtered = TvGuideQueries.BuildEntries(index, [ch1, ch2, unpinned], TvGuideScope.PinnedChannels, ch1, "film", Now);
+        var match = Assert.Single(filtered);
+        Assert.Equal("Film", match.Programme.Title);
+        Assert.Equal(ch1.Id, match.Channel.Id);
+
+        Assert.Empty(TvGuideQueries.BuildEntries(TvScheduleIndex.Empty, [ch1], TvGuideScope.SelectedChannel, ch1, null, Now));
+    }
+
+    private sealed class StubHttpMessageHandler(Func<Uri, HttpResponseMessage> respond) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(respond(request.RequestUri!));
     }
 }

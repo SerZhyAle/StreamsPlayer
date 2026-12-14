@@ -17,6 +17,12 @@ public partial class MainWindow
 
     internal Task ExternalControlPlacementWrite => _externalControlWrite;
 
+    /// <summary>
+    /// STRWIN-0371 (<c>REMOTE-CONTROL</c> 0.21 / <c>WINDOW.md</c> section 2 item 9): opens or brings forward
+    /// the External control window for local <c>show --page external-control</c>, changing no setting.
+    /// </summary>
+    internal Task OpenExternalControlForCommandAsync() => OpenExternalControlAsync(showControllers: false);
+
     internal void RequestExternalControlAfterSettings(Window settings, bool showControllers)
     {
         _externalControlAfterSettings = showControllers;
@@ -46,14 +52,17 @@ public partial class MainWindow
         {
             await _externalControlWrite;
             var state = await _externalControlState.LoadAsync();
-            if (!IsVisible || Dispatcher.HasShutdownStarted)
+            if (_shuttingDown || Dispatcher.HasShutdownStarted)
             {
                 return;
             }
 
             var initialView = _showExternalControllers ? 1 : state.LastPageIndex;
             var rememberedDevice = state.Viewports.TryGetValue("c1-device", out var viewport) ? viewport.GroupId : null;
-            var window = new ExternalControlWindow(this, target, state.Window, initialView, rememberedDevice);
+            var window = new ExternalControlWindow(
+                this, target, state.Window, initialView, rememberedDevice,
+                owner: IsVisible ? this : null,
+                placementReference: DialogOwner);
             _externalControlWindow = window;
             void SavePlacement(object? sender, CancelEventArgs e)
             {
@@ -180,8 +189,20 @@ public partial class MainWindow
     /// </summary>
     internal async Task OfferNewDeviceRemoteOptInAsync(ExchangeDeviceRecord device)
     {
-        if (_shuttingDown || !IsVisible || Dispatcher.HasShutdownStarted)
+        if (_shuttingDown || Dispatcher.HasShutdownStarted)
         {
+            return;
+        }
+
+        if (IsCompact)
+        {
+            await WhenCatalogShownAsync(() => OfferNewDeviceRemoteOptInAsync(device));
+            return;
+        }
+
+        if (!IsVisible)
+        {
+            ((App)Application.Current).RemoteTarget?.ReleaseNewDeviceOffer(device.DeviceId);
             return;
         }
 
@@ -195,7 +216,7 @@ public partial class MainWindow
         try
         {
             await ShowSingleNewDeviceOfferAsync(device);
-            while (_pendingNewDeviceOffers.Count > 0 && !_shuttingDown && IsVisible && !Dispatcher.HasShutdownStarted)
+            while (_pendingNewDeviceOffers.Count > 0 && !_shuttingDown && !IsCompact && IsVisible && !Dispatcher.HasShutdownStarted)
             {
                 await ShowSingleNewDeviceOfferAsync(_pendingNewDeviceOffers.Dequeue());
             }
@@ -203,6 +224,7 @@ public partial class MainWindow
         finally
         {
             _optInPromptOpen = false;
+            DrainPendingNewDeviceOffers();
         }
     }
 
@@ -248,10 +270,27 @@ public partial class MainWindow
 
     private void DrainPendingNewDeviceOffers()
     {
-        if (_pendingNewDeviceOffers.Count > 0 && !_shuttingDown && IsVisible && !Dispatcher.HasShutdownStarted)
+        if (_pendingNewDeviceOffers.Count == 0 || _shuttingDown || Dispatcher.HasShutdownStarted)
         {
-            var next = _pendingNewDeviceOffers.Dequeue();
-            _ = OfferNewDeviceRemoteOptInAsync(next);
+            return;
         }
+
+        if (IsCompact)
+        {
+            _ = WhenCatalogShownAsync(() =>
+            {
+                DrainPendingNewDeviceOffers();
+                return Task.CompletedTask;
+            });
+            return;
+        }
+
+        if (!IsVisible)
+        {
+            return;
+        }
+
+        var next = _pendingNewDeviceOffers.Dequeue();
+        HandlerBoundary.Run(nameof(OfferNewDeviceRemoteOptInAsync), () => OfferNewDeviceRemoteOptInAsync(next));
     }
 }

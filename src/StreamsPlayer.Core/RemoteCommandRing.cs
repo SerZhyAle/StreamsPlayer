@@ -9,15 +9,28 @@ public static class RemoteCommandWindow
     public static TimeSpan Allowance { get; } = TimeSpan.FromSeconds(ClockAllowance);
 
     /// <summary>The moment from which the time check refuses the request anyway, and until which the ring keeps it.</summary>
-    public static DateTimeOffset KeepUntil(DateTimeOffset issuedAt, int ttlSeconds) =>
-        issuedAt + TimeSpan.FromSeconds(ttlSeconds) + Allowance;
+    public static DateTimeOffset KeepUntil(DateTimeOffset issuedAt, int ttlSeconds)
+    {
+        var utcIssuedAt = issuedAt.ToUniversalTime();
+        var span = TimeSpan.FromSeconds(Math.Max(0, ttlSeconds)) + Allowance;
+        return utcIssuedAt >= DateTimeOffset.MaxValue - span
+            ? DateTimeOffset.MaxValue
+            : utcIssuedAt + span;
+    }
 
     /// <summary>
     /// <c>expired</c>: <c>issuedAt + ttlSeconds + 300 s</c> is earlier than <paramref name="now"/>, or <c>issuedAt</c> is more
     /// than 300 s ahead of it. A request that waited behind a question is judged when its turn comes.
     /// </summary>
-    public static bool IsExpired(DateTimeOffset issuedAt, int ttlSeconds, DateTimeOffset now) =>
-        KeepUntil(issuedAt, ttlSeconds) < now || issuedAt > now + Allowance;
+    public static bool IsExpired(DateTimeOffset issuedAt, int ttlSeconds, DateTimeOffset now)
+    {
+        var utcIssuedAt = issuedAt.ToUniversalTime();
+        var utcNow = now.ToUniversalTime();
+        var span = TimeSpan.FromSeconds(Math.Max(0, ttlSeconds)) + Allowance;
+        var pastWindow = utcIssuedAt < DateTimeOffset.MaxValue - span && utcIssuedAt + span < utcNow;
+        var tooFarAhead = utcNow < DateTimeOffset.MaxValue - Allowance && utcIssuedAt > utcNow + Allowance;
+        return pastWindow || tooFarAhead;
+    }
 }
 
 /// <summary>One handled request in the ring: who asked, its id, how long it is kept, and the answer bytes given.</summary>

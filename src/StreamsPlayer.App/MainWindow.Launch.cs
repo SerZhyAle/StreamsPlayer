@@ -168,14 +168,23 @@ public partial class MainWindow
             return ForegroundActivation.Bring(panel);
         }
 
-        if (!IsVisible)
+        if (_hiddenToTray)
         {
-            Show();
+            RestoreFromTray();
         }
-
-        if (WindowState == WindowState.Minimized)
+        else
         {
-            SystemCommands.RestoreWindow(this);
+            if (!IsVisible)
+            {
+                Show();
+            }
+
+            if (WindowState == WindowState.Minimized)
+            {
+                SystemCommands.RestoreWindow(this);
+            }
+
+            EnsureCatalogOnActiveDisplay();
         }
 
         Activate();
@@ -225,9 +234,9 @@ public partial class MainWindow
         }
 
         var displayTitle = StreamTitleFormatter.Display(channel.Title);
-        if (IsCompact)
+        if (IsCatalogHidden)
         {
-            // SP-0080: see IsCompact - a modal owned by the hidden catalog would sit under the panel.
+            // SP-0080 / STRWIN-0398: a modal owned by a hidden catalog would sit under the panel or interrupt other work.
             SetStatus("PlaybackAddressNotLaunchable", displayTitle);
             return true;
         }

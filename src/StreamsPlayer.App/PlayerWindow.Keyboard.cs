@@ -64,6 +64,15 @@ public partial class PlayerWindow
                 ControlPanel.UpdateLayout();
                 OpenAudioTrackMenu();
                 break;
+            case PlayerKeyCommand.CycleAspectRatio:
+                CycleAspectRatio();
+                break;
+            case PlayerKeyCommand.ToggleDeinterlace:
+                ToggleDeinterlace();
+                break;
+            case PlayerKeyCommand.ToggleStreamStats:
+                ToggleStreamStats();
+                break;
             default:
                 return false;
         }
@@ -99,6 +108,9 @@ public partial class PlayerWindow
         Key.M => PlayerKey.M,
         Key.A => PlayerKey.A,
         Key.R => PlayerKey.R,
+        Key.V => PlayerKey.V,
+        Key.D => PlayerKey.D,
+        Key.I => PlayerKey.I,
         Key.Up => PlayerKey.Up,
         Key.Down => PlayerKey.Down,
         Key.Escape => PlayerKey.Escape,

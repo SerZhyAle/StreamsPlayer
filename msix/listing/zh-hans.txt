@@ -59,4 +59,4 @@ Google 登录为可选功能，仅请求 drive.appdata 权限。Google 通过 ac
 收听运行 Fast Media Sorter & Organizer for Android 的手机或手表发出的音频和视频直播，并通过您的网络或交换服务器广播此电脑的屏幕、摄像头、麦克风或声音
 
 @@Feature13
-您自己的频道收藏集、私人收听历史，以及 M3U 播放列表的导入和导出
+您自己的频道收藏集、私人收听历史，以及 M3U 播放列表的导入和导出，保留分组和节目指南 ID

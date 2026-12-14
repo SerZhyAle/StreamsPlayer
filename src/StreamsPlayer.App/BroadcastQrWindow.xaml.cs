@@ -20,30 +20,27 @@ public partial class BroadcastQrWindow : Window
     public BroadcastQrWindow(string descriptorJson)
     {
         _descriptorJson = descriptorJson;
-        InitializeComponent();
-        var modules = BroadcastQrCode.Modules(FastMediaSorterBroadcastShare.BarcodeText(descriptorJson));
-        if (modules is null)
-        {
-            QrImage.Visibility = Visibility.Collapsed;
-            TooLongText.Visibility = Visibility.Visible;
-            return;
-        }
-
-        QrImage.Source = BroadcastQrCode.Picture(modules, ModuleScale);
     }
 
     public new bool? ShowDialog()
     {
-        KitDialogHelper.ShowModalCanvas(
-            Owner,
-            "broadcast-qr",
-            LocalizationService.Get("BroadcastQrTitle"),
-            defaultWidth: 420,
-            defaultHeight: 490,
-            minWidth: 380,
-            minHeight: 420,
-            createBody: BuildKitBody);
-        return false;
+        try
+        {
+            KitDialogHelper.ShowModalCanvas(
+                Owner,
+                "broadcast-qr",
+                LocalizationService.Get("BroadcastQrTitle"),
+                defaultWidth: 420,
+                defaultHeight: 490,
+                minWidth: 380,
+                minHeight: 420,
+                createBody: BuildKitBody);
+            return false;
+        }
+        finally
+        {
+            Close();
+        }
     }
 
     private FrameworkElement BuildKitBody(IPageSession session)

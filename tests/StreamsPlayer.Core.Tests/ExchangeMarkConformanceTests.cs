@@ -115,7 +115,7 @@ public sealed class ExchangeMarkConformanceTests
         // R7 (message boxes), R8, R9, R12, R16, R17 and R19 carry none, so no other source may mention the control.
         var expected = new[]
         {
-            "BroadcastsWindow.xaml", "ExchangeMarkIcon.cs", "ExchangePasswordWindow.xaml", "KitSettingsExchangePage.Groups.cs", "KitSettingsExchangePage.cs"
+            "BroadcastsWindow.xaml", "ExchangeMarkIcon.cs", "ExchangePasswordWindow.xaml", "ExchangePasswordWindow.xaml.cs", "KitSettingsExchangePage.Groups.cs", "KitSettingsExchangePage.cs"
         };
         var holders = Directory.GetFiles(AppSourceFile.Directory)
             .Where(path => path.EndsWith(".cs", StringComparison.Ordinal) || path.EndsWith(".xaml", StringComparison.Ordinal))

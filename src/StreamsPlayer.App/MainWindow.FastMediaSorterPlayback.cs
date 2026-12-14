@@ -56,7 +56,7 @@ public partial class MainWindow
         bool reconnecting,
         CancellationToken cancellationToken)
     {
-        var volume = _pendingAudioVolume ?? (_stateCommitter?.Requested ?? _state).AudioVolume;
+        var volume = EffectiveAudioVolume(_pendingAudioVolume ?? (_stateCommitter?.Requested ?? _state).AudioVolume);
         var result = await playback.OpenAsync(channel, volume, _playingBroadcastCredentials, cancellationToken, leg, reconnecting);
         if (!IsCurrentFastMediaSorterPlayback(playback, generation, channel) || result.Cancelled || result.Started)
         {

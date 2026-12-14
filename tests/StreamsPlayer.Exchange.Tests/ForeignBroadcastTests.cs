@@ -259,6 +259,42 @@ public sealed class ForeignBroadcastTests
         finally { Directory.Delete(directory, recursive: true); }
     }
 
+    [Fact]
+    public void BroadcastPasswordStoreDeleteManyAndClearPruneStoredEntriesAndRecoverOversizedFiles()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "StreamsPlayer-STRWIN0386-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var store = new ExchangeBroadcastPasswordStore(directory);
+            var passwordFile = Path.Combine(directory, "broadcast-passwords.bin");
+            var id1 = Guid.NewGuid();
+            var id2 = Guid.NewGuid();
+            var id3 = Guid.NewGuid();
+
+            store.Save(id1, "pw-1");
+            store.Save(id2, "pw-2");
+            store.Save(id3, "pw-3");
+
+            store.DeleteMany([id1, id3]);
+            Assert.Null(store.Load(id1));
+            Assert.Equal("pw-2", store.Load(id2));
+            Assert.Null(store.Load(id3));
+            Assert.True(File.Exists(passwordFile));
+
+            store.DeleteMany([id2]);
+            Assert.False(File.Exists(passwordFile));
+
+            // Clear removes even an oversized file that ReadEntries refuses to parse.
+            File.WriteAllBytes(passwordFile, new byte[70000]);
+            Assert.Throws<IOException>(() => store.Load(id1));
+            store.Clear();
+            Assert.False(File.Exists(passwordFile));
+            Assert.Null(store.Load(id1));
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
     /// <summary>Requirement 5 beside requirement 7: the pair a foreign relay demanded is in no log and no bundle.</summary>
     [Fact]
     public async Task AProtectedRelayPasswordReachesNoLogAndNoDiagnosticBundle()

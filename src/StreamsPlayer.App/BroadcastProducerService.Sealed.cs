@@ -197,15 +197,26 @@ internal sealed partial class BroadcastProducerService
     /// </summary>
     private async Task ReplaceUploadAsync(BroadcastRunningSource state, bool rotateEpoch = true)
     {
-        var oldChunks = state.UploadChunks;
-        var oldRetire = state.UploadRetire;
-        // S13: a broadcast that is being torn down gets no replacement upload; it would read a sealer that is zeroed or already gone.
-        if (oldChunks is null || !IsRunning(state))
+        if (!IsRunning(state))
         {
             return;
         }
 
-        state.UploadChunks = null;
+        Channel<BroadcastMediaChunk>? oldChunks;
+        CancellationTokenSource? oldRetire;
+        lock (state.UploadGate)
+        {
+            oldChunks = state.UploadChunks;
+            oldRetire = state.UploadRetire;
+            // S13: a broadcast that is being torn down gets no replacement upload; it would read a sealer that is zeroed or already gone.
+            if (oldChunks is null)
+            {
+                return;
+            }
+
+            state.UploadChunks = null;
+        }
+
         if (rotateEpoch)
         {
             state.Sealing?.Sealer.Relay.NewEpoch();
@@ -264,20 +275,29 @@ internal sealed partial class BroadcastProducerService
     internal async Task WithdrawLinkAsync(BroadcastSource source)
     {
         BroadcastRunningSource? state;
+        BroadcastSealing? sealing;
         lock (_gate)
         {
-            if (!_running.TryGetValue(source, out state) || state.Sealing is null)
+            if (!_running.TryGetValue(source, out state) || (sealing = state.Sealing) is null)
             {
                 return;
             }
         }
 
-        var sealing = state.Sealing;
         await sealing.Gate.WaitAsync().ConfigureAwait(false);
         try
         {
+            if (!IsRunning(state))
+            {
+                return;
+            }
+
             sealing.Sealer.WithdrawLink();
             await ReplaceUploadAsync(state, rotateEpoch: false).ConfigureAwait(false);
+        }
+        catch (InvalidOperationException) when (!IsRunning(state))
+        {
+            // Teardown removed the source and disposed the sealer concurrently; nothing left to withdraw.
         }
         finally
         {

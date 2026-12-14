@@ -59,4 +59,4 @@ Record the live video or radio you are playing to a file, without interrupting p
 Play live audio and video from a phone or watch running Fast Media Sorter & Organizer for Android, and broadcast this PC's screen, camera, microphone or sound over your network or your exchange server
 
 @@Feature13
-Your own channel collections, a private listening history, and M3U playlist import and export
+Your own channel collections, a private listening history, and M3U playlist import and export with groups and TV guide IDs

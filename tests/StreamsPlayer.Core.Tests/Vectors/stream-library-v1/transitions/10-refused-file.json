@@ -1,0 +1,197 @@
+{
+  "id": "10-refused-file",
+  "summary": "Replace was wanted, the file is of a higher major: nothing changes.",
+  "mode": "refused",
+  "file": "files/20-higher-major.json",
+  "bank": [
+    {
+      "id": "30000000-0000-4000-8000-000000000001",
+      "url": "https://radio.example.org/jazz.mp3"
+    },
+    {
+      "id": "30000000-0000-4000-8000-000000000002",
+      "url": "https://radio.example.org/classic.mp3"
+    },
+    {
+      "id": "30000000-0000-4000-8000-000000000003",
+      "url": "https://radio.example.org/talk.mp3"
+    },
+    {
+      "id": "30000000-0000-4000-8000-000000000004",
+      "url": "https://tv.example.org/cinema.m3u8?key=public"
+    },
+    {
+      "id": "30000000-0000-4000-8000-000000000005",
+      "url": "https://radio.example.org/town.aac"
+    },
+    {
+      "id": "30000000-0000-4000-8000-000000000006",
+      "url": "https://radio.example.org/folk.mp3"
+    }
+  ],
+  "before": {
+    "channels": [
+      {
+        "id": "10000000-0000-4000-8000-000000000041",
+        "url": "http://stream.example.com/shared.mp3",
+        "title": "My own title",
+        "origin": "manual"
+      },
+      {
+        "id": "10000000-0000-4000-8000-000000000042",
+        "url": "https://local.example.com/only-here.mp3",
+        "title": "Only here",
+        "origin": "imported"
+      },
+      {
+        "id": "10000000-0000-4000-8000-000000000043",
+        "url": "http://192.0.2.10:8080/live-audio.aac",
+        "title": "Phone",
+        "origin": "imported",
+        "broadcast": {
+          "mode": "AUDIO_ONLY",
+          "sourceId": "example-device-1:microphone"
+        }
+      }
+    ],
+    "pins": [
+      {
+        "catalog": "https://radio.example.org/jazz.mp3"
+      },
+      {
+        "channel": "10000000-0000-4000-8000-000000000042"
+      },
+      {
+        "catalog": "https://radio.example.org/classic.mp3"
+      }
+    ],
+    "collections": [
+      {
+        "id": "20000000-0000-4000-8000-000000000011",
+        "name": "My name for it",
+        "members": [
+          {
+            "channel": "10000000-0000-4000-8000-000000000041"
+          },
+          {
+            "channel": "10000000-0000-4000-8000-000000000042"
+          }
+        ]
+      },
+      {
+        "id": "20000000-0000-4000-8000-000000000014",
+        "name": "Evening",
+        "members": [
+          {
+            "channel": "10000000-0000-4000-8000-000000000042"
+          }
+        ]
+      }
+    ],
+    "hidden": [
+      {
+        "catalog": "https://radio.example.org/talk.mp3"
+      }
+    ],
+    "schedulePairings": [
+      {
+        "channel": "10000000-0000-4000-8000-000000000041",
+        "scheduleChannelId": null
+      }
+    ],
+    "preferences": {
+      "appearance": {
+        "theme": "Dark",
+        "tileSize": "Medium"
+      },
+      "playback": {
+        "videoVolume": 40,
+        "audioVolume": 100
+      }
+    }
+  },
+  "after": {
+    "channels": [
+      {
+        "id": "10000000-0000-4000-8000-000000000041",
+        "url": "http://stream.example.com/shared.mp3",
+        "title": "My own title",
+        "origin": "manual"
+      },
+      {
+        "id": "10000000-0000-4000-8000-000000000042",
+        "url": "https://local.example.com/only-here.mp3",
+        "title": "Only here",
+        "origin": "imported"
+      },
+      {
+        "id": "10000000-0000-4000-8000-000000000043",
+        "url": "http://192.0.2.10:8080/live-audio.aac",
+        "title": "Phone",
+        "origin": "imported",
+        "broadcast": {
+          "mode": "AUDIO_ONLY",
+          "sourceId": "example-device-1:microphone"
+        }
+      }
+    ],
+    "pins": [
+      {
+        "catalog": "https://radio.example.org/jazz.mp3"
+      },
+      {
+        "channel": "10000000-0000-4000-8000-000000000042"
+      },
+      {
+        "catalog": "https://radio.example.org/classic.mp3"
+      }
+    ],
+    "collections": [
+      {
+        "id": "20000000-0000-4000-8000-000000000011",
+        "name": "My name for it",
+        "members": [
+          {
+            "channel": "10000000-0000-4000-8000-000000000041"
+          },
+          {
+            "channel": "10000000-0000-4000-8000-000000000042"
+          }
+        ]
+      },
+      {
+        "id": "20000000-0000-4000-8000-000000000014",
+        "name": "Evening",
+        "members": [
+          {
+            "channel": "10000000-0000-4000-8000-000000000042"
+          }
+        ]
+      }
+    ],
+    "hidden": [
+      {
+        "catalog": "https://radio.example.org/talk.mp3"
+      }
+    ],
+    "schedulePairings": [
+      {
+        "channel": "10000000-0000-4000-8000-000000000041",
+        "scheduleChannelId": null
+      }
+    ],
+    "preferences": {
+      "appearance": {
+        "theme": "Dark",
+        "tileSize": "Medium"
+      },
+      "playback": {
+        "videoVolume": 40,
+        "audioVolume": 100
+      }
+    }
+  },
+  "numbers": {},
+  "waiting": 0,
+  "mintedIds": []
+}

@@ -21,6 +21,9 @@ public static class SettingsUiStateSanitizer
                 ? []
                 : state.Viewports
                     .Where(entry => entry.Value is { GroupId.Length: > 0 })
-                    .ToDictionary(entry => entry.Key, entry => entry.Value)
+                    .ToDictionary(entry => entry.Key, entry => entry.Value),
+            TvScheduleAddressDraft = string.IsNullOrWhiteSpace(state.TvScheduleAddressDraft)
+                ? null
+                : state.TvScheduleAddressDraft.Trim()
         };
 }

@@ -127,6 +127,31 @@ public sealed class ChannelCollectionsTests
         Assert.Equal([ChannelC, ChannelA], members.Select(channel => channel.Id));
     }
 
+    [Fact]
+    public void AddPlaylistGroups_CreatesAndAppendsCollectionsCaseInsensitivelyWithoutDuplicates()
+    {
+        var existingChannel = Channel(ChannelA);
+        var collections = ChannelCollections.Create([], "News", NewsId)!;
+        collections = ChannelCollections.AddChannel(collections, NewsId, existingChannel.Id);
+
+        var importedA = existingChannel with { Category = "news" };
+        var importedB = Channel(ChannelB) with { Category = "  NEWS  " };
+        var importedLong = Channel(ChannelC) with
+        {
+            Category = "  Very\tLong   Category Name Exceeding Forty Characters  "
+        };
+        var importedUncategorized = Channel(Guid.NewGuid()) with { Category = "   " };
+
+        var updated = ChannelCollections.AddPlaylistGroups(
+            collections,
+            [importedA, importedB, importedA, importedLong, importedUncategorized]);
+
+        Assert.Equal(2, updated.Count);
+        Assert.Equal([ChannelA, ChannelB], updated[0].ChannelIds);
+        Assert.Equal(ChannelCollections.NormalizeName(importedLong.Category), updated[1].Name);
+        Assert.Equal([ChannelC], updated[1].ChannelIds);
+    }
+
     private static StreamChannel Channel(Guid id) => new()
     {
         Id = id,

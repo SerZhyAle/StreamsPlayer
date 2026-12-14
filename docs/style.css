@@ -1,4 +1,4 @@
-/* SP-0195 / STRWIN-0350: linked AFTER assets/sza-kit.css (PAGE-STYLE 3.15) and the additive Sza.UiKit.Web 0.1.0
+/* SP-0195 / STRWIN-0350 / STRWIN-0389: linked AFTER assets/sza-kit.css (PAGE-STYLE 3.16) and the additive Sza.UiKit.Web 0.1.0
    layer (assets/uikit/tokens.css, glyphs.css, sza-uikit.css). The base colour, type and radius tokens come from
    sza-kit.css and the component library tokens (--uk-*) come from uikit/tokens.css so kit revisions reach the site
    without a second edit. Theme hooks stay html[data-theme="dark"|"light"] (sza-theme never stores contrast) and
@@ -437,10 +437,17 @@ code {
   box-shadow: var(--glow);
 }
 
-.hero-shot img {
+.hero-shot img,
+.hero-shot video {
   display: block;
   width: 100%;
   height: auto;
+}
+
+.demo-shot figcaption {
+  padding: 0.6rem 0.9rem;
+  color: var(--muted);
+  font-size: 0.86rem;
 }
 
 .section {
@@ -1022,6 +1029,12 @@ code {
 html[data-theme="light"] .pill,
 html[data-theme="light"] .channel-mark {
   color: var(--gold-strong);
+}
+
+/* PAGE-STYLE 3.16 (STRWIN-0389): light --acc (#267a30) on --bg-3 (#e4ecdf) measures 4.44 : 1, below the
+   4.5 : 1 floor; --accent-strong (rgb(32, 102, 41), #206629) brings step numerals to 5.80 : 1 while dark stays --accent. */
+html[data-theme="light"] .step::before {
+  color: var(--accent-strong);
 }
 
 /* Reduced motion is the kit's own rule since the 2026-10-07 revision: it selects *, *::before and *::after

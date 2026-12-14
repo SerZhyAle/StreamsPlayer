@@ -100,6 +100,7 @@ public static class CatalogPurge
             state.Collections.Count > 0 ||
             state.ListeningHistory.Count > 0 ||
             state.HiddenCatalogUrls.Count > 0 ||
+            state.PinnedOrder is { Count: > 0 } ||
             state.AtlasFileName is not null ||
             state.SnapshotAtlasFileName is not null ||
             state.ImportedAtlasFileName is not null ||
@@ -128,6 +129,7 @@ public static class CatalogPurge
             Collections = [],
             ListeningHistory = [],
             HiddenCatalogUrls = [],
+            PinnedOrder = null,
             AtlasFileName = null,
             SnapshotAtlasFileName = null,
             ImportedAtlasFileName = null,

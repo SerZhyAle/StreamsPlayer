@@ -21,9 +21,42 @@ public sealed class M3uPlaylistVectorTests
     [InlineData("valid-extended-hls-entry.m3u8", "161fbae86acda2bbcdd0a8bc8d32ad6f184d65003cb6eb9dc27c780c94f9340e")]
     [InlineData("valid-extended.m3u8", "dea1d85abc6d34afc51d02d5d4772f2f572977c9014354f663eda61eba36ca15")]
     [InlineData("valid-playlist.sza-playlist.json", "96f8ba19cbde5348c1465b0cabaae531e41f1303b0fc784fcbd0a520ed5b4067")]
+    [InlineData("valid-rich-attributes-headers.m3u8", "7d00736901090d1e3be4ea22f1fd420e53e07f3cd35ca3f81c72a3b4efb4b142")]
     public void Vectors_HaveTheirRecordedHashes(string name, string sha256)
     {
         Assert.Equal(sha256, Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(VectorPath(name)))));
+    }
+
+    [Fact]
+    public void RichVector_ImportsSafeFieldsWithoutLeakingToTheNextEntry()
+    {
+        var preview = Import("valid-rich-attributes-headers.m3u8");
+
+        Assert.Equal(3, preview.NewCount);
+        Assert.Equal(1, preview.IgnoredHeaderCount);
+        Assert.Collection(preview.NewEntries,
+            news =>
+            {
+                Assert.Equal("World News HD", news.Title);
+                Assert.Equal("News, Live", news.Category);
+                Assert.Equal("news.hd.01", news.TvgId);
+                Assert.Equal(new StreamHttpHeaders("StreamsPlayerTest/1.0 (Desktop)",
+                    "https://portal.example.test/watch"), news.HttpHeaders);
+            },
+            jazz =>
+            {
+                Assert.Equal("Jazz Radio", jazz.Title);
+                Assert.Equal("Music", jazz.Category);
+                Assert.Equal("music.jazz", jazz.TvgId);
+                Assert.Equal(new StreamHttpHeaders(null, "https://music.example.test/player"), jazz.HttpHeaders);
+            },
+            plain =>
+            {
+                Assert.Equal("Plain Fallback Station", plain.Title);
+                Assert.Null(plain.Category);
+                Assert.Null(plain.TvgId);
+                Assert.Null(plain.HttpHeaders);
+            });
     }
 
     [Fact]

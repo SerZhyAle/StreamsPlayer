@@ -537,3 +537,71 @@ public static class CatalogFacetFolding
         }
     }
 }
+
+/// <summary>
+/// Per-catalog memoisation cache for <see cref="CatalogFacetFolding.CanonicalLanguagesForFilter"/>
+/// and <see cref="CatalogFacetFolding.CanonicalCountryForFilter"/> so repeated facet builds and
+/// debounced filter passes fold each distinct raw cell once per catalog version (STRWIN-0386 S13-4, S14-6).
+/// </summary>
+public sealed class CatalogFacetFoldCache
+{
+    private readonly Dictionary<string, IReadOnlyList<string>> _catalogLanguages = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, IReadOnlyList<string>> _userLanguages = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string?> _catalogCountries = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string?> _userCountries = new(StringComparer.Ordinal);
+
+    public int LanguageFoldCount { get; private set; }
+
+    public int CountryFoldCount { get; private set; }
+
+    public IReadOnlyList<string> Languages(string? raw, SourceOrigin origin)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return [];
+        }
+
+        var bucket = IsUserOrigin(origin) ? _userLanguages : _catalogLanguages;
+        if (bucket.TryGetValue(raw, out var cached))
+        {
+            return cached;
+        }
+
+        var folded = CatalogFacetFolding.CanonicalLanguagesForFilter(raw, origin);
+        bucket[raw] = folded;
+        LanguageFoldCount++;
+        return folded;
+    }
+
+    public string? Country(string? raw, SourceOrigin origin)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return null;
+        }
+
+        var bucket = IsUserOrigin(origin) ? _userCountries : _catalogCountries;
+        if (bucket.TryGetValue(raw, out var cached))
+        {
+            return cached;
+        }
+
+        var folded = CatalogFacetFolding.CanonicalCountryForFilter(raw, origin);
+        bucket[raw] = folded;
+        CountryFoldCount++;
+        return folded;
+    }
+
+    public void Clear()
+    {
+        _catalogLanguages.Clear();
+        _userLanguages.Clear();
+        _catalogCountries.Clear();
+        _userCountries.Clear();
+        LanguageFoldCount = 0;
+        CountryFoldCount = 0;
+    }
+
+    private static bool IsUserOrigin(SourceOrigin origin) =>
+        origin is SourceOrigin.Manual or SourceOrigin.Imported;
+}

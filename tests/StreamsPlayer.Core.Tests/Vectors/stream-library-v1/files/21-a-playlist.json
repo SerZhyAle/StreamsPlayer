@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "title": "My list",
+  "exportedAt": "2026-12-14T12:00:00Z",
+  "items": [
+    {
+      "title": "One",
+      "url": "https://radio.example.com/one.mp3"
+    }
+  ]
+}

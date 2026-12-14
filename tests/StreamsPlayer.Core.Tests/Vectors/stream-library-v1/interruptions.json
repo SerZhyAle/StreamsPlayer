@@ -1,0 +1,46 @@
+{
+  "summary": "Rule 28: the program stops right after the step; on the next start the recovery runs, is stopped once itself, and runs again. \"found\" is the state of the library and of the schedule pairings together.",
+  "stores": [
+    "library",
+    "schedule"
+  ],
+  "commitPoint": "commit-record-renamed",
+  "steps": [
+    {
+      "stopAfter": "nothing",
+      "found": "old"
+    },
+    {
+      "stopAfter": "library-staged",
+      "found": "old"
+    },
+    {
+      "stopAfter": "schedule-staged",
+      "found": "old"
+    },
+    {
+      "stopAfter": "staged-files-verified",
+      "found": "old"
+    },
+    {
+      "stopAfter": "commit-record-written-beside",
+      "found": "old"
+    },
+    {
+      "stopAfter": "commit-record-renamed",
+      "found": "new"
+    },
+    {
+      "stopAfter": "library-renamed",
+      "found": "new"
+    },
+    {
+      "stopAfter": "schedule-renamed",
+      "found": "new"
+    },
+    {
+      "stopAfter": "commit-record-deleted",
+      "found": "new"
+    }
+  ]
+}

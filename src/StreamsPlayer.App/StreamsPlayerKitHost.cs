@@ -108,6 +108,11 @@ internal sealed class StreamsPlayerKitHost : IKitHost, IKitPaletteBridge, IKitGl
 
     internal void NotifyPartsChanged() => PartsChanged?.Invoke(this, EventArgs.Empty);
 
+    internal string? LoadTvScheduleAddressDraft() => _settingsUiState.Value.LoadTvScheduleAddressDraft();
+
+    internal void SaveTvScheduleAddressDraft(string? address) =>
+        _settingsUiState.Value.SaveTvScheduleAddressDraft(address);
+
     public KitPalette Palette()
     {
         var current = ThemeService.CurrentColors;

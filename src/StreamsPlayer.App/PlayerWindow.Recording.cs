@@ -27,6 +27,7 @@ public partial class PlayerWindow
     private volatile VideoRecordingSession? _recordingSession;
     private bool _recordingBusy;
     private bool _recordingEnding;
+    private Task? _recordingEndTask;
     private bool _recordingResumePending;
     private int _recordingResumeFailures;
 
@@ -37,7 +38,9 @@ public partial class PlayerWindow
         ResumeFailed,
         Smoke,
         // SP-0178: the window closed with a session running - logged as such, not as a user stop.
-        WindowClosed
+        WindowClosed,
+        // STRWIN-0401: the sleep timer stopped playback while a recording was running.
+        SleepTimer
     }
 
     private void RecordButton_Click(object sender, RoutedEventArgs e) =>
@@ -338,26 +341,47 @@ public partial class PlayerWindow
         }
     }
 
+    /// <summary>STRWIN-0401: the sleep timer stopped playback; finish any active recording cleanly.</summary>
+    private void EndRecordingAfterSleepTimer(Task engineStopped)
+    {
+        if (_recordingSession is not null)
+        {
+            HandlerBoundary.Run(nameof(EndRecordingAfterSleepTimer), () => EndRecordingSessionAsync(RecordingEnd.SleepTimer, engineStopped));
+        }
+    }
+
     /// <summary>
     /// Ends the recording: the last segment is handed over (by <paramref name="engineStopped"/> when the engine is
     /// stopping anyway, otherwise by asking it), every segment is finished, and one notice reports them all. Returns what
     /// became of every segment - the <c>record stop</c> command (SP-0273) answers with it - or <see langword="null"/> when no
     /// recording was ended by this call.
     /// </summary>
-    private async Task<IReadOnlyList<SegmentResult>?> EndRecordingSessionAsync(RecordingEnd why, Task? engineStopped = null)
+    private Task<IReadOnlyList<SegmentResult>?> EndRecordingSessionAsync(RecordingEnd why, Task? engineStopped = null)
     {
         if (_recordingSession is not { } session || _recordingEnding)
         {
-            return null;
+            return Task.FromResult<IReadOnlyList<SegmentResult>?>(null);
         }
 
         if (_recordingBusy && engineStopped is null)
         {
-            return null; // a start or resume is waiting on the engine; the press after it lands is the one that counts
+            return Task.FromResult<IReadOnlyList<SegmentResult>?>(null); // a start or resume is waiting on the engine; the press after it lands is the one that counts
         }
 
         _recordingEnding = true;
         _recordingBusy = true;
+        var task = RunEndRecordingSessionAsync(session, why, engineStopped);
+        if (!task.IsCompleted)
+        {
+            _recordingEndTask = task;
+        }
+
+        return task;
+    }
+
+    private async Task<IReadOnlyList<SegmentResult>?> RunEndRecordingSessionAsync(
+        VideoRecordingSession session, RecordingEnd why, Task? engineStopped)
+    {
         UpdateRecordingUi();
         if (!_closing && why != RecordingEnd.Smoke)
         {
@@ -395,6 +419,7 @@ public partial class PlayerWindow
             _recordingSession = null;
             _recordingEnding = false;
             _recordingBusy = false;
+            _recordingEndTask = null;
             _recordingResumePending = false;
             if (!_closing)
             {
@@ -421,9 +446,12 @@ public partial class PlayerWindow
 
         if (_recordingEnding)
         {
-            // An end is already finishing this session (a user stop taken by the close); join it so the quit
-            // path waits for its move too. The join only waits - the in-flight end does the reporting.
-            CloseRecordingFinish = session.CompleteAsync();
+            // STRWIN-0387 (S12-2): an end is already finishing this session (a user stop overtaken by the close).
+            // Wait for both that in-flight end and the engine teardown before joining the session, so a segment
+            // still arriving from StopRecordingAsync or teardown is not missed by MainWindow's close-work wait.
+            // The in-flight end still owns logging and reporting.
+            var inFlight = _recordingEndTask;
+            CloseRecordingFinish = JoinInFlightEndAsync(inFlight, engineReleased, session);
             return;
         }
 
@@ -437,6 +465,24 @@ public partial class PlayerWindow
                 await engineReleased.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
                 var results = await session.CompleteAsync().ConfigureAwait(false);
                 LogRecordingSession(session, results, RecordingEnd.WindowClosed);
+            }
+            catch (Exception exception)
+            {
+                _log.Event("RECORD SESSION", "state=close_failed", $"err={exception.Message}");
+            }
+        }
+
+        async Task JoinInFlightEndAsync(Task? inFlight, Task released, VideoRecordingSession activeSession)
+        {
+            try
+            {
+                if (inFlight is not null)
+                {
+                    await inFlight.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                }
+
+                await released.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                await activeSession.CompleteAsync().ConfigureAwait(false);
             }
             catch (Exception exception)
             {
@@ -474,7 +520,7 @@ public partial class PlayerWindow
                 1 => LocalizationService.Format("RecordSaved", Path.GetFileName(saved[0].Path)),
                 _ => LocalizationService.Format("RecordSavedParts", saved.Count, Path.GetDirectoryName(saved[0].Path))
             };
-        return why is RecordingEnd.PlaybackFailed or RecordingEnd.ResumeFailed
+        return why is RecordingEnd.PlaybackFailed or RecordingEnd.ResumeFailed or RecordingEnd.SleepTimer
             ? LocalizationService.Format("RecordEnded", body)
             : body;
     }

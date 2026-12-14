@@ -33,6 +33,7 @@ public partial class MainWindow
     private bool _tvScheduleRunningOutShown;
     // SP-0171: the rows that show a "now" line. The tick walks this set, not _rowCache.
     private readonly TvScheduleLines<ChannelRow> _tvScheduleLines = new();
+    private TvGuideWindow? _tvGuideWindow;
 
     /// <summary>The current schedule, for the Tools window's status line.</summary>
     internal TvScheduleIndex TvSchedule => _tvSchedule;
@@ -60,14 +61,17 @@ public partial class MainWindow
         {
             _tvScheduleTimer ??= CreateTvScheduleTimer();
             _tvScheduleTimer.Start();
+            TvGuideButton.Visibility = Visibility.Visible;
         }
         else
         {
             _tvScheduleTimer?.Stop();
+            TvGuideButton.Visibility = Visibility.Collapsed;
         }
 
         ReconcileTvScheduleLines();
         SuggestTvScheduleUpdate();
+        _tvGuideWindow?.RefreshView();
     }
 
     private DispatcherTimer CreateTvScheduleTimer()
@@ -129,24 +133,35 @@ public partial class MainWindow
         }
     }
 
-    /// <summary>Hands a player window its channel's now/next lookup against whatever schedule is current.</summary>
+    /// <summary>Hands a player window its channel's now/next lookup and TV guide opener against whatever schedule is current.</summary>
     private void AttachTvSchedule(PlayerWindow window, StreamChannel channel) =>
-        window.AttachTvSchedule(now => _tvSchedule.NowAndNext(channel.Url, now));
+        window.AttachTvSchedule(now => _tvSchedule.NowAndNext(channel.Url, now), () => OpenTvGuide(channel));
 
     private async Task DownloadTvScheduleAsync(Window owner)
     {
         var address = KitSettingsSession.ForWindow(owner)?.TrimmedTvScheduleAddress;
-        if (!TvScheduleService.TryParseSource(address, out var source))
+        if (!TvScheduleService.TryParseSources(address, out var sources, out var error, out _))
         {
-            MessageBox.Show(owner, LocalizationService.Get("TvScheduleInvalidAddress"),
+            var message = error == TvScheduleSourcesError.TooManySources
+                ? LocalizationService.Format("TvScheduleTooManySources", TvScheduleLimits.MaximumSources)
+                : LocalizationService.Get("TvScheduleInvalidAddress");
+            MessageBox.Show(owner, message,
                 LocalizationService.Get("TvScheduleTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
-        var answer = MessageBox.Show(owner, LocalizationService.Format("TvScheduleConfirm", source.Host),
+        var distinctHosts = sources
+            .Select(source => source.Host)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        var prompt = sources.Count == 1
+            ? LocalizationService.Format("TvScheduleConfirm", sources[0].Host)
+            : LocalizationService.Format("TvScheduleConfirmMany", sources.Count, string.Join(", ", distinctHosts));
+        var answer = MessageBox.Show(owner, prompt,
             LocalizationService.Get("TvScheduleTitle"), MessageBoxButton.YesNo, MessageBoxImage.Question,
             MessageBoxResult.No);
-        _log.Event("TV SCHEDULE", "op=consent", $"host={source.Host}",
+        _log.Event("TV SCHEDULE", "op=consent", $"sources={sources.Count}",
+            $"hosts={string.Join(",", distinctHosts)}",
             $"result={(answer == MessageBoxResult.Yes ? "accepted" : "declined")}");
         if (answer != MessageBoxResult.Yes)
         {
@@ -158,10 +173,10 @@ public partial class MainWindow
         // SP-0161 / SP-0188: through CloseForRunningAction, so the close is the action's own and the running flag
         // lets it through; every dialog this action shows later is owned by the main window.
         KitSettingsSession.ForWindow(owner)?.CloseForRunningAction();
-        await RunTvScheduleDownloadAsync(source);
+        await RunTvScheduleDownloadAsync(sources);
     }
 
-    private async Task RunTvScheduleDownloadAsync(Uri source)
+    private async Task RunTvScheduleDownloadAsync(IReadOnlyList<Uri> sources)
     {
         _cancellableOperation = new CancellationTokenSource();
         _reportingProgress = true;
@@ -178,14 +193,30 @@ public partial class MainWindow
                 Timeout = Timeout.InfiniteTimeSpan,
             };
             scheduleClient.DefaultRequestHeaders.UserAgent.ParseAdd("StreamsPlayer/0.1");
-            var document = await new TvScheduleService(scheduleClient)
-                .DownloadAsync(source, DateTimeOffset.Now, progress, _cancellableOperation.Token);
+            var result = await new TvScheduleService(scheduleClient)
+                .DownloadManyAsync(sources, DateTimeOffset.Now, progress, _cancellableOperation.Token);
             _reportingProgress = false;
             // SP-0161: the transfer is over, so the run can no longer be stopped - the Cancel button goes
             // dark for the read and the save instead of swallowing a click.
             EndCancellablePhase();
+
+            foreach (var failure in result.Failures)
+            {
+                _log.Event("TV SCHEDULE", "op=source_fail", $"host={failure.Source.Host}",
+                    $"err={failure.Error.GetType().Name}", $"msg={failure.Error.Message}");
+            }
+
+            if (result.LoadedSources.Count == 0)
+            {
+                var firstFailure = result.Failures[0];
+                SetStatus("TvScheduleFailed", $"{firstFailure.Source.Host}: {FailureCauseText.Describe(firstFailure.Error)}");
+                return;
+            }
+
+            var document = result.Document;
             var programmes = document.Channels.Sum(channel => channel.Programmes.Count);
-            _log.Event("TV SCHEDULE", "op=download", "ok=true", $"host={source.Host}",
+            _log.Event("TV SCHEDULE", "op=download", "ok=true",
+                $"loaded={result.LoadedSources.Count}/{sources.Count}",
                 $"channels={document.Channels.Count}", $"programmes={programmes}");
 
             // A guide with nothing ahead would replace a working schedule with an empty one.
@@ -203,7 +234,17 @@ public partial class MainWindow
             }
 
             ApplyTvSchedule(document, _tvSchedule.Bindings.Values.ToList());
-            SetStatus("TvScheduleDone", _tvSchedule.MatchedCount, _tvSchedule.EligibleCount);
+            StreamsPlayerKitBootstrap.Ensure().SaveTvScheduleAddressDraft(null);
+            if (result.Failures.Count > 0)
+            {
+                var failedHosts = string.Join(", ",
+                    result.Failures.Select(failure => failure.Source.Host).Distinct(StringComparer.OrdinalIgnoreCase));
+                SetStatus("TvScheduleDoneWithFailures", _tvSchedule.MatchedCount, _tvSchedule.EligibleCount, failedHosts);
+            }
+            else
+            {
+                SetStatus("TvScheduleDone", _tvSchedule.MatchedCount, _tvSchedule.EligibleCount);
+            }
         }
         // Abandoning is not failing, so this precedes the general catch; the previous schedule stays.
         catch (OperationCanceledException) when (_cancellableOperation?.IsCancellationRequested == true)
@@ -214,7 +255,7 @@ public partial class MainWindow
         catch (Exception exception) when (exception is HttpRequestException or InvalidDataException
             or TimeoutException or OperationCanceledException or IOException or UnauthorizedAccessException)
         {
-            _log.Event("TV SCHEDULE", "op=download", "ok=false", $"host={source.Host}",
+            _log.Event("TV SCHEDULE", "op=download", "ok=false", $"host={sources[0].Host}",
                 $"err={exception.GetType().Name}", $"msg={exception.Message}");
             SetStatus("TvScheduleFailed", FailureCauseText.Describe(exception));
         }
@@ -248,6 +289,12 @@ public partial class MainWindow
             var removed = _tvScheduleStore.Delete();
             _log.Event("TV SCHEDULE", "op=remove", "ok=true", $"files={removed}");
             ApplyTvSchedule(null, []);
+            StreamsPlayerKitBootstrap.Ensure().SaveTvScheduleAddressDraft(null);
+            if (KitSettingsSession.ForWindow(owner) is { } settingsSession)
+            {
+                settingsSession.TvScheduleAddress = string.Empty;
+            }
+
             SetStatus("TvScheduleRemoved");
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -258,6 +305,54 @@ public partial class MainWindow
         }
 
         return Task.CompletedTask;
+    }
+
+    private void TvGuideButton_Click(object sender, RoutedEventArgs e) => OpenTvGuide(_selectedRow?.Channel);
+
+    internal void OpenTvGuide(StreamChannel? channel)
+    {
+        var target = channel ?? _selectedRow?.Channel;
+        if (_tvGuideWindow is { IsLoaded: true } existing)
+        {
+            existing.FocusChannel(target);
+            if (existing.WindowState == WindowState.Minimized)
+            {
+                existing.WindowState = WindowState.Normal;
+            }
+
+            existing.Activate();
+            return;
+        }
+
+        var window = new TvGuideWindow(
+            () => _tvSchedule,
+            () => _state.Channels,
+            selected => PlayChannelAsync(selected, rememberSelection: true),
+            () => OpenSettings(KitSettingsShell.LibraryPageIndex),
+            EditTvScheduleBindingAsync,
+            target) { Owner = this };
+        window.Closed += (_, _) =>
+        {
+            if (ReferenceEquals(_tvGuideWindow, window))
+            {
+                _tvGuideWindow = null;
+            }
+        };
+        _tvGuideWindow = window;
+        window.Show();
+    }
+
+    /// <summary>The channel menu's entry for opening the 36-hour TV guide for this picture channel.</summary>
+    private MenuItem? BuildTvGuideMenuItem(ChannelRow row)
+    {
+        if (!TvScheduleMatcher.IsEligible(row.Channel))
+        {
+            return null;
+        }
+
+        var item = new MenuItem { Header = LocalizationService.Get("MenuTvGuide"), Tag = row };
+        item.Click += (_, _) => OpenTvGuide(row.Channel);
+        return item;
     }
 
     /// <summary>The channel menu's entry for binding by hand; absent while there is no schedule to bind to.</summary>

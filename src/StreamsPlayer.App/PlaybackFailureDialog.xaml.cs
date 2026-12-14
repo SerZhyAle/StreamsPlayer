@@ -46,57 +46,34 @@ public partial class PlaybackFailureDialog : Window
         bool canRetry = true,
         PlaybackReachability reachability = PlaybackReachability.NotProbed)
     {
-        InitializeComponent();
         _report = report;
         _origin = origin;
         _canRetry = canRetry;
         _reachability = reachability;
         _access = access;
         _message = message ?? LocalizationService.Format("FailureDialogMessage", StreamTitleFormatter.Display(channelTitle));
-        MessageText.Text = _message;
-        if (!canRetry)
-        {
-            RetryButton.IsDefault = false;
-            RetryButton.Visibility = Visibility.Collapsed;
-            KeepButton.IsDefault = true; // never the destructive Remove
-        }
-
-        var bankSourced = ChannelOwnership.IsBankSourced(origin);
-        RemoveButton.SetResourceReference(ContentControl.ContentProperty, bankSourced ? "FailureHide" : "FailureDelete");
-        // SP-0218: the style follows the caption. Hide is reversible from the manage-hidden view and is
-        // an ordinary command with its own meaning's glyph; Delete is the irreversible act of this
-        // window and the only button that takes the danger face (WINDOWS-UI 0.4 section 11 items 4 and 7).
-        RemoveButton.SetResourceReference(StyleProperty, bankSourced ? "HiddenGlyphButton" : "DeleteAnswerGlyphButton");
-        // SP-0041 Decision 4: a channel that was never reached has not been proven broken, and for a
-        // MANUAL/IMPORTED row the delete is irreversible - so the offer is withheld, and the line says why.
-        // The Core rule decides; this dialog does not re-derive it. Retry stays the default and Keep the
-        // cancel, so the keyboard path does not depend on the hidden button.
-        RemoveButton.Visibility = PlaybackReachabilityRules.AllowsChannelRemoval(reachability)
-            ? Visibility.Visible
-            : Visibility.Collapsed;
-        NoNetworkText.Visibility = reachability == PlaybackReachability.NetworkUnreachable
-            ? Visibility.Visible
-            : Visibility.Collapsed;
-        // SP-0033: the tag explains a failure, so it is only ever shown on this path - a region-locked
-        // channel that plays says nothing.
-        RegionRestrictedText.Visibility = access == ChannelAccess.GeoRestricted
-            ? Visibility.Visible
-            : Visibility.Collapsed;
     }
 
     public new bool? ShowDialog()
     {
         Choice = PlaybackFailureChoice.None;
-        KitDialogHelper.ShowModalCanvas(
-            Owner,
-            "playback-failure",
-            LocalizationService.Get("StreamUnavailableTitle"),
-            defaultWidth: 560,
-            defaultHeight: 260,
-            minWidth: 460,
-            minHeight: 200,
-            createBody: BuildKitBody);
-        return Choice != PlaybackFailureChoice.None;
+        try
+        {
+            KitDialogHelper.ShowModalCanvas(
+                Owner,
+                "playback-failure",
+                LocalizationService.Get("StreamUnavailableTitle"),
+                defaultWidth: 560,
+                defaultHeight: 260,
+                minWidth: 460,
+                minHeight: 200,
+                createBody: BuildKitBody);
+            return Choice != PlaybackFailureChoice.None;
+        }
+        finally
+        {
+            Close();
+        }
     }
 
     private FrameworkElement BuildKitBody(IPageSession session)

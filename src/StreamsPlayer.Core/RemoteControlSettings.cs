@@ -36,46 +36,331 @@ public static class RemoteRiskClass
         ;
 }
 
-/// <summary>STRWIN-0303: the consent of <c>REMOTE-CONTROL</c> rule 10 for one granted class.</summary>
+/// <summary>STRWIN-0303 / STRWIN-0369: the consent levels of <c>REMOTE-CONTROL</c> rules 9 and 10.</summary>
 public static class RemoteConsent
 {
+    public const string NoAccess = "no-access";
     public const string Ask = "ask";
     public const string Always = "always";
 
     /// <summary>Rule 10 (0.3): <c>always</c> for <c>safe</c>, <c>ask</c> for every other class.</summary>
     public static string DefaultFor(string riskClass) =>
         string.Equals(riskClass, RemoteRiskClass.Safe, StringComparison.Ordinal) ? Always : Ask;
+
+    public static bool IsLevel(string? value) => value is NoAccess or Ask or Always;
+
+    public static int Rank(string? level) => level switch
+    {
+        Always => 2,
+        Ask => 1,
+        _ => 0
+    };
+
+    public static string Cap(string level, bool confirmsOnDevice) =>
+        confirmsOnDevice && string.Equals(level, Always, StringComparison.Ordinal) ? Ask : level;
+
+    public static string FromColumnId(string? columnId) => columnId switch
+    {
+        "ask" => Ask,
+        "always" => Always,
+        _ => NoAccess
+    };
+
+    public static string ToColumnId(string? level) => level switch
+    {
+        Ask => "ask",
+        Always => "always",
+        _ => "none"
+    };
 }
 
 /// <summary>
-/// STRWIN-0303: one controller the person ticked (rule 9) - the device, the name the person saw for it, and for each
-/// granted class its consent (rule 10). A class that is not a key is not granted.
+/// STRWIN-0369 (<c>REMOTE-CONTROL</c> 0.19 rule 9): the four base verbs share one level and one T3 row (<c>row-basics</c>).
+/// </summary>
+public static class RemoteBaseVerbs
+{
+    public const string RowId = "row-basics";
+
+    public static IReadOnlyList<string> All { get; } =
+    [
+        "commands",
+        "version",
+        "status",
+        "exchange status"
+    ];
+
+    public static bool Contains(string verb) => All.Contains(verb, StringComparer.Ordinal);
+}
+
+/// <summary>
+/// STRWIN-0303 / STRWIN-0369: one controller the person allowed (rule 9) - the device, the name the person saw for it,
+/// its per-command grant map (<see cref="Verbs"/>), and the lowest-level-per-class mirror (<see cref="Classes"/>) kept
+/// readable for older builds. A class absent from <see cref="Classes"/> has at least one command at <c>no-access</c>.
 /// </summary>
 public sealed record RemoteControllerGrant(string DeviceId, string DeviceName, IReadOnlyDictionary<string, string> Classes)
 {
-    /// <summary>Rule 9: a newly ticked controller gets <c>safe</c> and nothing else, with its default consent.</summary>
+    /// <summary>Per-command grant levels (<c>no-access</c>, <c>ask</c>, <c>always</c>). Null on legacy class-only JSON before migration.</summary>
+    public IReadOnlyDictionary<string, string>? Verbs { get; init; }
+
+    /// <summary>Rule 9: a newly allowed controller gets every <c>safe</c> command at <c>always</c> and every other command at <c>no-access</c>.</summary>
     public static RemoteControllerGrant Ticked(string deviceId, string deviceName) =>
-        new(deviceId, deviceName, new Dictionary<string, string>(StringComparer.Ordinal)
+        Ticked(deviceId, deviceName, AppCommandManifest.Embedded);
+
+    public static RemoteControllerGrant Ticked(string deviceId, string deviceName, AppCommandManifest manifest)
+    {
+        ArgumentNullException.ThrowIfNull(manifest);
+        var verbs = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var entry in manifest.Commands)
         {
-            [RemoteRiskClass.Safe] = RemoteConsent.DefaultFor(RemoteRiskClass.Safe)
-        });
+            if (entry.Remote is null)
+            {
+                continue;
+            }
+
+            verbs[entry.Name] = string.Equals(entry.Risk, RemoteRiskClass.Safe, StringComparison.Ordinal)
+                ? RemoteConsent.Cap(RemoteConsent.Always, entry.Remote.ConfirmsOnDevice)
+                : RemoteConsent.NoAccess;
+        }
+
+        return new RemoteControllerGrant(deviceId, deviceName, ComputeClassesMirror(verbs, manifest))
+        {
+            Verbs = verbs
+        };
+    }
 
     public string? ConsentFor(string riskClass) => Classes.TryGetValue(riskClass, out var consent) ? consent : null;
 
-    /// <summary>The grant with <paramref name="riskClass"/> granted under <paramref name="consent"/>, or withdrawn when it is null.</summary>
-    public RemoteControllerGrant With(string riskClass, string? consent)
+    /// <summary>
+    /// Rule 9: the effective level (<c>no-access</c>, <c>ask</c>, <c>always</c>) for <paramref name="entry"/>,
+    /// migrating legacy class-only grants, keeping the four base verbs aligned, capping <c>confirm: device</c> to
+    /// <c>ask</c>, and keeping commands added by a newer version at <c>no-access</c> unless every other <c>safe</c>
+    /// command stands at <c>always</c>.
+    /// </summary>
+    public string EffectiveLevelFor(AppCommandEntry entry, AppCommandManifest? manifest = null)
     {
-        var classes = new Dictionary<string, string>(Classes, StringComparer.Ordinal);
-        if (consent is null)
+        ArgumentNullException.ThrowIfNull(entry);
+        manifest ??= AppCommandManifest.Embedded;
+        var confirmsOnDevice = entry.Remote?.ConfirmsOnDevice == true;
+
+        if (Verbs is null)
         {
-            classes.Remove(riskClass);
-        }
-        else
-        {
-            classes[riskClass] = consent;
+            return Classes is not null
+                && Classes.TryGetValue(entry.Risk, out var legacy)
+                && legacy is RemoteConsent.Ask or RemoteConsent.Always
+                ? RemoteConsent.Cap(legacy, confirmsOnDevice)
+                : RemoteConsent.NoAccess;
         }
 
-        return this with { Classes = classes };
+        if (RemoteBaseVerbs.Contains(entry.Name))
+        {
+            string? lowest = null;
+            foreach (var baseVerb in RemoteBaseVerbs.All)
+            {
+                if (Verbs.TryGetValue(baseVerb, out var storedBase) && RemoteConsent.IsLevel(storedBase))
+                {
+                    if (lowest is null || RemoteConsent.Rank(storedBase) < RemoteConsent.Rank(lowest))
+                    {
+                        lowest = storedBase;
+                    }
+                }
+            }
+
+            if (lowest is not null)
+            {
+                return RemoteConsent.Cap(lowest, confirmsOnDevice);
+            }
+        }
+        else if (Verbs.TryGetValue(entry.Name, out var stored) && RemoteConsent.IsLevel(stored))
+        {
+            return RemoteConsent.Cap(stored, confirmsOnDevice);
+        }
+
+        if (!string.Equals(entry.Risk, RemoteRiskClass.Safe, StringComparison.Ordinal))
+        {
+            return RemoteConsent.NoAccess;
+        }
+
+        var sawSafeVerb = false;
+        foreach (var candidate in manifest.Commands)
+        {
+            if (candidate.Remote is null
+                || !string.Equals(candidate.Risk, RemoteRiskClass.Safe, StringComparison.Ordinal)
+                || string.Equals(candidate.Name, entry.Name, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (!Verbs.TryGetValue(candidate.Name, out var existing) || !RemoteConsent.IsLevel(existing))
+            {
+                continue;
+            }
+
+            sawSafeVerb = true;
+            var expectedMax = RemoteConsent.Cap(RemoteConsent.Always, candidate.Remote.ConfirmsOnDevice);
+            if (!string.Equals(RemoteConsent.Cap(existing, candidate.Remote.ConfirmsOnDevice), expectedMax, StringComparison.Ordinal))
+            {
+                return RemoteConsent.NoAccess;
+            }
+        }
+
+        return sawSafeVerb ? RemoteConsent.Cap(RemoteConsent.Always, confirmsOnDevice) : RemoteConsent.NoAccess;
+    }
+
+    public bool HasAnyAccess(AppCommandManifest? manifest = null)
+    {
+        manifest ??= AppCommandManifest.Embedded;
+        return manifest.Commands.Any(entry =>
+            entry.Remote is not null && !string.Equals(EffectiveLevelFor(entry, manifest), RemoteConsent.NoAccess, StringComparison.Ordinal));
+    }
+
+    /// <summary>The grant with all commands of <paramref name="riskClass"/> set to <paramref name="consent"/>, or <c>no-access</c> when null.</summary>
+    public RemoteControllerGrant With(string riskClass, string? consent) =>
+        With(riskClass, consent, AppCommandManifest.Embedded);
+
+    public RemoteControllerGrant With(string riskClass, string? consent, AppCommandManifest manifest)
+    {
+        ArgumentNullException.ThrowIfNull(manifest);
+        var normalized = consent is null ? RemoteConsent.NoAccess
+            : RemoteConsent.IsLevel(consent) ? consent : RemoteConsent.NoAccess;
+        var verbs = MaterializeVerbs(manifest);
+        foreach (var entry in manifest.Commands)
+        {
+            if (entry.Remote is not null && string.Equals(entry.Risk, riskClass, StringComparison.Ordinal))
+            {
+                verbs[entry.Name] = RemoteConsent.Cap(normalized, entry.Remote.ConfirmsOnDevice);
+            }
+        }
+
+        return this with
+        {
+            Classes = ComputeClassesMirror(verbs, manifest),
+            Verbs = verbs
+        };
+    }
+
+    public RemoteControllerGrant WithVerb(string verbOrRowId, string level, AppCommandManifest? manifest = null) =>
+        WithVerbs(new Dictionary<string, string>(StringComparer.Ordinal) { [verbOrRowId] = level }, manifest);
+
+    public RemoteControllerGrant WithVerbs(IReadOnlyDictionary<string, string> updates, AppCommandManifest? manifest = null)
+    {
+        ArgumentNullException.ThrowIfNull(updates);
+        manifest ??= AppCommandManifest.Embedded;
+        var verbs = MaterializeVerbs(manifest);
+
+        foreach (var (key, rawLevel) in updates)
+        {
+            var level = RemoteConsent.IsLevel(rawLevel) ? rawLevel : RemoteConsent.NoAccess;
+            if (string.Equals(key, RemoteBaseVerbs.RowId, StringComparison.Ordinal) || RemoteBaseVerbs.Contains(key))
+            {
+                foreach (var baseVerb in RemoteBaseVerbs.All)
+                {
+                    var entry = manifest.Find(baseVerb);
+                    if (entry?.Remote is not null)
+                    {
+                        verbs[entry.Name] = RemoteConsent.Cap(level, entry.Remote.ConfirmsOnDevice);
+                    }
+                }
+            }
+            else if (manifest.Find(key) is { Remote: not null } entry)
+            {
+                verbs[entry.Name] = RemoteConsent.Cap(level, entry.Remote.ConfirmsOnDevice);
+            }
+        }
+
+        return this with
+        {
+            Classes = ComputeClassesMirror(verbs, manifest),
+            Verbs = verbs
+        };
+    }
+
+    internal RemoteControllerGrant Migrated(AppCommandManifest manifest, out bool changed)
+    {
+        ArgumentNullException.ThrowIfNull(manifest);
+        var verbs = MaterializeVerbs(manifest);
+        var classes = ComputeClassesMirror(verbs, manifest);
+        changed = Verbs is null || !MapsEqual(Verbs, verbs) || !MapsEqual(Classes, classes);
+        return changed
+            ? this with { Classes = classes, Verbs = verbs }
+            : this;
+    }
+
+    private Dictionary<string, string> MaterializeVerbs(AppCommandManifest manifest)
+    {
+        var verbs = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (Verbs is not null)
+        {
+            foreach (var (verb, level) in Verbs)
+            {
+                if (!string.IsNullOrWhiteSpace(verb) && RemoteConsent.IsLevel(level))
+                {
+                    verbs[verb] = level;
+                }
+            }
+        }
+
+        foreach (var entry in manifest.Commands)
+        {
+            if (entry.Remote is null)
+            {
+                continue;
+            }
+
+            verbs[entry.Name] = EffectiveLevelFor(entry, manifest);
+        }
+
+        return verbs;
+    }
+
+    private static Dictionary<string, string> ComputeClassesMirror(IReadOnlyDictionary<string, string> verbs, AppCommandManifest manifest)
+    {
+        var classes = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var riskClass in RemoteRiskClass.All)
+        {
+            string? lowest = null;
+            var hasCommand = false;
+            foreach (var entry in manifest.Commands)
+            {
+                if (entry.Remote is null || !string.Equals(entry.Risk, riskClass, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                hasCommand = true;
+                var level = verbs.TryGetValue(entry.Name, out var stored) && RemoteConsent.IsLevel(stored)
+                    ? RemoteConsent.Cap(stored, entry.Remote.ConfirmsOnDevice)
+                    : RemoteConsent.NoAccess;
+                if (lowest is null || RemoteConsent.Rank(level) < RemoteConsent.Rank(lowest))
+                {
+                    lowest = level;
+                }
+            }
+
+            if (hasCommand && lowest is RemoteConsent.Ask or RemoteConsent.Always)
+            {
+                classes[riskClass] = lowest;
+            }
+        }
+
+        return classes;
+    }
+
+    private static bool MapsEqual(IReadOnlyDictionary<string, string>? left, IReadOnlyDictionary<string, string> right)
+    {
+        if (left is null || left.Count != right.Count)
+        {
+            return false;
+        }
+
+        foreach (var (key, value) in right)
+        {
+            if (!left.TryGetValue(key, out var existing) || !string.Equals(existing, value, StringComparison.Ordinal))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 }
 
@@ -125,22 +410,63 @@ public sealed record RemoteControlSettings(bool Listening, IReadOnlyList<RemoteC
         Grants = Grants.Where(grant => usableControllers.Contains(grant.DeviceId)).ToArray()
     };
 
-    /// <summary>A document read from disk with every unusable piece dropped: unknown classes and consents, blank ids, repeats.</summary>
-    public RemoteControlSettings Sanitized()
+    /// <summary>
+    /// A document read from disk with every unusable piece dropped (unknown classes and consents, blank ids, repeats)
+    /// and legacy class grants migrated losslessly to per-command grants (<c>REMOTE-CONTROL</c> 0.19 rule 9).
+    /// </summary>
+    public RemoteControlSettings Sanitized() => Sanitized(AppCommandManifest.Embedded, out _);
+
+    public RemoteControlSettings Sanitized(AppCommandManifest manifest, out bool migrated)
     {
+        ArgumentNullException.ThrowIfNull(manifest);
+        migrated = false;
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var grants = new List<RemoteControllerGrant>();
         foreach (var grant in Grants ?? [])
         {
             if (grant is null || string.IsNullOrWhiteSpace(grant.DeviceId) || !seen.Add(grant.DeviceId))
             {
+                migrated = true;
                 continue;
             }
 
             var classes = (grant.Classes ?? new Dictionary<string, string>())
                 .Where(pair => RemoteRiskClass.All.Contains(pair.Key) && pair.Value is RemoteConsent.Ask or RemoteConsent.Always)
                 .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
-            grants.Add(new RemoteControllerGrant(grant.DeviceId, grant.DeviceName ?? string.Empty, classes));
+            Dictionary<string, string>? rawVerbs = null;
+            if (grant.Verbs is not null)
+            {
+                rawVerbs = new Dictionary<string, string>(StringComparer.Ordinal);
+                foreach (var pair in grant.Verbs)
+                {
+                    if (!string.IsNullOrWhiteSpace(pair.Key) && RemoteConsent.IsLevel(pair.Value))
+                    {
+                        rawVerbs[pair.Key] = pair.Value;
+                    }
+                    else
+                    {
+                        migrated = true;
+                    }
+                }
+            }
+
+            var cleaned = new RemoteControllerGrant(grant.DeviceId, grant.DeviceName ?? string.Empty, classes)
+            {
+                Verbs = rawVerbs
+            };
+            var migratedGrant = cleaned.Migrated(manifest, out var grantChanged);
+            if (grantChanged)
+            {
+                migrated = true;
+            }
+
+            if (!migratedGrant.HasAnyAccess(manifest))
+            {
+                migrated = true;
+                continue;
+            }
+
+            grants.Add(migratedGrant);
         }
 
         var knownDevices = (KnownDeviceIds ?? [])
@@ -236,7 +562,7 @@ public sealed record RemoteControlSettings(bool Listening, IReadOnlyList<RemoteC
         return eligibleDevices
             .Where(device => !string.IsNullOrWhiteSpace(device.DeviceId)
                 && !known.Contains(device.DeviceId)
-                && GrantFor(device.DeviceId) is null)
+                && (GrantFor(device.DeviceId) is not { } existing || !existing.HasAnyAccess()))
             .ToArray();
     }
 
@@ -263,17 +589,19 @@ public enum RemoteDecisionKind
 public sealed record RemoteDecision(RemoteDecisionKind Kind, AppCommandEntry? Entry, AppCommandResponse? Refusal);
 
 /// <summary>
-/// STRWIN-0303: rules 6 to 10 of <c>REMOTE-CONTROL</c> in the order that tells a controller nothing it may not know:
-/// the switch, then the controller, then the verb, then its class, then consent. A controller that is not ticked
-/// therefore cannot learn which verbs exist, and a verb that is not <c>remote</c> reads as one that does not exist
-/// (<c>unknown-verb</c>, rule 13). The local setting of <c>APP-COMMANDS</c> rule 13 is never read here.
+/// STRWIN-0303 / STRWIN-0369: rules 6 to 10 of <c>REMOTE-CONTROL</c> in the order that tells a controller nothing it may
+/// not know: the switch, then an allowed controller, then the verb, then that verb's level and consent. A controller
+/// with no granted verb therefore cannot learn which verbs exist, and a verb that is not <c>remote</c> reads as one
+/// that does not exist (<c>unknown-verb</c>, rule 13). The local setting of <c>APP-COMMANDS</c> rule 13 is never read here.
 /// </summary>
 public static class RemoteControlPolicy
 {
     public static RemoteDecision Decide(
         string requestId, RemoteControlSettings settings, string controllerId, string verb, AppCommandManifest manifest)
     {
-        if (!settings.Listening || settings.GrantFor(controllerId) is not { } grant)
+        if (!settings.Listening
+            || settings.GrantFor(controllerId) is not { } grant
+            || !grant.HasAnyAccess(manifest))
         {
             return new(RemoteDecisionKind.Refuse, null, RemoteCommandAnswer.NotPermitted(requestId));
         }
@@ -285,35 +613,46 @@ public static class RemoteControlPolicy
                 AppCommandExit.Usage, AppCommandMessages.UnknownVerb(verb)));
         }
 
-        if (grant.ConsentFor(entry.Risk) is not { } consent)
+        var level = grant.EffectiveLevelFor(entry, manifest);
+        if (string.Equals(level, RemoteConsent.NoAccess, StringComparison.Ordinal))
         {
             return new(RemoteDecisionKind.Refuse, entry, RemoteCommandAnswer.NotPermitted(requestId));
         }
 
-        // A confirm-device verb asks whatever the person chose for its class (rule 10).
-        var ask = entry.Remote.ConfirmsOnDevice || string.Equals(consent, RemoteConsent.Ask, StringComparison.Ordinal);
+        // A confirm-device verb asks whatever the person chose for it (rule 10).
+        var ask = entry.Remote.ConfirmsOnDevice || string.Equals(level, RemoteConsent.Ask, StringComparison.Ordinal);
         return new(ask ? RemoteDecisionKind.Ask : RemoteDecisionKind.Run, entry, null);
     }
 
     /// <summary>
-    /// STRWIN-0370 (<c>REMOTE-CONTROL</c> 0.20 rule 7): the live <c>remote.access</c> level (<c>no-access</c>,
-    /// <c>ask</c>, <c>always</c>) for <paramref name="controllerId"/> on <paramref name="entry"/>.
+    /// STRWIN-0370 / STRWIN-0369 (<c>REMOTE-CONTROL</c> 0.19/0.20 rule 7 &amp; rule 9): the live <c>remote.access</c>
+    /// level (<c>no-access</c>, <c>ask</c>, <c>always</c>) for <paramref name="controllerId"/> on <paramref name="entry"/>.
     /// </summary>
-    public static string AccessFor(RemoteControlSettings settings, string? controllerId, AppCommandEntry entry)
+    public static string AccessFor(RemoteControlSettings settings, string? controllerId, AppCommandEntry entry) =>
+        AccessFor(settings, controllerId, entry, AppCommandManifest.Embedded);
+
+    public static string AccessFor(
+        RemoteControlSettings settings, string? controllerId, AppCommandEntry entry, AppCommandManifest manifest)
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(entry);
-        if (!settings.Listening || string.IsNullOrWhiteSpace(controllerId) || entry.Remote is null)
+        ArgumentNullException.ThrowIfNull(manifest);
+        if (!settings.Listening
+            || string.IsNullOrWhiteSpace(controllerId)
+            || entry.Remote is null
+            || settings.GrantFor(controllerId) is not { } grant
+            || !grant.HasAnyAccess(manifest))
         {
             return AppCommandRemote.AccessNoAccess;
         }
 
-        if (settings.GrantFor(controllerId)?.ConsentFor(entry.Risk) is not { } consent)
+        var level = grant.EffectiveLevelFor(entry, manifest);
+        if (string.Equals(level, RemoteConsent.NoAccess, StringComparison.Ordinal))
         {
             return AppCommandRemote.AccessNoAccess;
         }
 
-        if (entry.Remote.ConfirmsOnDevice || string.Equals(consent, RemoteConsent.Ask, StringComparison.Ordinal))
+        if (entry.Remote.ConfirmsOnDevice || string.Equals(level, RemoteConsent.Ask, StringComparison.Ordinal))
         {
             return AppCommandRemote.AccessAsk;
         }

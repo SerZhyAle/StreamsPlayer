@@ -25,31 +25,30 @@ public partial class ExchangeDiagnosisWindow : Window
     {
         _request = request;
         _probes = probes ?? (() => new ExchangeDiagnosisProbes());
-        InitializeComponent();
-        HappenedText.Text = HappenedLine(request);
-        Loaded += (_, _) => HandlerBoundary.Run(nameof(ExchangeDiagnosisWindow) + ".Run", RunAsync);
-        Closed += (_, _) =>
-        {
-            _run?.Cancel();
-            _run?.Dispose();
-        };
     }
 
     public new bool? ShowDialog()
     {
         Action? onClosed = null;
-        KitDialogHelper.ShowModalCanvas(
-            Owner,
-            "exchange-diagnosis",
-            LocalizationService.Get("ExchangeDiagnosisTitle"),
-            defaultWidth: 580,
-            defaultHeight: 460,
-            minWidth: 480,
-            minHeight: 340,
-            createBody: session => BuildKitBody(session, out onClosed),
-            helpSurface: "exchange-diagnosis",
-            onClosed: () => onClosed?.Invoke());
-        return false;
+        try
+        {
+            KitDialogHelper.ShowModalCanvas(
+                Owner,
+                "exchange-diagnosis",
+                LocalizationService.Get("ExchangeDiagnosisTitle"),
+                defaultWidth: 580,
+                defaultHeight: 460,
+                minWidth: 480,
+                minHeight: 340,
+                createBody: session => BuildKitBody(session, out onClosed),
+                helpSurface: "exchange-diagnosis",
+                onClosed: () => onClosed?.Invoke());
+            return false;
+        }
+        finally
+        {
+            Close();
+        }
     }
 
     private FrameworkElement BuildKitBody(IPageSession session, out Action onClosed)

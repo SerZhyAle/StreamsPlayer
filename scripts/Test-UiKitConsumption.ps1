@@ -25,9 +25,9 @@ if ([string]::IsNullOrWhiteSpace($Root)) {
 $Root = [IO.Path]::GetFullPath($Root)
 
 $PinnedChecksums = @{
-    '0.6.0' = @{
-        Length = 366753L
-        Sha256 = '22630399E57E7BFD9B09F65CB92C989ECA02434232B553FE158DB50DCC4B5865'
+    '0.10.0' = @{
+        Length = 382339L
+        Sha256 = 'A7A027164ECB9D294544AFA22FCAE0C3D584386D05D86388DC85F006F657FAE1'
     }
 }
 
@@ -88,7 +88,9 @@ try {
             if ($nupkgExists) {
                 $len = (Get-Item -LiteralPath $nupkgFull).Length
                 Check ($len -gt 0) 'repo-local-nupkg-nonempty' "$nupkgRel is empty"
-                if ($PinnedChecksums.ContainsKey($kitVersion)) {
+                $hasPinnedChecksum = $PinnedChecksums.ContainsKey($kitVersion)
+                Check $hasPinnedChecksum 'repo-local-nupkg-pinned' "$nupkgRel version '$kitVersion' has no entry in `$PinnedChecksums"
+                if ($hasPinnedChecksum) {
                     $expected = $PinnedChecksums[$kitVersion]
                     $actualSha = (Get-FileHash -LiteralPath $nupkgFull -Algorithm SHA256).Hash
                     Check ($len -eq $expected.Length -and $actualSha -eq $expected.Sha256) 'repo-local-nupkg-checksum' "$nupkgRel expected length=$($expected.Length) sha256=$($expected.Sha256), actual length=$len sha256=$actualSha"
@@ -125,6 +127,36 @@ try {
             $sources = @($nugetXml.SelectNodes('//packageSources/add') | ForEach-Object { $_.GetAttribute('value') })
             Check ($sources -contains 'https://api.nuget.org/v3/index.json') 'nuget-config-nuget-org' 'nuget.config must register https://api.nuget.org/v3/index.json'
             Check (($sources -contains 'packages\uikit') -or ($sources -contains 'packages/uikit')) 'nuget-config-local-feed' 'nuget.config must register relative packages\uikit'
+
+            $localSourceNodes = @($nugetXml.SelectNodes('//packageSources/add') | Where-Object { $_.GetAttribute('value') -in @('packages\uikit', 'packages/uikit') })
+            $localSourceKey = if ($localSourceNodes.Count -gt 0) { $localSourceNodes[0].GetAttribute('key') } else { '' }
+            $nugetOrgNodes = @($nugetXml.SelectNodes('//packageSources/add') | Where-Object { $_.GetAttribute('value') -eq 'https://api.nuget.org/v3/index.json' })
+            $nugetOrgKey = if ($nugetOrgNodes.Count -gt 0) { $nugetOrgNodes[0].GetAttribute('key') } else { '' }
+
+            $mappingNode = $nugetXml.SelectSingleNode('//packageSourceMapping')
+            Check ($null -ne $mappingNode) 'nuget-config-source-mapping-exists' 'nuget.config must declare <packageSourceMapping> so Sza.* resolves only from the repo-local feed'
+            if ($null -ne $mappingNode) {
+                $mappedSources = @($mappingNode.SelectNodes('packageSource'))
+                $localMappedPatterns = @($mappedSources | Where-Object { $_.GetAttribute('key') -eq $localSourceKey } | ForEach-Object { @($_.SelectNodes('package') | ForEach-Object { $_.GetAttribute('pattern') }) })
+                $localMapsUiKit = ($localMappedPatterns -contains 'Sza.*') -or ($localMappedPatterns -contains 'Sza.UiKit')
+                Check $localMapsUiKit 'nuget-config-source-mapping-uikit-local' "packageSourceMapping must map Sza.* (or Sza.UiKit) to '$localSourceKey'"
+
+                $foreignUiKitSources = [System.Collections.Generic.List[string]]::new()
+                foreach ($ms in $mappedSources) {
+                    $msKey = $ms.GetAttribute('key')
+                    if ($msKey -eq $localSourceKey) { continue }
+                    $patterns = @($ms.SelectNodes('package') | ForEach-Object { $_.GetAttribute('pattern') })
+                    foreach ($pat in $patterns) {
+                        if ($pat -eq 'Sza.*' -or $pat -eq 'Sza.UiKit' -or $pat -like 'Sza.UiKit*') {
+                            $foreignUiKitSources.Add("$msKey($pat)")
+                        }
+                    }
+                }
+                Check ($foreignUiKitSources.Count -eq 0) 'nuget-config-source-mapping-no-foreign-uikit' ("Non-local packageSource maps Sza.UiKit: " + ($foreignUiKitSources -join ', '))
+
+                $nugetOrgPatterns = @($mappedSources | Where-Object { $_.GetAttribute('key') -eq $nugetOrgKey } | ForEach-Object { @($_.SelectNodes('package') | ForEach-Object { $_.GetAttribute('pattern') }) })
+                Check ($nugetOrgPatterns -contains '*') 'nuget-config-source-mapping-nuget-wildcard' "packageSourceMapping must map '*' to '$nugetOrgKey'"
+            }
         }
         Check ($nugetConfigText -notmatch '(?<![A-Za-z])[A-Za-z]:[/\\]' -and $nugetConfigText -notmatch 'FastMediaSorter_Lite') 'nuget-config-no-machine-paths' 'nuget.config must not contain drive letters or FastMediaSorter_Lite paths'
     }

@@ -15,8 +15,8 @@ namespace StreamsPlayer.Core.Tests;
 /// </summary>
 public sealed class DriveVectorsReplayTests
 {
-    private const string RecordsSha256 = "ccd59c550503c87470f4568829c35fc5487e4b603b5b54dead1efc45d73b5e39";
-    private const string PacketsSha256 = "3a3461bb1385645242799a818f6f514cfce65bbbce4af6aa70644622357a98f5";
+    private const string RecordsSha256 = "9774217e452fb6e2e8006f5414a56fce5dae48a14109c071723220651be3ed10";
+    private const string PacketsSha256 = "9b0b09b17567d38b47129bb8a40d77dd448a6ca7eab70b3aad7f175d2f3ebc53";
     private const string RecordsFile = "drive-v1/records-v1.json";
     private const string PacketsFile = "drive-v1/drive-packets-v1.json";
     private const string OwnDeviceId = "this-pc";
@@ -62,7 +62,7 @@ public sealed class DriveVectorsReplayTests
         using var document = JsonDocument.Parse(File.ReadAllBytes(ExchangeFramesCorpus.PathOf(RecordsFile)));
         var root = document.RootElement;
         Assert.Equal(1, root.GetProperty("rung").GetInt32());
-        Assert.Equal(7, root.GetProperty("valid").GetArrayLength());
+        Assert.Equal(8, root.GetProperty("valid").GetArrayLength());
         Assert.Equal(5, root.GetProperty("tolerated").GetArrayLength());
         Assert.Equal(10, root.GetProperty("skipped").GetArrayLength());
     }
@@ -72,9 +72,9 @@ public sealed class DriveVectorsReplayTests
     {
         using var document = JsonDocument.Parse(File.ReadAllBytes(ExchangeFramesCorpus.PathOf(PacketsFile)));
         var cases = document.RootElement.GetProperty("cases").EnumerateArray().ToArray();
-        Assert.Equal(22, cases.Length);
-        Assert.Equal(14, cases.Count(item => item.GetProperty("expect").GetString() == "read"));
-        Assert.Equal(8, cases.Count(item => item.GetProperty("expect").GetString() == "skip"));
+        Assert.Equal(25, cases.Length);
+        Assert.Equal(16, cases.Count(item => item.GetProperty("expect").GetString() == "read"));
+        Assert.Equal(9, cases.Count(item => item.GetProperty("expect").GetString() == "skip"));
     }
 
     // ---------------------------------------------------------------- the record reader
@@ -83,6 +83,7 @@ public sealed class DriveVectorsReplayTests
     [InlineData("device-full", "device", "AAECAwQFBgcICQoLDA0ODw", 1800)]
     [InlineData("device-minimal", "device", "MDEyMzQ1Njc4OTo7PD0-Pw", 1800)]
     [InlineData("device-receiver-without-plays", "device", "MDEyMzQ1Njc4OTo7PD0-Pw", 1800)]
+    [InlineData("device-command-capable", "device", "AAECAwQFBgcICQoLDA0ODw", 1800)]
     [InlineData("broadcast-audio-lan-relay-tunnel", "broadcast", "AAECAwQFBgcICQoLDA0ODw", 120)]
     public void ValidDeviceAndBroadcastRecords_AreReadWithTheirTypeIdentityAndTtl(string name, string type, string deviceId, int ttlSeconds)
     {

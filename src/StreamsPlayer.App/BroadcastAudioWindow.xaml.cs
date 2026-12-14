@@ -27,6 +27,7 @@ public partial class BroadcastAudioWindow : Window
         TitleText.SetResourceReference(TextBlock.ForegroundProperty, "Theme.TextPrimary");
         StateText.SetResourceReference(TextBlock.ForegroundProperty, "Theme.TextMuted");
         RecordingText.SetResourceReference(TextBlock.ForegroundProperty, "Theme.TextMuted");
+        SleepNoticeText.SetResourceReference(TextBlock.ForegroundProperty, "Theme.TextMuted");
         VolumeSlider.SetResourceReference(FrameworkElement.StyleProperty, "Kit.Slider");
         _session = session;
         // After the session: the menu asks every command whether it can run while it is being built.
@@ -47,8 +48,10 @@ public partial class BroadcastAudioWindow : Window
             _closed = true;
             _recordTimer.Stop();
             _recordTimer.Tick -= RecordTimer_Tick;
+            StopSleepTicker();
             _session.Dispose();
         };
+        UpdateSleepTimerButton();
         Refresh();
     }
 
@@ -84,6 +87,7 @@ public partial class BroadcastAudioWindow : Window
     internal void RefreshLocalization()
     {
         ContextMenu = BuildAudioContextMenu();
+        RefreshSleepTimerLocalization();
         Refresh();
     }
 
@@ -96,6 +100,8 @@ public partial class BroadcastAudioWindow : Window
         [
             new KitCommand("play", LocalizationService.Get("Play"), _ =>
             {
+                _sleepStoppedNotice = false;
+                ClearSleepNotice();
                 _session.Start();
                 return Task.CompletedTask;
             })
@@ -108,12 +114,23 @@ public partial class BroadcastAudioWindow : Window
             },
             new KitCommand("stop", LocalizationService.Get("Stop"), _ =>
             {
+                _sleepStoppedNotice = false;
+                ClearSleepNotice();
+                CancelSleepTimer(announce: false);
                 _session.Stop();
                 return Task.CompletedTask;
             })
             {
                 Glyph = "media.stop",
                 CanRun = _ => _session.IsActive
+            },
+            new KitCommand("sleep-timer", LocalizationService.Get("SleepTimer"), _ =>
+            {
+                OpenSleepTimerMenu();
+                return Task.CompletedTask;
+            })
+            {
+                Glyph = "media.sleep-timer"
             },
             new KitCommand("record", LocalizationService.Get("Record"), _ =>
             {
@@ -178,6 +195,15 @@ public partial class BroadcastAudioWindow : Window
         DiagnoseButton.Visibility = _session is { State: BroadcastLegState.Failed, MessageKey: IncomingBroadcastFailure.NoLongerAvailableKey }
             && _session.DiagnosisTarget() is not null ? Visibility.Visible : Visibility.Collapsed;
         var active = _session.IsActive;
+        if (active)
+        {
+            _sleepStoppedNotice = false;
+        }
+        else if (_sleepStoppedNotice && _session.State == BroadcastLegState.Stopped && _session.MessageKey is null)
+        {
+            StateText.Text = LocalizationService.Get("SleepTimerEnded");
+        }
+
         StopButton.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
         PlayButton.Visibility = active ? Visibility.Collapsed : Visibility.Visible;
         // SP-0250 requirement 6: an ended broadcast offers an explicit Reconnect, and nothing restarts by itself (1.2 amendment).
@@ -211,6 +237,11 @@ public partial class BroadcastAudioWindow : Window
     // Close are one path, written here once.
     private void Window_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
+        if (System.Windows.Input.Keyboard.FocusedElement is System.Windows.Controls.Primitives.TextBoxBase)
+        {
+            return;
+        }
+
         if (e.Key == System.Windows.Input.Key.Escape)
         {
             e.Handled = true;
@@ -246,6 +277,8 @@ public partial class BroadcastAudioWindow : Window
     {
         try
         {
+            _sleepStoppedNotice = false;
+            ClearSleepNotice();
             _session.Start();
         }
         catch (Exception exception)
@@ -258,6 +291,9 @@ public partial class BroadcastAudioWindow : Window
     {
         try
         {
+            _sleepStoppedNotice = false;
+            ClearSleepNotice();
+            CancelSleepTimer(announce: false);
             _session.Stop();
         }
         catch (Exception exception)

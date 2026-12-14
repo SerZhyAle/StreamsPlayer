@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Threading;
 using StreamsPlayer.Core;
 
@@ -19,16 +20,30 @@ public partial class PlayerWindow
     private static readonly TimeSpan ScheduleTickInterval = TimeSpan.FromSeconds(30);
 
     private Func<DateTimeOffset, TvScheduleNowNext>? _scheduleLookup;
+    private Action? _openTvGuide;
     private DispatcherTimer? _scheduleTimer;
 
-    internal void AttachTvSchedule(Func<DateTimeOffset, TvScheduleNowNext> lookup)
+    internal void AttachTvSchedule(Func<DateTimeOffset, TvScheduleNowNext> lookup, Action? openTvGuide = null)
     {
         _scheduleLookup = lookup;
+        _openTvGuide = openTvGuide;
         _scheduleTimer = new DispatcherTimer { Interval = ScheduleTickInterval };
         _scheduleTimer.Tick += (_, _) => ApplyTvSchedule();
         Closed += (_, _) => _scheduleTimer.Stop();
         _scheduleTimer.Start();
         ApplyTvSchedule();
+    }
+
+    private MenuItem? BuildTvGuideActionMenuItem()
+    {
+        if (_openTvGuide is not { } open)
+        {
+            return null;
+        }
+
+        var item = new MenuItem { Header = LocalizationService.Get("MenuTvGuide") };
+        item.Click += (_, _) => open();
+        return item;
     }
 
     private void ApplyTvSchedule()

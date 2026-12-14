@@ -37,6 +37,9 @@ public partial class PlayerWindow : Window
     // Not readonly: a playlist channel advances by moving to the next item's URL (196 section 6.3),
     // the same way a retry moves to a new leg. Everything else reads it as an immutable record.
     private StreamChannel _channel;
+    // STRWIN-0387 (S12-5): the address this window was opened with, kept across playlist advances so
+    // geometry and quality memory recall and persist under the same channel key.
+    private readonly string _openedUrl;
     private readonly CurrentLog _log;
     private readonly Action<string, BitmapSource>? _onThumbnail;
     // SP-0038 / SP-0179: the user's folder per capture kind, read per save, not captured at open, so a folder
@@ -176,6 +179,7 @@ public partial class PlayerWindow : Window
     {
         InitializeComponent();
         _channel = channel;
+        _openedUrl = channel.Url;
         _log = log;
         _onThumbnail = onThumbnail;
         _captureFolder = captureFolder;
@@ -226,8 +230,10 @@ public partial class PlayerWindow : Window
         // of standing in front of the first open. Video only - radio has no renditions to choose between,
         // so its first open must not pay a read that could never produce a ceiling.
         _qualityRecall = channel.MediaKind == MediaKind.Video
-            ? QualityMemoryFile.RecallAsync(channel.Url, DateTimeOffset.UtcNow)
+            ? QualityMemoryFile.RecallAsync(_openedUrl, DateTimeOffset.UtcNow)
             : null;
+        // STRWIN-0401: recall per-channel local picture preferences alongside quality memory.
+        _pictureRecall = VideoPicturePreferencesFile.RecallAsync(_openedUrl);
         Topmost = topmost;
         _settingsReady = true;
         TitleText.Text = StreamTitleFormatter.Display(channel.Title);
@@ -281,6 +287,8 @@ public partial class PlayerWindow : Window
         RefreshSignalHealthText(); // SP-0045: the stripe's tooltip is assigned, not bound, so it replays here
         RefreshInterruptionNotice(); // SP-0072: same reason - one of its states carries numbers
         ApplyNowPlaying(); // SP-0073: same reason - the line wraps untranslated broadcast text in a translated one
+        RefreshStatsOverlayLocalization();
+        RefreshSleepTimerLocalization();
         ReservePlayerButtonWidths();
     }
 
@@ -333,6 +341,7 @@ public partial class PlayerWindow : Window
             // SP-0076: the ladder is still read only after this open, but what earlier sessions recorded about
             // this source is a local file and arrives in time to shape it.
             await ApplyRememberedCeilingAsync();
+            await ApplyRememberedPictureAsync();
             if (_closing)
             {
                 return; // the window was closed inside the read; PlayerWindow_Closed has already torn down
@@ -511,7 +520,7 @@ public partial class PlayerWindow : Window
     // SP-0045 rides this existing tick rather than adding one: the observation cadence is the budget.
     private void StatsTimer_Tick(object? sender, EventArgs e)
     {
-        if (_closing)
+        if (_closing || _sleepTimerStopped)
         {
             return;
         }
@@ -540,6 +549,7 @@ public partial class PlayerWindow : Window
         // the 8 s threshold and 3 s does not - the watchdog would report a dead source a second late.
         ObserveOpenBudget();
         ObserveRecording(); // SP-0121 rides it too: the badge timer, the engine-state check and the resume retry
+        UpdateStatsOverlay(); // STRWIN-0401 rides this tick only while the overlay is visible
     }
 
     /// <summary>
@@ -625,7 +635,7 @@ public partial class PlayerWindow : Window
         var epoch = ReadAttemptEpoch();
         Dispatcher.BeginInvoke(() =>
         {
-            if (!_closing && !_failureShown && ReferenceEquals(source, _backend) &&
+            if (!_closing && !_failureShown && !_sleepTimerStopped && ReferenceEquals(source, _backend) &&
                 IsCurrentAttemptReport(epoch, "end_reached"))
             {
                 AdvanceOrRecover("end_reached", new PlaybackFailureSignal("end_reached", EndReached: true));
@@ -644,7 +654,7 @@ public partial class PlayerWindow : Window
 
     private void UpdateBuffering(float cache)
     {
-        if (_closing || _failureShown)
+        if (_closing || _failureShown || _sleepTimerStopped)
         {
             // SP-0120: queued by the engine before the window closed, run after teardown began. It reads the
             // position, the statistics and the track list; the backend answers those neutrally once released,
@@ -813,7 +823,7 @@ public partial class PlayerWindow : Window
         var certificateRefused = source.RejectedCertificate;
         Dispatcher.BeginInvoke(() =>
         {
-            if (!_closing && !_failureShown && ReferenceEquals(source, _backend) &&
+            if (!_closing && !_failureShown && !_sleepTimerStopped && ReferenceEquals(source, _backend) &&
                 IsCurrentAttemptReport(epoch, "engine_error"))
             {
                 AdvanceOrRecover("engine_error", certificateRefused
@@ -901,9 +911,9 @@ public partial class PlayerWindow : Window
             return;
         }
 
-        if (_closing || _recoveryInFlight)
+        if (_closing || _recoveryInFlight || _sleepTimerStopped)
         {
-            return; // window tearing down, or a decision for this same failure is already being applied
+            return; // window tearing down, sleep-stopped, or a decision for this same failure is already being applied
         }
 
         if (_failureShown)
@@ -1018,7 +1028,7 @@ public partial class PlayerWindow : Window
             }
 
             // SP-0250: a removal that came during the backoff has ended the broadcast; it is not re-opened behind the verdict.
-            if (_closing || _broadcastEnded)
+            if (_closing || _broadcastEnded || _sleepTimerStopped)
             {
                 return;
             }
@@ -1044,7 +1054,7 @@ public partial class PlayerWindow : Window
     // has stopped on both counts is torn down and re-prepared.
     private void WatchdogTimer_Tick(object? sender, EventArgs e)
     {
-        if (_closing || _recoveryInFlight || !_reachedLive)
+        if (_closing || _recoveryInFlight || !_reachedLive || _sleepTimerStopped)
         {
             return;
         }
@@ -1218,7 +1228,7 @@ public partial class PlayerWindow : Window
             UpdateMuteButton();
         }
 
-        if (_settingsReady)
+        if (_settingsReady && !_suppressVolumeSave)
         {
             // The engine already heard the new level; only the persisted preference waits for the
             // slider to settle. Dragging it back and forth used to queue one whole-catalog save per
@@ -1283,9 +1293,19 @@ public partial class PlayerWindow : Window
         var about = new MenuItem { Header = LocalizationService.Get("MenuAboutChannel") };
         about.Click += AboutChannel_Click;
 
+        menu.Items.Add(BuildAspectRatioMenu());
+        menu.Items.Add(BuildDeinterlaceMenu());
+        menu.Items.Add(BuildStreamStatsMenuItem());
+        menu.Items.Add(BuildSleepTimerMenuItem(menu));
+        menu.Items.Add(new Separator());
         menu.Items.Add(topmost);
         menu.Items.Add(pin);
         menu.Items.Add(about);
+        if (BuildTvGuideActionMenuItem() is { } tvGuide)
+        {
+            menu.Items.Add(tvGuide);
+        }
+
         menu.Items.Add(BuildCollectionMenu());
         menu.Items.Add(BuildNewCollectionMenuItem());
         ShowControlPanelMenu(ActionsButton, menu);
@@ -1405,10 +1425,13 @@ public partial class PlayerWindow : Window
         }
     }
 
-    // The overlay's preview handler also sees clicks aimed at the control panel, so a double
-    // click on a button or on the volume slider must not resize the window.
+    // The overlay's preview handler also sees clicks aimed at interactive overlay panels, so a click
+    // on a control-panel button, the sleep notice, or the broadcast failure panel must not be swallowed.
     private bool IsOnControlPanel(object source) =>
-        source is Visual visual && (ReferenceEquals(visual, ControlPanel) || ControlPanel.IsAncestorOf(visual));
+        source is Visual visual && (
+            ReferenceEquals(visual, ControlPanel) || ControlPanel.IsAncestorOf(visual) ||
+            ReferenceEquals(visual, SleepStoppedPanel) || SleepStoppedPanel.IsAncestorOf(visual) ||
+            ReferenceEquals(visual, BroadcastFailurePanel) || BroadcastFailurePanel.IsAncestorOf(visual));
 
     private void ShowControls()
     {
@@ -1553,6 +1576,7 @@ public partial class PlayerWindow : Window
         _statsTimer.Tick -= StatsTimer_Tick;
         _watchdogTimer.Stop();
         _watchdogTimer.Tick -= WatchdogTimer_Tick;
+        StopSleepTicker();
         DetachBackendEvents(_backend);
         DisposeAttemptResource();
 

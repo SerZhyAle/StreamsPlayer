@@ -1,0 +1,311 @@
+{
+  "id": "02-catalog-arrives",
+  "summary": "The person then downloads the bank: every waiting reference is settled in its own place.",
+  "mode": "bankInstalled",
+  "file": "",
+  "bank": [
+    {
+      "id": "30000000-0000-4000-8000-000000000001",
+      "url": "https://radio.example.org/jazz.mp3"
+    },
+    {
+      "id": "30000000-0000-4000-8000-000000000002",
+      "url": "https://radio.example.org/classic.mp3"
+    },
+    {
+      "id": "30000000-0000-4000-8000-000000000003",
+      "url": "https://radio.example.org/talk.mp3"
+    },
+    {
+      "id": "30000000-0000-4000-8000-000000000004",
+      "url": "https://tv.example.org/cinema.m3u8?key=public"
+    },
+    {
+      "id": "30000000-0000-4000-8000-000000000005",
+      "url": "https://radio.example.org/town.aac"
+    },
+    {
+      "id": "30000000-0000-4000-8000-000000000006",
+      "url": "https://radio.example.org/folk.mp3"
+    }
+  ],
+  "before": {
+    "channels": [
+      {
+        "id": "10000000-0000-4000-8000-000000000001",
+        "url": "http://stream.example.com:8000/morning.mp3",
+        "title": "Morning Radio",
+        "origin": "manual",
+        "mediaKind": "audio",
+        "addedAt": "2026-10-01T08:30:00Z"
+      },
+      {
+        "id": "10000000-0000-4000-8000-000000000002",
+        "url": "https://video.example.com/news/index.m3u8",
+        "title": "World News",
+        "origin": "imported",
+        "mediaKind": "video",
+        "category": "News",
+        "topic": "Current affairs",
+        "language": "english",
+        "country": "GB",
+        "homepage": "https://www.example.com/",
+        "tvgId": "news.example",
+        "addedAt": "2026-10-02T09:00:00Z"
+      },
+      {
+        "id": "10000000-0000-4000-8000-000000000003",
+        "url": "rtsp://camera.example.net/front",
+        "title": "Front camera",
+        "origin": "manual",
+        "mediaKind": "rtsp",
+        "addedAt": "2026-10-03T10:00:00Z"
+      },
+      {
+        "id": "10000000-0000-4000-8000-000000000004",
+        "url": "https://town.example.net/live.aac",
+        "title": "Town Radio",
+        "origin": "localCatalog",
+        "mediaKind": "audio",
+        "protocol": "HTTP",
+        "format": "AAC",
+        "bitrate": "128",
+        "isLive": true,
+        "access": "geoRestricted",
+        "addedAt": "2026-10-04T11:00:00Z"
+      },
+      {
+        "id": "10000000-0000-4000-8000-000000000005",
+        "url": "http://192.0.2.10:8080/live-audio.aac",
+        "title": "Phone in the kitchen",
+        "origin": "imported",
+        "mediaKind": "audio",
+        "isLive": true,
+        "addedAt": "2026-10-05T12:00:00Z",
+        "broadcast": {
+          "mode": "AUDIO_ONLY",
+          "sourceId": "example-device-1:microphone",
+          "targetLatencyMs": 500
+        }
+      }
+    ],
+    "pins": [
+      {
+        "catalog": "https://radio.example.org/jazz.mp3"
+      },
+      {
+        "channel": "10000000-0000-4000-8000-000000000001"
+      },
+      {
+        "channel": "10000000-0000-4000-8000-000000000002"
+      }
+    ],
+    "collections": [
+      {
+        "id": "20000000-0000-4000-8000-000000000001",
+        "name": "Evening",
+        "members": [
+          {
+            "channel": "10000000-0000-4000-8000-000000000002"
+          },
+          {
+            "catalog": "https://radio.example.org/classic.mp3"
+          },
+          {
+            "channel": "10000000-0000-4000-8000-000000000001"
+          }
+        ]
+      },
+      {
+        "id": "20000000-0000-4000-8000-000000000002",
+        "name": "Empty one",
+        "members": []
+      }
+    ],
+    "hidden": [
+      {
+        "catalog": "https://radio.example.org/talk.mp3"
+      },
+      {
+        "channel": "10000000-0000-4000-8000-000000000004"
+      }
+    ],
+    "schedulePairings": [
+      {
+        "channel": "10000000-0000-4000-8000-000000000002",
+        "scheduleChannelId": "news.example"
+      },
+      {
+        "catalog": "https://tv.example.org/cinema.m3u8?key=public",
+        "scheduleChannelId": null
+      }
+    ],
+    "preferences": {
+      "appearance": {
+        "theme": "Dark",
+        "tileSize": "Large",
+        "viewMode": "Grid",
+        "animatedBackdrop": false,
+        "hideAdultContent": true,
+        "mainWindowTopmost": true,
+        "playerWindowTopmost": true,
+        "keepPlayerControlsVisible": true
+      },
+      "playback": {
+        "videoVolume": 80,
+        "videoMuted": true,
+        "audioVolume": 65,
+        "audioChannelMode": "ReverseStereo",
+        "keepAwakeDuringPlayback": false,
+        "systemMediaControls": true,
+        "videoBackend": "Flyleaf",
+        "updateStreamPreviews": false
+      },
+      "interface": {
+        "language": "Ukrainian"
+      }
+    }
+  },
+  "after": {
+    "channels": [
+      {
+        "id": "10000000-0000-4000-8000-000000000001",
+        "url": "http://stream.example.com:8000/morning.mp3",
+        "title": "Morning Radio",
+        "origin": "manual",
+        "mediaKind": "audio",
+        "addedAt": "2026-10-01T08:30:00Z"
+      },
+      {
+        "id": "10000000-0000-4000-8000-000000000002",
+        "url": "https://video.example.com/news/index.m3u8",
+        "title": "World News",
+        "origin": "imported",
+        "mediaKind": "video",
+        "category": "News",
+        "topic": "Current affairs",
+        "language": "english",
+        "country": "GB",
+        "homepage": "https://www.example.com/",
+        "tvgId": "news.example",
+        "addedAt": "2026-10-02T09:00:00Z"
+      },
+      {
+        "id": "10000000-0000-4000-8000-000000000003",
+        "url": "rtsp://camera.example.net/front",
+        "title": "Front camera",
+        "origin": "manual",
+        "mediaKind": "rtsp",
+        "addedAt": "2026-10-03T10:00:00Z"
+      },
+      {
+        "id": "10000000-0000-4000-8000-000000000004",
+        "url": "https://town.example.net/live.aac",
+        "title": "Town Radio",
+        "origin": "localCatalog",
+        "mediaKind": "audio",
+        "protocol": "HTTP",
+        "format": "AAC",
+        "bitrate": "128",
+        "isLive": true,
+        "access": "geoRestricted",
+        "addedAt": "2026-10-04T11:00:00Z"
+      },
+      {
+        "id": "10000000-0000-4000-8000-000000000005",
+        "url": "http://192.0.2.10:8080/live-audio.aac",
+        "title": "Phone in the kitchen",
+        "origin": "imported",
+        "mediaKind": "audio",
+        "isLive": true,
+        "addedAt": "2026-10-05T12:00:00Z",
+        "broadcast": {
+          "mode": "AUDIO_ONLY",
+          "sourceId": "example-device-1:microphone",
+          "targetLatencyMs": 500
+        }
+      }
+    ],
+    "pins": [
+      {
+        "catalog": "https://radio.example.org/jazz.mp3"
+      },
+      {
+        "channel": "10000000-0000-4000-8000-000000000001"
+      },
+      {
+        "channel": "10000000-0000-4000-8000-000000000002"
+      }
+    ],
+    "collections": [
+      {
+        "id": "20000000-0000-4000-8000-000000000001",
+        "name": "Evening",
+        "members": [
+          {
+            "channel": "10000000-0000-4000-8000-000000000002"
+          },
+          {
+            "catalog": "https://radio.example.org/classic.mp3"
+          },
+          {
+            "channel": "10000000-0000-4000-8000-000000000001"
+          }
+        ]
+      },
+      {
+        "id": "20000000-0000-4000-8000-000000000002",
+        "name": "Empty one",
+        "members": []
+      }
+    ],
+    "hidden": [
+      {
+        "catalog": "https://radio.example.org/talk.mp3"
+      },
+      {
+        "channel": "10000000-0000-4000-8000-000000000004"
+      }
+    ],
+    "schedulePairings": [
+      {
+        "channel": "10000000-0000-4000-8000-000000000002",
+        "scheduleChannelId": "news.example"
+      },
+      {
+        "catalog": "https://tv.example.org/cinema.m3u8?key=public",
+        "scheduleChannelId": null
+      }
+    ],
+    "preferences": {
+      "appearance": {
+        "theme": "Dark",
+        "tileSize": "Large",
+        "viewMode": "Grid",
+        "animatedBackdrop": false,
+        "hideAdultContent": true,
+        "mainWindowTopmost": true,
+        "playerWindowTopmost": true,
+        "keepPlayerControlsVisible": true
+      },
+      "playback": {
+        "videoVolume": 80,
+        "videoMuted": true,
+        "audioVolume": 65,
+        "audioChannelMode": "ReverseStereo",
+        "keepAwakeDuringPlayback": false,
+        "systemMediaControls": true,
+        "videoBackend": "Flyleaf",
+        "updateStreamPreviews": false
+      },
+      "interface": {
+        "language": "Ukrainian"
+      }
+    }
+  },
+  "numbers": {
+    "settled": 4
+  },
+  "waiting": 0,
+  "mintedIds": []
+}

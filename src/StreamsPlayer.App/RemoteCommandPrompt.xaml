@@ -13,18 +13,22 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <TextBlock x:Name="QuestionText" TextWrapping="Wrap" Margin="0,0,0,8" />
+        <TextBlock x:Name="QuestionText" TextWrapping="Wrap" Margin="0,0,0,8"
+                   AutomationProperties.AutomationId="prompt-title" />
         <!-- STRWIN-0342: a terminal command, whole, read left to right in every interface language. -->
         <TextBox x:Name="TerminalBox" Grid.Row="1" Style="{DynamicResource Dialog.HandOverValue}"
                  IsReadOnly="True" FlowDirection="LeftToRight" TextWrapping="Wrap"
                  MaxHeight="200" VerticalScrollBarVisibility="Auto" Visibility="Collapsed" Margin="0,0,0,8"
                  AutomationProperties.Name="{DynamicResource RemoteTerminalText}" />
-        <TextBlock x:Name="KindText" Grid.Row="2" TextWrapping="Wrap" Margin="0,0,0,8" />
-        <TextBlock x:Name="CountdownText" Grid.Row="3" Foreground="{DynamicResource Theme.TextMuted}" TextWrapping="Wrap" />
+        <TextBlock x:Name="KindText" Grid.Row="2" TextWrapping="Wrap" Margin="0,0,0,8"
+                   AutomationProperties.AutomationId="prompt-kind" />
+        <TextBlock x:Name="CountdownText" Grid.Row="3" Foreground="{DynamicResource Theme.TextMuted}" TextWrapping="Wrap"
+                   AutomationProperties.AutomationId="prompt-countdown" />
         <WrapPanel Grid.Row="4" HorizontalAlignment="Right" Margin="0,12,0,0">
             <Button x:Name="DeclineButton" Style="{StaticResource CancelAnswerGlyphButton}" Content="{DynamicResource RemotePromptDecline}" Click="Decline_Click"
-                    IsDefault="True" IsCancel="True" />
-            <Button x:Name="AllowButton" Style="{StaticResource ConfirmAnswerGlyphButton}" Content="{DynamicResource RemotePromptAllow}" Click="Allow_Click" />
+                    AutomationProperties.AutomationId="decline" IsDefault="True" IsCancel="True" />
+            <Button x:Name="AllowButton" Style="{StaticResource ConfirmAnswerGlyphButton}" Content="{DynamicResource RemotePromptAllow}" Click="Allow_Click"
+                    AutomationProperties.AutomationId="allow" />
         </WrapPanel>
     </Grid>
 </Window>
