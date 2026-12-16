@@ -161,7 +161,9 @@ try {
     }
 
     # Start stub WinForms target process.
-    $stubProc = Start-Process -FilePath 'pwsh' -ArgumentList @(
+    $pwshExe = (Get-Process -Id $PID).Path
+    if (-not $pwshExe) { $pwshExe = 'pwsh' }
+    $stubProc = Start-Process -FilePath $pwshExe -ArgumentList @(
         '-NoProfile', '-STA', '-File', $stubScriptPath,
         '-CmdFile', $cmdFile, '-AckFile', $ackFile, '-ReadyFile', $readyFile
     ) -WindowStyle Normal -PassThru

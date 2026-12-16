@@ -1,19 +1,19 @@
 #requires -Version 7.0
 <#
 .SYNOPSIS
-  SP-0261: prove that msix/identity.json is the identity the package build and the Store read-back already used.
+  SP-0261: prove that publishing/msix/identity.json is the identity the package build and the Store read-back already used.
 
 .DESCRIPTION
   Fast, local and read-only: no build, no Windows SDK, no network, no Store call.
 
-    agrees   the three build values equal the reserved constants held independently in msix/Assert-MsixPackage.ps1;
+    agrees   the three build values equal the reserved constants held independently in publishing/msix/Assert-MsixPackage.ps1;
              Publisher, PublisherDisplayName, Store ID and Package Family Name equal the identity table of
-             msix/README.md; Store ID and IARC rating id equal STORE_PUBLISHING.md
+             publishing/msix/README.md; Store ID and IARC rating id equal STORE_PUBLISHING.md
     derives  the Package Family Name is the Identity Name, an underscore and the 13-character hash of the Publisher
     shapes   the Store ID is twelve characters, the rating id (when present) is a GUID, no account identifier key
-    build    msix/build-msix.ps1 reads the file and carries none of the three values as a literal; a copy of it in a
+    build    publishing/msix/build-msix.ps1 reads the file and carries none of the three values as a literal; a copy of it in a
              folder with no identity.json stops with a message naming the file and creates nothing (no stage, no
-             artifacts folder)
+             dist folder)
     refuses  the reader throws on an absent file, an empty file, text that is not JSON, a JSON array, and a file that
              lacks any one required value
 
@@ -27,7 +27,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $msix = $PSScriptRoot
-$root = Split-Path $msix -Parent
+$root = Split-Path (Split-Path $msix -Parent) -Parent
 . (Join-Path $msix 'MsixIdentity.ps1')
 
 $failures = [System.Collections.Generic.List[string]]::new()
@@ -65,11 +65,11 @@ try {
     # agrees: the two documents that state the same values
     $readme = Get-Content -LiteralPath (Join-Path $msix 'README.md') -Raw
     $cell = '\|\s*`([^`]+)`\s*\|'
-    Check ($identity.IdentityName -ceq (Get-Match $readme ('^\|\s*`Package/Identity/Name`\s*' + $cell))) 'IdentityName equals the msix/README.md table'
-    Check ($identity.Publisher -ceq (Get-Match $readme ('^\|\s*`Package/Identity/Publisher`\s*' + $cell))) 'Publisher equals the msix/README.md table'
-    Check ($identity.PublisherDisplayName -ceq (Get-Match $readme ('^\|\s*`Package/Properties/PublisherDisplayName`\s*' + $cell))) 'PublisherDisplayName equals the msix/README.md table'
-    Check ($identity.PackageFamilyName -ceq (Get-Match $readme ('^\|\s*Package Family Name \(PFN\)\s*' + $cell))) 'PackageFamilyName equals the msix/README.md table'
-    Check ($identity.StoreId -ceq (Get-Match $readme ('^\|\s*Store ID\s*' + $cell))) 'StoreId equals the msix/README.md table'
+    Check ($identity.IdentityName -ceq (Get-Match $readme ('^\|\s*`Package/Identity/Name`\s*' + $cell))) 'IdentityName equals the publishing/msix/README.md table'
+    Check ($identity.Publisher -ceq (Get-Match $readme ('^\|\s*`Package/Identity/Publisher`\s*' + $cell))) 'Publisher equals the publishing/msix/README.md table'
+    Check ($identity.PublisherDisplayName -ceq (Get-Match $readme ('^\|\s*`Package/Properties/PublisherDisplayName`\s*' + $cell))) 'PublisherDisplayName equals the publishing/msix/README.md table'
+    Check ($identity.PackageFamilyName -ceq (Get-Match $readme ('^\|\s*Package Family Name \(PFN\)\s*' + $cell))) 'PackageFamilyName equals the publishing/msix/README.md table'
+    Check ($identity.StoreId -ceq (Get-Match $readme ('^\|\s*Store ID\s*' + $cell))) 'StoreId equals the publishing/msix/README.md table'
     $playbook = Get-Content -LiteralPath (Join-Path $root 'STORE_PUBLISHING.md') -Raw
     Check ($identity.StoreId -ceq (Get-Match $playbook ('^\|\s*Store ID\s*' + $cell))) 'StoreId equals the STORE_PUBLISHING.md table'
     $iarc = $identity.PSObject.Properties['IarcRatingId']?.Value
@@ -93,14 +93,14 @@ try {
 
     # build: no identity file, no build - and nothing is created before the stop
     $bare = Join-Path $work 'bare'
-    $bareMsix = Join-Path $bare 'msix'
+    $bareMsix = Join-Path $bare 'publishing/msix'
     New-Item -ItemType Directory -Path $bareMsix -Force | Out-Null
     Copy-Item -LiteralPath $buildPath, (Join-Path $msix 'MsixIdentity.ps1') -Destination $bareMsix
     $output = (& pwsh -NoProfile -File (Join-Path $bareMsix 'build-msix.ps1') 2>&1 | Out-String)
     $exit = $LASTEXITCODE
     Check ($exit -ne 0) "a build with no identity.json exits non-zero (exit $exit)"
     Check ($output -match 'identity file was not found') 'the stop names the missing identity file'
-    Check (-not (Test-Path -LiteralPath (Join-Path $bare 'artifacts')) -and -not (Test-Path -LiteralPath (Join-Path $bareMsix 'stage'))) 'a build with no identity.json creates no publish or stage folder'
+    Check (-not (Test-Path -LiteralPath (Join-Path $bare 'dist')) -and -not (Test-Path -LiteralPath (Join-Path $bareMsix 'stage'))) 'a build with no identity.json creates no publish or stage folder'
 
     # refuses: the reader
     function Test-Refused([string] $Label, [string] $Content) {

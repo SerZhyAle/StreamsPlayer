@@ -6,7 +6,7 @@ namespace StreamsPlayer.App;
 
 internal static class StreamShortcutService
 {
-    /// <summary>The package's execution alias (<c>msix/AppxManifest.xml</c>); it must match the file name.</summary>
+    /// <summary>The package's execution alias (<c>publishing/msix/AppxManifest.xml</c>); it must match the file name.</summary>
     private const string ExecutionAlias = "StreamsPlayer.exe";
 
     // GetCurrentPackageFullName's answer for a process that has no package identity.

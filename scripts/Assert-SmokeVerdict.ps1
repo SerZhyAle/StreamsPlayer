@@ -5,7 +5,7 @@
 .DESCRIPTION
   The smoke gate runs only on the owner's machine, so its PASS travels as a committed file:
   release-verdicts/<version>.json, written by scripts/Write-SmokeVerdict.ps1. This is the gate that
-  file has to pass, extracted from release.yml so the Store package build (msix/build-msix.ps1) refuses
+  file has to pass, extracted from release.yml so the Store package build (publishing/msix/build-msix.ps1) refuses
   the same thing the release workflow refuses: a package must not be built from a version the smoke
   gate never judged.
 

@@ -7,7 +7,7 @@
       Read-CliManifest         reads docs/cli-commands.json; throws a sentence a person can act on.
       Get-CliManifestProblem   the member gate: every member of APP-COMMANDS rule 18 is there and every closed set holds.
       ConvertTo-CliDocMarkdown the render: docs/CLI.md, LF line ends, byte-identical for the same manifest.
-      ConvertTo-CliStoreManifest  the second render target: msix/cli-commands.store.json, the manifest a Microsoft Store
+      ConvertTo-CliStoreManifest  the second render target: publishing/msix/cli-commands.store.json, the manifest a Microsoft Store
                                build embeds (REMOTE-CONTROL rule 28).
       Test-CliDocCurrent       the rendered text equals the file on disk (line ends ignored).
 
@@ -444,7 +444,7 @@ function Invoke-CliDocBuild {
 
     $manifestPath = Join-Path $Root 'docs/cli-commands.json'
     $documentPath = Join-Path $Root 'docs/CLI.md'
-    $storePath = Join-Path $Root 'msix/cli-commands.store.json'
+    $storePath = Join-Path $Root 'publishing/msix/cli-commands.store.json'
     try {
         $manifest = Read-CliManifest -Path $manifestPath
     }
@@ -476,7 +476,7 @@ function Invoke-CliDocBuild {
             return 1
         }
         if (-not (Test-CliDocCurrent -Path $storePath -Rendered $store)) {
-            Write-Output 'build-cli-doc: msix/cli-commands.store.json is not what docs/cli-commands.json renders - run tools/Build-CliDoc.ps1 and commit both.'
+            Write-Output 'build-cli-doc: publishing/msix/cli-commands.store.json is not what docs/cli-commands.json renders - run tools/Build-CliDoc.ps1 and commit both.'
             Write-Output 'build-cli-doc: FAIL (the Store variant is stale)'
             return 1
         }

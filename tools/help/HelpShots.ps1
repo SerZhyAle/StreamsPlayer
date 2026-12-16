@@ -1,3 +1,8 @@
+if (-not (Get-Command Get-FileDoDirSha256Map -ErrorAction SilentlyContinue)) {
+    $fileDoHelper = Join-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) 'scripts/FileDoCli.ps1'
+    if (Test-Path -LiteralPath $fileDoHelper -PathType Leaf) { . $fileDoHelper }
+}
+
 function Get-HelpShotName([string] $Page, [string] $Locale, [string] $Theme) {
     if ($Page -cnotmatch '^[a-z0-9]+(?:-[a-z0-9]+)*$' -or $Locale -cnotmatch '^[a-z]{2}$' -or
         $Theme -cnotin 'dark', 'light') {
@@ -14,6 +19,7 @@ function Assert-HelpShotSet($Set, [string] $Page, [string[]] $Locales, [string] 
     }
 
     $seen = @{}
+    $imageHashes = Get-FileDoDirSha256Map -Path $ImageRoot -Upper
     foreach ($shot in $Set.shots) {
         $name = Get-HelpShotName $Page $shot.locale $shot.theme
         if ($shot.locale -cnotin $Locales -or $seen.ContainsKey($name) -or
@@ -23,8 +29,9 @@ function Assert-HelpShotSet($Set, [string] $Page, [string[]] $Locales, [string] 
         }
         $seen[$name] = $true
         $path = Join-Path $ImageRoot $name
+        $actualHash = if ($imageHashes.ContainsKey($name)) { $imageHashes[$name] } elseif (Test-Path -LiteralPath $path -PathType Leaf) { Get-FileDoSha256 -Path $path -Upper } else { $null }
         if ($shot.sha256 -cnotmatch '^[A-F0-9]{64}$' -or -not (Test-Path -LiteralPath $path -PathType Leaf) -or
-            (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -cne $shot.sha256) {
+            $actualHash -cne $shot.sha256) {
             throw "$name is missing or differs from the generated capture."
         }
 

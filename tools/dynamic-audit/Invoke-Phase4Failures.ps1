@@ -14,6 +14,7 @@ param(
     [ValidateSet('portable', 'msix')] [string] $TargetKind = 'portable',
     [string[]] $Scenes = @('E1', 'E2', 'E4', 'E5', 'E6', 'H13'),
     [string] $ControlBandPath = 'temp\STRWIN-0219\phase0\control-band.json',
+    [string] $CoreAssemblyPath = '',
     [switch] $DryRunManifestGuard
 )
 
@@ -43,6 +44,7 @@ function Resolve-TargetBinary {
         return $null
     }
     $resolved = if ([System.IO.Path]::IsPathRooted($PathArg)) { $PathArg } else { Join-Path $root $PathArg }
+    if (Test-Path -LiteralPath $resolved -PathType Container) { $resolved = Join-Path $resolved 'StreamsPlayer.exe' }
     if (Test-Path -LiteralPath $resolved -PathType Leaf) { return $resolved }
     return $null
 }
@@ -64,7 +66,16 @@ $outDir = Join-Path $root "temp\STRWIN-0219\runs\phase4\$TargetKind"
 New-Item -ItemType Directory -Path $outDir -Force | Out-Null
 
 # Load Core contract constants dynamically for H13.
-$corePath = Resolve-CoreAssemblyPath -Purpose 'Read H13 contract bounds from StreamsPlayer.Core'
+$coreArgs = @{ Purpose = 'Read H13 contract bounds from StreamsPlayer.Core' }
+if (-not [string]::IsNullOrWhiteSpace($CoreAssemblyPath)) {
+    $coreArgs['AssemblyPath'] = $CoreAssemblyPath
+} else {
+    $coreBesideExe = Join-Path (Split-Path $exe -Parent) 'StreamsPlayer.Core.dll'
+    if (Test-Path -LiteralPath $coreBesideExe -PathType Leaf) {
+        $coreArgs['AssemblyPath'] = $coreBesideExe
+    }
+}
+$corePath = Resolve-CoreAssemblyPath @coreArgs
 $coreAsm = [System.Reflection.Assembly]::Load([System.IO.File]::ReadAllBytes($corePath))
 $contractCaps = [ordered]@{
     m3uMaximumNewEntries     = $coreAsm.GetType('StreamsPlayer.Core.M3uPlaylistParser', $true).GetField('MaximumNewEntries').GetValue($null)

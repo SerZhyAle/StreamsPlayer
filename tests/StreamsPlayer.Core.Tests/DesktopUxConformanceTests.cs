@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
@@ -304,5 +305,146 @@ public sealed class DesktopUxConformanceTests
         var lineStart = text.LastIndexOf('\n', Math.Max(0, offset - 1)) + 1;
         var leading = text.AsSpan(lineStart, offset - lineStart).TrimStart();
         return leading.StartsWith("//", StringComparison.Ordinal) || leading.StartsWith("*", StringComparison.Ordinal);
+    }
+
+    private static readonly Regex DynamicResourceKey = new(@"^\{DynamicResource\s+([A-Za-z0-9_.-]+)\}$", RegexOptions.Compiled);
+
+    /// <summary>
+    /// STRWIN-0408: <c>APP-BEHAVIOUR</c> rule 2 static longest-language check for fixed-size
+    /// (<c>ResizeMode="NoResize"</c> without <c>SizeToContent</c>) windows across all 13 shipped locales.
+    /// </summary>
+    [Fact]
+    public void FixedSizeWindowsFitLongestShippedLanguageLabels()
+    {
+        var dictionaries = LocalizationDictionary.LoadAll();
+        Assert.True(dictionaries.Count >= 13, $"Expected at least 13 dictionaries, found {dictionaries.Count}.");
+
+        var xamlFiles = AppSourceFile.LoadAll("*.xaml")
+            .Where(file => !file.Name.StartsWith("Localization.", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        var fixedWindowsChecked = 0;
+        var problems = new List<string>();
+
+        foreach (var file in xamlFiles)
+        {
+            XDocument doc;
+            try
+            {
+                doc = XDocument.Parse(file.Text);
+            }
+            catch (XmlException)
+            {
+                continue;
+            }
+
+            var root = doc.Root;
+            if (root is null || root.Name.LocalName != "Window")
+            {
+                continue;
+            }
+
+            if (!string.Equals((string?)root.Attribute("ResizeMode"), "NoResize", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var sizeToContent = (string?)root.Attribute("SizeToContent");
+            if (string.Equals(sizeToContent, "Height", StringComparison.Ordinal) ||
+                string.Equals(sizeToContent, "WidthAndHeight", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (!double.TryParse((string?)root.Attribute("Width"), NumberStyles.Float, CultureInfo.InvariantCulture, out var width) ||
+                !double.TryParse((string?)root.Attribute("Height"), NumberStyles.Float, CultureInfo.InvariantCulture, out var height))
+            {
+                continue;
+            }
+
+            fixedWindowsChecked++;
+            var contentWidth = Math.Max(120.0, width - 36.0);
+            var estimatedTextHeight = 0.0;
+
+            foreach (var element in root.Descendants())
+            {
+                var localName = element.Name.LocalName;
+                if (localName == "TextBlock")
+                {
+                    var textAttr = (string?)element.Attribute("Text");
+                    var match = textAttr is not null ? DynamicResourceKey.Match(textAttr.Trim()) : Match.Empty;
+                    if (!match.Success)
+                    {
+                        continue;
+                    }
+
+                    var key = match.Groups[1].Value;
+                    var (longestLocale, longestText) = LongestLocalizedValue(dictionaries, key);
+                    var wraps = string.Equals((string?)element.Attribute("TextWrapping"), "Wrap", StringComparison.Ordinal);
+
+                    if (longestText.Length > 20 && !wraps)
+                    {
+                        problems.Add(
+                            $"{file.Name}: TextBlock key '{key}' is {longestText.Length} chars in '{longestLocale}' " +
+                            "without TextWrapping=\"Wrap\" (APP-BEHAVIOUR rule 2).");
+                    }
+
+                    var inNarrowColumn = element.Attribute("Grid.ColumnSpan") is null &&
+                                         element.Parent?.Elements().Any(e => e.Name.LocalName == "Grid.ColumnDefinitions") == true;
+                    var effectiveWidth = inNarrowColumn ? contentWidth * 0.38 : contentWidth;
+                    var lines = Math.Max(1, (int)Math.Ceiling((longestText.Length * 7.5) / effectiveWidth));
+                    estimatedTextHeight += lines * 19.0 + 8.0;
+                }
+                else if (localName is "Button" or "LinkButton")
+                {
+                    var contentAttr = (string?)element.Attribute("Content");
+                    var match = contentAttr is not null ? DynamicResourceKey.Match(contentAttr.Trim()) : Match.Empty;
+                    if (!match.Success)
+                    {
+                        continue;
+                    }
+
+                    var key = match.Groups[1].Value;
+                    var (longestLocale, longestText) = LongestLocalizedValue(dictionaries, key);
+                    var estimatedButtonWidth = longestText.Length * 7.5 + 44.0;
+                    if (estimatedButtonWidth > contentWidth)
+                    {
+                        problems.Add(
+                            $"{file.Name}: {localName} key '{key}' ({longestText.Length} chars in '{longestLocale}') " +
+                            $"exceeds dialog width {contentWidth:0} DIPs.");
+                    }
+                }
+            }
+
+            // Title bar (~32 DIPs) + vertical margins (36 DIPs) + action row (~44 DIPs).
+            var availableHeight = height - 112.0;
+            if (estimatedTextHeight > availableHeight)
+            {
+                problems.Add(
+                    $"{file.Name}: estimated worst-case localized text height ({estimatedTextHeight:0} DIPs) " +
+                    $"exceeds available height ({availableHeight:0} DIPs) of fixed Height={height:0}.");
+            }
+        }
+
+        Assert.True(fixedWindowsChecked >= 4, $"Expected at least 4 fixed-size windows, inspected {fixedWindowsChecked}.");
+        Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
+    }
+
+    private static (string Locale, string Value) LongestLocalizedValue(
+        IReadOnlyList<LocalizationDictionary> dictionaries,
+        string key)
+    {
+        var bestLocale = "en";
+        var bestValue = string.Empty;
+        foreach (var dictionary in dictionaries)
+        {
+            if (dictionary.Values.TryGetValue(key, out var value) && value.Length > bestValue.Length)
+            {
+                bestLocale = dictionary.Code;
+                bestValue = value;
+            }
+        }
+
+        return (bestLocale, bestValue);
     }
 }

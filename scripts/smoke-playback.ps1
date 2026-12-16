@@ -28,7 +28,7 @@
     - libvlc.dll and libvlccore.dll must be loaded from the published folder under test. A copy found
       anywhere else means the round proved some other package's natives.
     - Every probe runs against a fresh profile of its own (STREAMSPLAYER_DATA_DIRECTORY, under
-      artifacts/smoke-profile). The owner's running copy is never closed - SP-0118's instance identity
+      dist/smoke-profile). The owner's running copy is never closed - SP-0118's instance identity
       makes a relocated profile an instance of its own - and the owner's session logs are never rotated;
       the gate checks that last point itself and fails if they changed.
 
@@ -50,7 +50,7 @@
   The last stdout line is `smoke-playback: PASS|FAIL|COULD NOT VERIFY (..)`.
 
 .PARAMETER AppPath
-  StreamsPlayer.exe to test. Defaults to publishing the current tree into artifacts/smoke, because
+  StreamsPlayer.exe to test. Defaults to publishing the current tree into dist/smoke, because
   the thing worth testing is publish output: that is the shape that ships, and SP-0093 lived in the
   runtime a publish selects, not in any source file.
 
@@ -99,6 +99,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 . (Join-Path $PSScriptRoot 'SmokeCompanionRound.ps1')
+. (Join-Path $PSScriptRoot 'FileDoCli.ps1')
 
 function Write-Step([string] $Message) { Write-Host "==> $Message" -ForegroundColor Cyan }
 function Write-Good([string] $Message) { Write-Host "    $Message" -ForegroundColor Green }
@@ -108,7 +109,7 @@ function Write-Bad([string] $Message) { Write-Host "    $Message" -ForegroundCol
 # leaves a locked file from an earlier run in place, and that file would then be judged as this run's output.
 function Reset-Folder([string] $Path) {
     if (Test-Path -LiteralPath $Path) {
-        try { Remove-Item -LiteralPath $Path -Recurse -Force -ErrorAction Stop }
+        try { Remove-FileDoItem -Path $Path -Permanent }
         catch { throw "Cannot empty $Path - a leftover there would be tested as this run's output: $($_.Exception.Message)" }
         if (Test-Path -LiteralPath $Path) { throw "Cannot empty $Path - it still exists after removal." }
     }
@@ -303,7 +304,7 @@ function Test-RecordedFile {
 Push-Location $root
 try {
     if (-not $AppPath) {
-        $out = Join-Path $root 'artifacts/smoke'
+        $out = Join-Path $root 'dist/smoke'
         Write-Step "Publishing to $out"
         # Emptied first, or the gate stops: a file an earlier publish left behind is not part of what this tree ships.
         Reset-Folder $out
@@ -329,9 +330,9 @@ try {
     Write-Host "    WPF    = $(if ($wpf) { $wpf.VersionInfo.FileVersion } else { 'framework-dependent' })"
     Write-Host "    libvlc = $(if ($vlc) { $vlc.VersionInfo.FileVersion } else { 'MISSING beside the executable' })"
 
-    $profiles = Join-Path $root 'artifacts/smoke-profile'
+    $profiles = Join-Path $root 'dist/smoke-profile'
     $ownerLogsBefore = Get-OwnerSessionLogs
-    $running = @(Get-Process StreamsPlayer -ErrorAction SilentlyContinue)
+    $running = @(Get-FileDoProcesses -Name 'StreamsPlayer')
     if ($running) { Write-Host "    $($running.Count) StreamsPlayer copy(ies) already running - left alone; the probes use their own profile" }
 
     $rounds = @(
@@ -357,7 +358,7 @@ try {
         foreach ($url in $round.Urls) {
             $index++
             Write-Host "    trying $url"
-            $recordFolder = Join-Path $root "artifacts/smoke-recordings/$($round.Name)"
+            $recordFolder = Join-Path $root "dist/smoke-recordings/$($round.Name)"
             if (-not $SkipRecording) { Reset-Folder $recordFolder }
             $probe = Invoke-PlaybackProbe -Exe $AppPath -Url $url -Round $round `
                 -ProfileDir (Join-Path $profiles "$($round.Name)-$index") -Budget $TimeoutSeconds `

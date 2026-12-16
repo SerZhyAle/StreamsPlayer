@@ -1,7 +1,7 @@
 #requires -Version 7.0
 <#
 .SYNOPSIS
-  SP-0190: fixture tests for msix/Assert-MsixPackage.ps1, the Store read-back of WINDOWS-STORE rules 1-4.
+  SP-0190: fixture tests for publishing/msix/Assert-MsixPackage.ps1, the Store read-back of WINDOWS-STORE rules 1-4.
 
 .DESCRIPTION
   Builds throwaway zip archives shaped like a packed MSIX (a manifest, the notices file, optionally a signature)

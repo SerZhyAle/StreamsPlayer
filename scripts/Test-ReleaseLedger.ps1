@@ -1,12 +1,12 @@
 #requires -Version 7.0
 <#
 .SYNOPSIS
-    Fast fixture tests for scripts/Invoke-ReleaseLedger.ps1 and docs/releases/channels.json (RELEASE-LEDGER 0.1).
+    Fast fixture tests for scripts/Invoke-ReleaseLedger.ps1 and dev/releases/channels.json (RELEASE-LEDGER 0.5).
 
 .DESCRIPTION
     Verifies argument forwarding to a stub release-ledger.ps1, -BestEffort resilience (missing plugin, non-zero exit,
     throwing writer all leave exit 0), non-BestEffort failure propagation, -CheckRender PASS/FAIL/COULD NOT VERIFY
-    against a scratch ledger, and that the repository's own docs/releases/channels.json declares every channel in
+    against a scratch ledger, and that the repository's own dev/releases/channels.json declares every channel in
     .sza-canon.json.
 
     Exit 0 when every check passes, 1 on failure, 2 if setup failed before checks could run (CHECK-VERDICT).
@@ -69,11 +69,11 @@ exit 0
     $r = Invoke-Wrapper @{
         Root = $repoCase; LedgerScriptPath = $stub
         Verb = 'build'; Package = 'app'; Kind = 'test'; Flavor = 'win-x64'
-        Version = '26.1118.2200'; Artifact = 'artifacts/local/win-x64/StreamsPlayer.exe'
+        Version = '26.1118.2200'; Artifact = 'dist/local/win-x64/StreamsPlayer.exe'
     }
     Check ($r.Exit -eq 0 -and $r.Text -match 'stub ok build') "forwards build verb cleanly (exit $($r.Exit))"
     $called = (Get-Content -LiteralPath $calledFile) -join '|'
-    Check ($called -match 'Verb=build' -and $called -match 'Package=app' -and $called -match 'Kind=test' -and $called -match 'Flavor=win-x64' -and $called -match 'Version=26\.1118\.2200' -and $called -match 'Artifact=artifacts/local/win-x64/StreamsPlayer\.exe') "forwards every build argument ($called)"
+    Check ($called -match 'Verb=build' -and $called -match 'Package=app' -and $called -match 'Kind=test' -and $called -match 'Flavor=win-x64' -and $called -match 'Version=26\.1118\.2200' -and $called -match 'Artifact=dist/local/win-x64/StreamsPlayer\.exe') "forwards every build argument ($called)"
     Check ($called -match [regex]::Escape("RepoRoot=$repoCase")) "passes RepoRoot=$repoCase"
 
     # --- 2. -BestEffort never fails the caller ---
@@ -118,9 +118,19 @@ function Format-RlMarkdown($Snapshot, $Events) { return "# Releases`n`nExpected.
     Check ($r.Exit -eq 2 -and $r.Text -match 'COULD NOT VERIFY') "CheckRender reports COULD NOT VERIFY when plugin is absent (exit $($r.Exit))"
 
     # --- 4. Repository channels.json agrees with .sza-canon.json ---
-    # Both files are local-only per REPO-LAYOUT 0.12 / RELEASE-LEDGER 0.3, so a clean clone lacks them.
+    # Both files are local-only per REPO-LAYOUT 0.13 / RELEASE-LEDGER 0.5, so a clean clone lacks them.
     $stampPath = Join-Path $root '.sza-canon.json'
-    $channelsPath = Join-Path $root 'docs/releases/channels.json'
+    $ledgerRel = 'docs/releases'
+    $profilePath = Join-Path $root '.sza-profile.json'
+    if (Test-Path -LiteralPath $profilePath -PathType Leaf) {
+        try {
+            $prof = Get-Content -LiteralPath $profilePath -Raw -Encoding utf8 | ConvertFrom-Json
+            if ($prof.PSObject.Properties['paths'] -and $prof.paths.PSObject.Properties['releasesDir'] -and -not [string]::IsNullOrWhiteSpace([string]$prof.paths.releasesDir)) {
+                $ledgerRel = [string]$prof.paths.releasesDir
+            }
+        } catch { }
+    }
+    $channelsPath = Join-Path $root "$ledgerRel/channels.json"
     $hasStamp = Test-Path -LiteralPath $stampPath -PathType Leaf
     $hasChannels = Test-Path -LiteralPath $channelsPath -PathType Leaf
     if ($hasStamp -and $hasChannels) {
@@ -132,10 +142,10 @@ function Format-RlMarkdown($Snapshot, $Events) { return "# Releases`n`nExpected.
             Check ($declaredKinds -contains [string]$c) "repo channels.json declares stamp channel '$c'"
         }
         $msstore = @($channelsDoc.channels | Where-Object { $_.channel -eq 'msstore' }) | Select-Object -First 1
-        $identity = Get-Content -LiteralPath (Join-Path $root 'msix/identity.json') -Raw -Encoding utf8 | ConvertFrom-Json
-        Check ($null -ne $msstore -and $msstore.storeId -ceq $identity.StoreId) 'repo channels.json msstore storeId matches msix/identity.json'
+        $identity = Get-Content -LiteralPath (Join-Path $root 'publishing/msix/identity.json') -Raw -Encoding utf8 | ConvertFrom-Json
+        Check ($null -ne $msstore -and $msstore.storeId -ceq $identity.StoreId) 'repo channels.json msstore storeId matches publishing/msix/identity.json'
     } elseif ($hasStamp -or $hasChannels) {
-        Check $false "both .sza-canon.json and docs/releases/channels.json exist together (hasStamp=$hasStamp hasChannels=$hasChannels)"
+        Check $false "both .sza-canon.json and $ledgerRel/channels.json exist together (hasStamp=$hasStamp hasChannels=$hasChannels)"
     } else {
         Write-Host 'release-ledger-test: repo stamp/channels cross-check skipped (local-only files absent)'
     }
@@ -161,8 +171,8 @@ Write-Output ("C3=`$c3|`$(`$t3 -match 'COULD NOT VERIFY')")
     Check ($installerScript -match "Invoke-ReleaseLedger\.ps1'\)\s+-Verb\s+build\s+-Package\s+'app'\s+-Kind\s+'test'") "tools/build-installer.ps1 records local installer builds as -Kind 'test'"
     Check ($installerScript -notmatch "Invoke-ReleaseLedger\.ps1'\).*?-Kind\s+'release'") "tools/build-installer.ps1 never records local installer builds as -Kind 'release'"
 
-    $msixScript = Get-Content -LiteralPath (Join-Path $root 'msix/build-msix.ps1') -Raw -Encoding utf8
-    Check ($msixScript -match '(?s)Export-PfxCertificate.*?finally\s*\{.*?Remove-Item\s+-LiteralPath\s+\$pfx') "msix/build-msix.ps1 removes temporary PFX in finally block"
+    $msixScript = Get-Content -LiteralPath (Join-Path $root 'publishing/msix/build-msix.ps1') -Raw -Encoding utf8
+    Check ($msixScript -match '(?s)Export-PfxCertificate.*?finally\s*\{.*?Remove-Item\s+-LiteralPath\s+\$pfx') "publishing/msix/build-msix.ps1 removes temporary PFX in finally block"
 }
 catch {
     $reason = $_.Exception.Message -replace '\s+', ' '

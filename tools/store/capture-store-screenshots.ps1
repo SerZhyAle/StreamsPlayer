@@ -21,12 +21,19 @@
     that copied only catalog-state.json captured an unfiltered grid of stretched favicons.
 
     This needs a real desktop, a stable screen and a populated catalog, so it cannot run in CI.
+    Run windowed captures on the stage machine via windows-stage.ps1 run, pushing the built app,
+    tools/store/, tools/InterfaceLanguages.ps1, scripts/FileDoCli.ps1, the Localization.*.xaml
+    files (-DictionariesDirectory), and a seed profile (-SeedProfile) with catalog-state.json
+    and grid-previews/.
 
     Usage:
       pwsh -NoProfile -File tools/store/capture-store-screenshots.ps1
       # pwsh -File binds only the first of several values and hands the rest to the next positional
-      # parameter, so pass a list through -Command:
+      # parameter, so pass a list through -Command (or comma-separated):
       pwsh -NoProfile -Command "& ./tools/store/capture-store-screenshots.ps1 -Languages de,ar"
+      # Stage run against pushed build + dictionaries + seed profile:
+      pwsh -NoProfile -File tools/store/capture-store-screenshots.ps1 -AppPath <exe-or-dir> `
+        -DictionariesDirectory <dir> -SeedProfile <seed-dir> -OutputDirectory assets/store -Languages de,ar
 #>
 [CmdletBinding()]
 param(
@@ -39,7 +46,13 @@ param(
     [ValidateSet('VerySmall', 'Small', 'Medium', 'Large')] [string] $TileSize = 'VerySmall',
     # By default the sandbox copy is unpinned, so the owner's personal pinned strip does not take half
     # of a public screenshot. The real profile is never touched either way.
-    [switch] $KeepPins
+    [switch] $KeepPins,
+    # Optional path to pushed StreamsPlayer.exe or folder containing it (stage runs).
+    [string] $AppPath = '',
+    # Optional folder holding Localization.*.xaml (stage runs without full src/StreamsPlayer.App).
+    [string] $DictionariesDirectory = '',
+    # Optional pushed seed profile folder (catalog-state.json + grid-previews/) isolated via STREAMSPLAYER_DATA_DIRECTORY.
+    [string] $SeedProfile = ''
 )
 
 Set-StrictMode -Version Latest
@@ -49,7 +62,19 @@ $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/StoreCanvas.ps1"
 
 $root = Get-RepositoryRoot
-if (-not $OutputDirectory) { $OutputDirectory = Join-Path $root 'assets/store' }
+. (Join-Path $root 'scripts/FileDoCli.ps1')
+if (-not $OutputDirectory) {
+    $OutputDirectory = Join-Path $root 'assets/store'
+} elseif (-not [System.IO.Path]::IsPathRooted($OutputDirectory)) {
+    $OutputDirectory = Join-Path $root $OutputDirectory
+}
+$dictDir = if ([string]::IsNullOrWhiteSpace($DictionariesDirectory)) {
+    Join-Path $root 'src/StreamsPlayer.App'
+} elseif ([System.IO.Path]::IsPathRooted($DictionariesDirectory)) {
+    $DictionariesDirectory
+} else {
+    Join-Path $root $DictionariesDirectory
+}
 
 Add-Type -AssemblyName System.Drawing
 Add-Type -AssemblyName System.Windows.Forms
@@ -84,10 +109,60 @@ $PW_RENDERFULLCONTENT = 2
 # and the search box is the one named control that stays on the title line in every layout.
 $VerificationKey = 'SearchName'
 
+# --------------------------------------------------------------------------------------- the app
+
+# Resolve the app binary first so Core assembly discovery can read StreamsPlayer.Core.dll beside a pushed build.
+$exe = ''
+$appLastWrite = $null
+if (-not [string]::IsNullOrWhiteSpace($AppPath)) {
+    $resolvedApp = if ([System.IO.Path]::IsPathRooted($AppPath)) { $AppPath } else { Join-Path $root $AppPath }
+    if (Test-Path -LiteralPath $resolvedApp -PathType Container) {
+        $resolvedApp = Join-Path $resolvedApp 'StreamsPlayer.exe'
+    }
+    if (-not (Test-Path -LiteralPath $resolvedApp -PathType Leaf)) {
+        throw "StreamsPlayer.exe not found at '$resolvedApp'."
+    }
+    $exe = (Resolve-Path -LiteralPath $resolvedApp).ProviderPath
+    $appLastWrite = (Get-Item -LiteralPath $exe).LastWriteTime
+} else {
+    # The newest build wins, and it must be newer than the sources. The first run of this script picked a
+    # 'publish' folder that happened to be three days stale and captured a window built before the
+    # thirteen languages existed - which the language verification below caught. Preferring a publish
+    # folder was the bug; a stale build is worse than no build.
+    $assembly = Get-ChildItem (Join-Path $root 'src/StreamsPlayer.App/bin') -Recurse -Filter 'StreamsPlayer.dll' -ErrorAction SilentlyContinue |
+        Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if (-not $assembly) { throw 'StreamsPlayer.dll not found. Build first: dotnet build StreamsPlayer.sln -c Release' }
+    $exe = Join-Path $assembly.DirectoryName 'StreamsPlayer.exe'
+    if (-not (Test-Path -LiteralPath $exe)) { throw "No StreamsPlayer.exe beside $($assembly.FullName)." }
+    $appLastWrite = $assembly.LastWriteTime
+
+    $srcRoot = Join-Path $root 'src'
+    if (Test-Path -LiteralPath $srcRoot -PathType Container) {
+        $newestSource = Get-ChildItem $srcRoot -Recurse -Include '*.cs', '*.xaml' -File |
+            Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+        if ($newestSource -and $newestSource.LastWriteTime -gt $assembly.LastWriteTime) {
+            throw ("The newest build ({0:yyyy-MM-dd HH:mm}) is older than {1} ({2:yyyy-MM-dd HH:mm}). " -f
+                $assembly.LastWriteTime, $newestSource.Name, $newestSource.LastWriteTime) +
+                'Build first: dotnet build StreamsPlayer.sln -c Release'
+        }
+    }
+}
+$appDir = Split-Path -Parent $exe
+$coreBesideExe = Join-Path $appDir 'StreamsPlayer.Core.dll'
+Write-Host ("Build: {0} ({1:yyyy-MM-dd HH:mm})" -f $exe, $appLastWrite)
+
 # --------------------------------------------------------------------------- resolve the languages
 
-$registry = Get-InterfaceLanguages
-if (-not $Languages) { $Languages = @($registry | ForEach-Object { $_.ListingCode }) }
+$langParams = @{ DictionariesDirectory = $dictDir }
+if (Test-Path -LiteralPath $coreBesideExe -PathType Leaf) {
+    $langParams['CoreAssemblyPath'] = $coreBesideExe
+}
+$registry = Get-InterfaceLanguages @langParams
+if (-not $Languages) {
+    $Languages = @($registry | ForEach-Object { $_.ListingCode })
+} else {
+    $Languages = @($Languages | ForEach-Object { $_ -split '[,;]' } | ForEach-Object Trim | Where-Object { $_ })
+}
 
 $targets = [System.Collections.Generic.List[pscustomobject]]::new()
 foreach ($requested in $Languages) {
@@ -104,7 +179,7 @@ function Get-DictionaryValue {
         [Parameter(Mandatory)] [string] $Key
     )
 
-    $path = Join-Path $root "src/StreamsPlayer.App/Localization.$DictionaryCode.xaml"
+    $path = Join-Path $dictDir "Localization.$DictionaryCode.xaml"
     if (-not (Test-Path -LiteralPath $path)) { throw "No dictionary at $path." }
     $xml = [xml] (Get-Content -LiteralPath $path -Raw -Encoding utf8)
     foreach ($node in $xml.DocumentElement.ChildNodes) {
@@ -124,50 +199,44 @@ if ($collisions) {
     throw "The verification key '$VerificationKey' is not unique across the requested languages ($detail). Pick a key whose value differs in every language."
 }
 
-# --------------------------------------------------------------------------------------- the app
+# ------------------------------------------------------------------------------------- the sandbox
 
-# The newest build wins, and it must be newer than the sources. The first run of this script picked a
-# 'publish' folder that happened to be three days stale and captured a window built before the
-# thirteen languages existed - which the language verification below caught. Preferring a publish
-# folder was the bug; a stale build is worse than no build.
-$assembly = Get-ChildItem (Join-Path $root 'src/StreamsPlayer.App/bin') -Recurse -Filter 'StreamsPlayer.dll' -ErrorAction SilentlyContinue |
-    Sort-Object LastWriteTime -Descending | Select-Object -First 1
-if (-not $assembly) { throw 'StreamsPlayer.dll not found. Build first: dotnet build StreamsPlayer.sln -c Release' }
-$exe = Join-Path $assembly.DirectoryName 'StreamsPlayer.exe'
-if (-not (Test-Path -LiteralPath $exe)) { throw "No StreamsPlayer.exe beside $($assembly.FullName)." }
-
-$newestSource = Get-ChildItem (Join-Path $root 'src') -Recurse -Include '*.cs', '*.xaml' -File |
-    Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
-if ($newestSource.LastWriteTime -gt $assembly.LastWriteTime) {
-    throw ("The newest build ({0:yyyy-MM-dd HH:mm}) is older than {1} ({2:yyyy-MM-dd HH:mm}). " -f
-        $assembly.LastWriteTime, $newestSource.Name, $newestSource.LastWriteTime) +
-        'Build first: dotnet build StreamsPlayer.sln -c Release'
-}
-Write-Host ("Build: {0} ({1:yyyy-MM-dd HH:mm})" -f $exe, $assembly.LastWriteTime)
-
-if (@(Get-Process -Name 'StreamsPlayer' -ErrorAction SilentlyContinue).Count) {
+$useSeedSandbox = -not [string]::IsNullOrWhiteSpace($SeedProfile)
+if (-not $useSeedSandbox -and (Test-FileDoProcessRunning -Name 'StreamsPlayer')) {
     throw 'StreamsPlayer is running. Close it first - this script renames its profile folder aside for the duration of the run.'
 }
 
-# ------------------------------------------------------------------------------------- the sandbox
-
-# %LOCALAPPDATA% cannot be redirected: the app resolves its folder through the known-folder API, so
-# the environment variable has no effect (memory/MEMORY.md). The only way to sandbox it is to move
-# the real folder out of the way and put a disposable copy in its place.
-$profileRoot = Join-Path $env:LOCALAPPDATA 'StreamsPlayer'
-$asideRoot = "$profileRoot.sp0034-aside"
+if ($useSeedSandbox) {
+    $seedRoot = if ([System.IO.Path]::IsPathRooted($SeedProfile)) { $SeedProfile } else { Join-Path $root $SeedProfile }
+    $seedState = Join-Path $seedRoot 'catalog-state.json'
+    $seedPreviews = Join-Path $seedRoot 'grid-previews'
+    if (-not (Test-Path -LiteralPath $seedState -PathType Leaf)) {
+        throw "No catalog-state.json under seed profile '$seedRoot'."
+    }
+    if (-not (Test-Path -LiteralPath $seedPreviews -PathType Container)) {
+        throw "No grid-previews folder under seed profile '$seedRoot'."
+    }
+    $profileRoot = Join-Path $root ('temp/capture-store-' + [guid]::NewGuid().ToString('N'))
+    $asideRoot = ''
+    $realStateHash = ''
+} else {
+    # %LOCALAPPDATA% cannot be redirected: the app resolves its folder through the known-folder API, so
+    # the environment variable has no effect (memory/MEMORY.md). The only way to sandbox it is to move
+    # the real folder out of the way and put a disposable copy in its place.
+    $profileRoot = Join-Path $env:LOCALAPPDATA 'StreamsPlayer'
+    $asideRoot = "$profileRoot.sp0034-aside"
+    $seedRoot = $asideRoot
+    if (-not (Test-Path -LiteralPath (Join-Path $profileRoot 'catalog-state.json'))) {
+        throw "No catalog-state.json under $profileRoot. Open the app and refresh the catalog once, so a capture has content to show."
+    }
+    if (Test-Path -LiteralPath $asideRoot) {
+        throw "$asideRoot already exists - a previous run did not finish. Check its contents, move it back to $profileRoot by hand, and run again."
+    }
+    $realStateHash = Get-FileDoSha256 -Path (Join-Path $profileRoot 'catalog-state.json') -Upper
+    Write-Host ("Real state: {0} (SHA256 {1})" -f (Join-Path $profileRoot 'catalog-state.json'), $realStateHash.Substring(0, 16))
+}
 $statePath = Join-Path $profileRoot 'catalog-state.json'
 $sessionPath = Join-Path $profileRoot 'browsing-session.json'
-
-if (-not (Test-Path -LiteralPath $statePath)) {
-    throw "No catalog-state.json under $profileRoot. Open the app and refresh the catalog once, so a capture has content to show."
-}
-if (Test-Path -LiteralPath $asideRoot) {
-    throw "$asideRoot already exists - a previous run did not finish. Check its contents, move it back to $profileRoot by hand, and run again."
-}
-
-$realStateHash = (Get-FileHash -LiteralPath $statePath -Algorithm SHA256).Hash
-Write-Host ("Real state: {0} (SHA256 {1})" -f $statePath, $realStateHash.Substring(0, 16))
 
 function Write-SandboxFile {
     param(
@@ -293,26 +362,35 @@ function Test-BlankImage {
 
 $results = [System.Collections.Generic.List[pscustomobject]]::new()
 
-Move-Item -LiteralPath $profileRoot -Destination $asideRoot
+if (-not $useSeedSandbox) {
+    Move-FileDoItem -Source $profileRoot -Destination $asideRoot -Permanent
+}
 try {
-    New-Item -ItemType Directory -Path $profileRoot | Out-Null
-    # A capture needs a populated catalog, so the sandbox starts as a copy of the real profile rather
+    New-Item -ItemType Directory -Path $profileRoot -Force | Out-Null
+    # A capture needs a populated catalog, so the sandbox starts as a copy of the seed/real profile rather
     # than empty. Everything written from here on lands on the copy.
-    Copy-Item -LiteralPath (Join-Path $asideRoot 'catalog-state.json') -Destination $statePath
-    Get-ChildItem -LiteralPath $asideRoot -Filter '*.png' -ErrorAction SilentlyContinue |
-        ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $profileRoot $_.Name) }
+    Copy-FileDoItem -Source (Join-Path $seedRoot 'catalog-state.json') -Destination $statePath -Replace -Permanent
+    Get-ChildItem -LiteralPath $seedRoot -Filter '*.png' -ErrorAction SilentlyContinue |
+        ForEach-Object { Copy-FileDoItem -Source $_.FullName -Destination (Join-Path $profileRoot $_.Name) -Replace -Permanent }
     # The preview frames the grid shows. Without them every video tile falls back to its favicon.
-    $previews = Join-Path $asideRoot 'grid-previews'
+    $previews = Join-Path $seedRoot 'grid-previews'
     if (-not (Test-Path -LiteralPath $previews)) {
-        throw "No grid-previews folder under $asideRoot. Open the app in Grid mode on video channels once, so a capture has frames to show."
+        throw "No grid-previews folder under $seedRoot. Open the app in Grid mode on video channels once, so a capture has frames to show."
     }
-    Copy-Item -LiteralPath $previews -Destination (Join-Path $profileRoot 'grid-previews') -Recurse
+    Copy-FileDoItem -Source $previews -Destination (Join-Path $profileRoot 'grid-previews') -Replace -Permanent
 
     foreach ($target in $targets) {
         Write-Host ("{0} ({1})" -f $target.ListingCode, $target.Language) -ForegroundColor Cyan
         Set-SandboxState -Language $target.Language
 
-        $process = Start-Process -FilePath $exe -PassThru
+        if ($useSeedSandbox) {
+            $prevDataDir = [Environment]::GetEnvironmentVariable('STREAMSPLAYER_DATA_DIRECTORY')
+            $env:STREAMSPLAYER_DATA_DIRECTORY = $profileRoot
+            try { $process = Start-Process -FilePath $exe -PassThru }
+            finally { [Environment]::SetEnvironmentVariable('STREAMSPLAYER_DATA_DIRECTORY', $prevDataDir) }
+        } else {
+            $process = Start-Process -FilePath $exe -PassThru
+        }
         try {
             $handle = [IntPtr]::Zero
             for ($attempt = 0; $attempt -lt 40; $attempt += 1) {
@@ -374,15 +452,17 @@ try {
     }
 }
 finally {
-    if (Test-Path -LiteralPath $profileRoot) { Remove-Item -LiteralPath $profileRoot -Recurse -Force }
-    Move-Item -LiteralPath $asideRoot -Destination $profileRoot
-    $restoredHash = (Get-FileHash -LiteralPath $statePath -Algorithm SHA256).Hash
-    if ($restoredHash -eq $realStateHash) {
-        Write-Host "Real profile restored, catalog-state.json unchanged." -ForegroundColor Green
-    } else {
-        Write-Host "The restored catalog-state.json hash does not match what was recorded before the run." -ForegroundColor Red
-        Write-Host ("  before {0}`n  after  {1}" -f $realStateHash, $restoredHash) -ForegroundColor Red
-        throw 'The real state file changed during the run. Investigate before trusting these images.'
+    if (Test-Path -LiteralPath $profileRoot) { Remove-FileDoItem -Path $profileRoot -Permanent -IgnoreErrors }
+    if (-not $useSeedSandbox) {
+        Move-FileDoItem -Source $asideRoot -Destination $profileRoot -Permanent
+        $restoredHash = Get-FileDoSha256 -Path $statePath -Upper
+        if ($restoredHash -eq $realStateHash) {
+            Write-Host "Real profile restored, catalog-state.json unchanged." -ForegroundColor Green
+        } else {
+            Write-Host "The restored catalog-state.json hash does not match what was recorded before the run." -ForegroundColor Red
+            Write-Host ("  before {0}`n  after  {1}" -f $realStateHash, $restoredHash) -ForegroundColor Red
+            throw 'The real state file changed during the run. Investigate before trusting these images.'
+        }
     }
 }
 

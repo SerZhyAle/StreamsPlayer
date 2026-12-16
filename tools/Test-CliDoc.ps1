@@ -233,10 +233,10 @@ try {
     $refused = $false
     try { $null = ConvertTo-CliStoreManifest -Manifest $changed } catch { $refused = $_.Exception.Message.Contains('still holds') }
     Check $refused 'a Store variant whose other text names the verb is refused'
-    Check (Test-CliDocCurrent -Path (Join-Path $repository 'msix/cli-commands.store.json') -Rendered (ConvertTo-CliStoreManifest -Manifest (New-Manifest))) 'msix/cli-commands.store.json of this repository is what its manifest renders'
+    Check (Test-CliDocCurrent -Path (Join-Path $repository 'publishing/msix/cli-commands.store.json') -Rendered (ConvertTo-CliStoreManifest -Manifest (New-Manifest))) 'publishing/msix/cli-commands.store.json of this repository is what its manifest renders'
     $variant = New-Tree 'variant'
     $null = Invoke-Builder $variant
-    [System.IO.File]::AppendAllText((Join-Path $variant 'msix/cli-commands.store.json'), " `n")
+    [System.IO.File]::AppendAllText((Join-Path $variant 'publishing/msix/cli-commands.store.json'), " `n")
     Check ((Invoke-Builder $variant -Check) -eq 1) '-Check on a hand-edited Store variant exits 1'
 
     # ----- the builder as a process: exit codes -------------------------------------------------------------------

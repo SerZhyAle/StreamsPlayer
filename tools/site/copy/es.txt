@@ -648,6 +648,9 @@ Clasificador de medios en el navegador
 @@type-windows-sorter
 Gestor de medios y archivos para Windows
 
+@@type-windows-suite
+Catálogo e instalador de apps para Windows
+
 @@to-top
 Volver arriba
 

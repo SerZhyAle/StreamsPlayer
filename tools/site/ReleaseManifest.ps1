@@ -83,7 +83,7 @@ function Get-SiteReleaseManifest {
     }
 
     if (-not (@($ReleaseNotes | ForEach-Object { $_.Version }) -ccontains $version)) {
-        throw "${name}: $version has no release notes in msix/listing/release-notes - the manifest names only a release they record."
+        throw "${name}: $version has no release notes in publishing/msix/listing/release-notes - the manifest names only a release they record."
     }
 
     $repository = 'https://github.com/SerZhyAle/StreamsPlayer'

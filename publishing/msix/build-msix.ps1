@@ -8,7 +8,7 @@
   fills AppxManifest.xml and packs the resulting application. Use -SelfSign
   only for local testing; Partner Center packages must remain unsigned.
 
-  SP-0190: the packed archive is read back and judged by msix/Assert-MsixPackage.ps1 against the reserved
+  SP-0190: the packed archive is read back and judged by publishing/msix/Assert-MsixPackage.ps1 against the reserved
   identity, the version derived from the tag, the absence of a signature on the upload and the presence of
   THIRD-PARTY-NOTICES.txt (WINDOWS-STORE rules 1-4). The build ends in that verdict, and a package that
   fails it is deleted rather than left where it could be uploaded. The self-signed test build writes
@@ -31,13 +31,13 @@
 
   The package declares one Application unless -Companion is passed: the console companion's Application and its alias
   StreamsPlayerCli.exe (SP-0275) are left out of the manifest, because Partner Center refuses a hidden second
-  Application from an account without the HeadlessAppBypass waiver (msix/MsixManifest.ps1, msix/README.md). The file
+  Application from an account without the HeadlessAppBypass waiver (publishing/msix/MsixManifest.ps1, publishing/msix/README.md). The file
   StreamsPlayerCli.exe still sits in the package folder - the publish is the one the zip and the installer ship - but
   no alias puts it on the PATH.
 #>
-# SP-0261: the PERMANENT reserved Partner Center identity (Store ID 9NBTD5SXB8TB) is read from msix/identity.json,
+# SP-0261: the PERMANENT reserved Partner Center identity (Store ID 9NBTD5SXB8TB) is read from publishing/msix/identity.json,
 # not kept here as parameter defaults; a run that finds no such file stops before it builds. Every Store update
-# must ship the file's exact three values (IdentityName, Publisher, PublisherDisplayName). See msix/README.md.
+# must ship the file's exact three values (IdentityName, Publisher, PublisherDisplayName). See publishing/msix/README.md.
 [CmdletBinding()]
 param(
     # Overrides of the identity file's values, for a one-off package under another identity (-TestIdentity).
@@ -60,7 +60,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $msix = $PSScriptRoot
-$root = Split-Path $msix -Parent
+$root = Split-Path (Split-Path $msix -Parent) -Parent
 # SP-0261: first thing, before the tree is judged and before anything is published - no identity file, no build.
 . (Join-Path $msix 'MsixIdentity.ps1')
 $identity = Read-MsixIdentity -Path (Join-Path $msix 'identity.json')
@@ -73,7 +73,7 @@ $dist = Join-Path $msix 'dist'
 # shared bin\Release\<tfm>\win-x64\publish folder, which no publish ever cleans, and then pack whichever such
 # folder sorted newest - so a file dropped by an earlier build, or a folder left by an older target framework,
 # could ship to the Store.
-$publish = Join-Path $root 'artifacts\msix-publish'
+$publish = Join-Path $root 'dist\msix-publish'
 
 function Find-SdkTool([string] $Name) {
     # Enumerate versioned SDK bin dirs and probe <version>\x64\<tool>. A single
@@ -99,12 +99,12 @@ function Find-SdkTool([string] $Name) {
 # locally and before it is pushed.
 Push-Location $root
 try {
-    # Exclude docs/releases so a self-signed build (checklist step 6) updating builds.json/RELEASES.md does not block
-    # the unsigned Store build (checklist step 10) on the same tagged commit; docs/releases is never packed into the MSIX.
-    $dirty = git status --porcelain -- ':(exclude)docs/releases'
+    # Exclude dev/releases so a self-signed build (checklist step 6) updating builds.json/RELEASES.md does not block
+    # the unsigned Store build (checklist step 10) on the same tagged commit; dev/releases is never packed into the MSIX.
+    $dirty = git status --porcelain -- ':(exclude)dev/releases'
     if ($LASTEXITCODE -ne 0) { throw 'git status failed.' }
     if ($dirty) {
-        throw "The working tree is not clean - the package would pack edits no commit carries. Build the Store package from a clean checkout at the version tag: git worktree add <dir> v<version> (msix/README.md)."
+        throw "The working tree is not clean - the package would pack edits no commit carries. Build the Store package from a clean checkout at the version tag: git worktree add <dir> v<version> (publishing/msix/README.md)."
     }
     $tag = git describe --exact-match --tags HEAD 2>$null
     if ($LASTEXITCODE -ne 0 -or $tag -cnotmatch '^v\d{2}\.\d{4}\.\d{4}$') {
@@ -130,7 +130,8 @@ $msixVersion = ConvertTo-MsixVersion -Version $appVersion
 $makeappx = Find-SdkTool 'makeappx.exe'
 if ($SelfSign) { $signtool = Find-SdkTool 'signtool.exe' }
 
-if (Test-Path -LiteralPath $publish) { Remove-Item -LiteralPath $publish -Recurse -Force }
+. (Join-Path $root 'scripts/FileDoCli.ps1')
+if (Test-Path -LiteralPath $publish) { Remove-FileDoItem -Path $publish -Permanent }
 # S1-3: the Google Drive OAuth client reaches the assembly only through these two process variables (the project
 # embeds them as AssemblyMetadata), and only build.ps1 and release.yml used to supply them - so a Store package built
 # from a plain shell carried no Google sign-in. The load below mirrors build.ps1; the previous values come back in
@@ -159,7 +160,7 @@ try {
         }
     }
     # STRWIN-0342, REMOTE-CONTROL rule 28: every package this script makes - the upload and the self-signed test one - is
-    # the Store build, without the terminal verb. msix/Assert-MsixPackage.ps1 reads the packed file back for it (R19).
+    # the Store build, without the terminal verb. publishing/msix/Assert-MsixPackage.ps1 reads the packed file back for it (R19).
     dotnet publish .\src\StreamsPlayer.App\StreamsPlayer.App.csproj -c Release -r win-x64 --self-contained true --nologo `
         -o $publish -p:StoreBuild=true `
         -p:Version=$appVersion -p:AssemblyVersion=$appVersion -p:FileVersion=$appVersion -p:InformationalVersion=$appVersion
@@ -207,19 +208,19 @@ if ($LASTEXITCODE -ne 0) { throw "Assert-ConsoleCompanion failed for $publish (e
 # SP-0157: the stage is overlaid below, so whatever survives this removal is packed. A locked file from an earlier
 # stage fails the build here rather than riding into the Store package.
 if (Test-Path -LiteralPath $stage) {
-    try { Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction Stop }
+    try { Remove-FileDoItem -Path $stage -Permanent }
     catch { throw "Cannot empty the stage folder $stage - a leftover would be packed: $($_.Exception.Message)" }
     if (Test-Path -LiteralPath $stage) { throw "Cannot empty the stage folder $stage - it still exists after removal." }
 }
 New-Item -ItemType Directory -Path (Join-Path $stage 'Assets'), $dist -Force | Out-Null
-Copy-Item (Join-Path $publish '*') $stage -Recurse -Force
-Copy-Item (Join-Path $root 'LICENSE') (Join-Path $stage 'LICENSE.txt') -Force
-Copy-Item (Join-Path $root 'THIRD-PARTY-NOTICES.txt') (Join-Path $stage 'THIRD-PARTY-NOTICES.txt') -Force
+Copy-FileDoItem -Source $publish -Destination $stage -Replace -Permanent
+Copy-FileDoItem -Source (Join-Path $root 'LICENSE') -Destination (Join-Path $stage 'LICENSE.txt') -Replace -Permanent
+Copy-FileDoItem -Source (Join-Path $root 'THIRD-PARTY-NOTICES.txt') -Destination (Join-Path $stage 'THIRD-PARTY-NOTICES.txt') -Replace -Permanent
 $logoSource = Join-Path $root 'assets\msix'
 foreach ($logo in 'Square44x44Logo.png', 'Square71x71Logo.png', 'Square150x150Logo.png', 'StoreLogo.png') {
     $source = Join-Path $logoSource $logo
     if (-not (Test-Path $source)) { throw "Product logo not found: $source" }
-    Copy-Item $source (Join-Path $stage "Assets\$logo") -Force
+    Copy-FileDoItem -Source $source -Destination (Join-Path $stage "Assets\$logo") -Replace -Permanent
 }
 
 . (Join-Path $root 'tools/InterfaceLanguages.ps1')
@@ -270,7 +271,7 @@ try {
 }
 catch { $readBackFailure = "it threw: $($_.Exception.Message)" }
 if ($readBackFailure) {
-    Remove-Item -LiteralPath $package -Force -ErrorAction SilentlyContinue
+    Remove-FileDoItem -Path $package -Permanent -IgnoreErrors
     throw "The packed archive failed the Store read-back ($readBackFailure); $package was removed. A different identity needs -TestIdentity."
 }
 

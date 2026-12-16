@@ -1,10 +1,10 @@
-#requires -Version 7.0
+﻿#requires -Version 7.0
 <#
 .SYNOPSIS
     SP-0039: fixture tests for the release-notes reader and renderer (ReleaseNotes.ps1) behind the What's new page.
 
 .DESCRIPTION
-    Builds throwaway trees with a msix/listing/release-notes folder, then runs the real functions against them:
+    Builds throwaway trees with a publishing/msix/listing/release-notes folder, then runs the real functions against them:
 
       passes     a valid set parses and sorts newest first, every version with its three languages; a version
                  stamp becomes its ISO release day (26.1003.0030 -> 2026-10-03), also on a machine whose culture
@@ -66,7 +66,7 @@ function New-Tree {
     # A fresh repository root with an empty release-notes folder; returns the root.
     $script:treeCount++
     $root = Join-Path $fixture "tree$script:treeCount"
-    New-Item -ItemType Directory -Force -Path (Join-Path $root 'msix/listing/release-notes') | Out-Null
+    New-Item -ItemType Directory -Force -Path (Join-Path $root 'publishing/msix/listing/release-notes') | Out-Null
     return $root
 }
 function Get-Word([string] $File) { return (Get-ReleaseNoteLanguage | Where-Object { $_.File -eq $File }).Word }
@@ -83,11 +83,11 @@ function Add-Note {
     if (-not $Header) { $Header = "$(Get-Word $File) $Version" }
     $text = (@($Header, '') + @($Bullets | ForEach-Object { "- $_" })) -join $Eol
     if (-not $NoFinalNewline) { $text += $Eol }
-    $path = Join-Path $Root "msix/listing/release-notes/$Version.$File.txt"
+    $path = Join-Path $Root "publishing/msix/listing/release-notes/$Version.$File.txt"
     [System.IO.File]::WriteAllText($path, $text, (New-Object System.Text.UTF8Encoding([bool] $Bom)))
 }
 function Add-Raw([string] $Root, [string] $Name, [string] $Content) {
-    [System.IO.File]::WriteAllText((Join-Path $Root "msix/listing/release-notes/$Name"), $Content, $utf8)
+    [System.IO.File]::WriteAllText((Join-Path $Root "publishing/msix/listing/release-notes/$Name"), $Content, $utf8)
 }
 function Add-Version([string] $Root, [string] $Version) {
     foreach ($file in 'en-us', 'ru', 'uk') {
@@ -156,11 +156,11 @@ try {
     # --- the reader refuses
     foreach ($file in 'en-us', 'ru', 'uk') {
         $t = New-ValidTree
-        Remove-Item (Join-Path $t "msix/listing/release-notes/26.0924.1704.$file.txt")
+        Remove-Item (Join-Path $t "publishing/msix/listing/release-notes/26.0924.1704.$file.txt")
         Check (Has-Read $t "26\.0924\.1704 has no notes file for: $file") "a version missing its $file file throws, naming the language"
     }
     $t = New-ValidTree
-    Remove-Item (Join-Path $t 'msix/listing/release-notes/26.0924.1704.ru.txt'), (Join-Path $t 'msix/listing/release-notes/26.0924.1704.uk.txt')
+    Remove-Item (Join-Path $t 'publishing/msix/listing/release-notes/26.0924.1704.ru.txt'), (Join-Path $t 'publishing/msix/listing/release-notes/26.0924.1704.uk.txt')
     Check (Has-Read $t 'for: ru, uk') 'two missing languages are both named'
 
     $t = New-ValidTree
@@ -214,7 +214,7 @@ try {
         Check (Has-Read $t "release-notes/$([regex]::Escape($stray)) is not a release-notes file") "a stray file '$stray' throws, naming it"
     }
     $t = New-ValidTree
-    New-Item -ItemType Directory -Path (Join-Path $t 'msix/listing/release-notes/old') | Out-Null
+    New-Item -ItemType Directory -Path (Join-Path $t 'publishing/msix/listing/release-notes/old') | Out-Null
     Check (Has-Read $t 'release-notes/old is not a release-notes file') 'a stray folder throws'
 
     foreach ($case in @(

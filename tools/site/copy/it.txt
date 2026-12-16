@@ -648,6 +648,9 @@ Ordinatore di file multimediali nel browser
 @@type-windows-sorter
 Gestore di media e file per Windows
 
+@@type-windows-suite
+Catalogo e programma di installazione app Windows
+
 @@to-top
 Torna su
 

@@ -11,12 +11,12 @@
   is read from the published files: the executable and its host files are there, its dependency file names no
   window-toolkit assembly and no application assembly, and its runtime configuration names no desktop framework.
 
-  The check is on the folder, so one script serves build.ps1 -Deploy, msix/build-msix.ps1 and release.yml, like the
+  The check is on the folder, so one script serves build.ps1 -Deploy, publishing/msix/build-msix.ps1 and release.yml, like the
   pinned-natives check beside it. Exit 0 = PASS, 1 = FAIL (finding in the payload), 2 = COULD NOT VERIFY (missing
   payload folder or unexpected read failure). The last stdout line is `console-companion: PASS|FAIL|COULD NOT VERIFY (..)`.
 
 .EXAMPLE
-  pwsh -NoProfile -File ./scripts/Assert-ConsoleCompanion.ps1 -Folder artifacts/publish/win-x64/Release
+  pwsh -NoProfile -File ./scripts/Assert-ConsoleCompanion.ps1 -Folder dist/publish/win-x64/Release
 #>
 [CmdletBinding()]
 param(

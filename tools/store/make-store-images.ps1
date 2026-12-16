@@ -14,6 +14,7 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 
 $Root   = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent   # repo root
+. (Join-Path $Root 'scripts\FileDoCli.ps1')
 $OutDir = Join-Path $Root 'assets\store'
 New-Item -ItemType Directory -Path $OutDir -Force | Out-Null
 
@@ -118,7 +119,7 @@ foreach ($sz in 300, 150, 71) {
 # Remove the earlier 1x screenshot files if present (superseded by 2x).
 foreach ($old in 'screenshot-en-1366x768.png', 'screenshot-ru-1366x768.png') {
     $p = Join-Path $OutDir $old
-    if (Test-Path $p) { Remove-Item $p -Force }
+    if (Test-Path $p) { Remove-FileDoItem -Path $p -Permanent }
 }
 
 Write-Host 'Done. Store images in assets/store/.' -ForegroundColor Green

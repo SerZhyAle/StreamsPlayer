@@ -66,7 +66,7 @@ Compression=lzma2/max
 SolidCompression=yes
 ; Resolved from this script's own directory, not from SourceDir - the staging tree is a build output
 ; and its depth below the repository root is not ours to assume.
-SetupIconFile={#SourcePath}\..\assets\streamsplayer.ico
+SetupIconFile={#SourcePath}\..\..\assets\streamsplayer.ico
 UninstallDisplayName=STREAMS Player
 UninstallDisplayIcon={app}\StreamsPlayer.exe
 WizardStyle=modern

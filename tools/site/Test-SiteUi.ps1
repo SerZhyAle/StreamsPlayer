@@ -28,6 +28,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+. (Join-Path $root 'scripts/FileDoCli.ps1')
 $failures = [System.Collections.Generic.List[string]]::new()
 
 function Add-Failure([string] $Message) {
@@ -44,13 +45,17 @@ try {
             $provPins[$Matches['file']] = $Matches['hash'].ToUpperInvariant()
         }
     }
+    $assetsHashes = Get-FileDoDirSha256Map -Path (Join-Path $root 'docs/assets') -Upper
+    $helpHashes = Get-FileDoDirSha256Map -Path (Join-Path $root 'docs/help') -Upper
     if (-not $provPins.ContainsKey('sza-kit.css')) {
         Add-Failure 'tools/site/kit-provenance.txt has no sza-kit.css SHA-256 pin.'
     }
     else {
         $pinnedHash = $provPins['sza-kit.css']
-        $siteKitHash = (Get-FileHash -LiteralPath (Join-Path $root 'docs/assets/sza-kit.css') -Algorithm SHA256).Hash
-        $helpKitHash = (Get-FileHash -LiteralPath (Join-Path $root 'docs/help/sza-kit.css') -Algorithm SHA256).Hash
+        $siteKitPath = Join-Path $root 'docs/assets/sza-kit.css'
+        $helpKitPath = Join-Path $root 'docs/help/sza-kit.css'
+        $siteKitHash = if ($assetsHashes.ContainsKey('sza-kit.css')) { $assetsHashes['sza-kit.css'] } else { Get-FileDoSha256 -Path $siteKitPath -Upper }
+        $helpKitHash = if ($helpHashes.ContainsKey('sza-kit.css')) { $helpHashes['sza-kit.css'] } else { Get-FileDoSha256 -Path $helpKitPath -Upper }
         if ($siteKitHash -ne $pinnedHash) { Add-Failure "docs/assets/sza-kit.css hash $siteKitHash != pinned $pinnedHash." }
         if ($helpKitHash -ne $pinnedHash) { Add-Failure "docs/help/sza-kit.css hash $helpKitHash != pinned $pinnedHash." }
     }
@@ -70,7 +75,7 @@ try {
             Add-Failure "Missing vendored Sza.UiKit.Web file docs/assets/uikit/$uFile."
             continue
         }
-        $actualHash = (Get-FileHash -LiteralPath $assetPath -Algorithm SHA256).Hash
+        $actualHash = if ($assetsHashes.ContainsKey($pinKey)) { $assetsHashes[$pinKey] } else { Get-FileDoSha256 -Path $assetPath -Upper }
         if ($actualHash -ne $provPins[$pinKey]) {
             Add-Failure "docs/assets/uikit/$uFile hash $actualHash != pinned $($provPins[$pinKey])."
         }
@@ -87,14 +92,18 @@ try {
 
     $uikitRuntimeFiles = @('tokens.css', 'glyphs.css', 'sza-uikit.css', 'sza-uikit.js')
     foreach ($uFile in $uikitRuntimeFiles) {
+        $uKey = "uikit/$uFile"
         $srcPath = Join-Path $root "docs/assets/uikit/$uFile"
         $helpPath = Join-Path $root "docs/help/uikit/$uFile"
         if (-not (Test-Path -LiteralPath $helpPath -PathType Leaf)) {
             Add-Failure "Missing offline help Sza.UiKit.Web file docs/help/uikit/$uFile."
         }
-        elseif ((Test-Path -LiteralPath $srcPath -PathType Leaf) -and
-                (Get-FileHash -LiteralPath $srcPath -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath $helpPath -Algorithm SHA256).Hash) {
-            Add-Failure "docs/help/uikit/$uFile differs from docs/assets/uikit/$uFile."
+        elseif (Test-Path -LiteralPath $srcPath -PathType Leaf) {
+            $srcHash = if ($assetsHashes.ContainsKey($uKey)) { $assetsHashes[$uKey] } else { Get-FileDoSha256 -Path $srcPath -Upper }
+            $helpHash = if ($helpHashes.ContainsKey($uKey)) { $helpHashes[$uKey] } else { Get-FileDoSha256 -Path $helpPath -Upper }
+            if ($srcHash -ne $helpHash) {
+                Add-Failure "docs/help/uikit/$uFile differs from docs/assets/uikit/$uFile."
+            }
         }
     }
 

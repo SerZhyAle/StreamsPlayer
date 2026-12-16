@@ -7,7 +7,7 @@
     },
     {
       "path": "manifests",
-      "why": "Version-pinned copies of manifest sets already submitted to winget-pkgs; frozen history. The templates under winget/templates/ are the held source."
+      "why": "Version-pinned copies of manifest sets already submitted to winget-pkgs; frozen history. The templates under publishing/winget/templates/ are the held source."
     }
   ],
   "addresses": [
@@ -16,16 +16,16 @@
       "heldBy": [
         ".github/ISSUE_TEMPLATE/config.yml",
         "Directory.Build.props",
-        "msix/store-listing.md",
+        "publishing/msix/store-listing.md",
         "README.md",
         "README.ru.md",
         "README.uk.md",
         "scripts/check-help.ps1",
         "src/StreamsPlayer.App/ProductInfo.cs",
         "tools/help/build-help.ps1",
-        "winget/templates/SerZhyAle.StreamsPlayer.locale.en-US.yaml",
-        "winget/templates/SerZhyAle.StreamsPlayer.locale.ru-RU.yaml",
-        "winget/templates/SerZhyAle.StreamsPlayer.locale.uk-UA.yaml"
+        "publishing/winget/templates/SerZhyAle.StreamsPlayer.locale.en-US.yaml",
+        "publishing/winget/templates/SerZhyAle.StreamsPlayer.locale.ru-RU.yaml",
+        "publishing/winget/templates/SerZhyAle.StreamsPlayer.locale.uk-UA.yaml"
       ]
     },
     {
@@ -33,36 +33,36 @@
       "heldBy": [
         "docs/help/en/index.html",
         "docs/help/en/settings.html",
-        "msix/store-listing.md",
+        "publishing/msix/store-listing.md",
         "README.md",
         "README.ru.md",
         "README.uk.md",
         "src/StreamsPlayer.App/ProductInfo.cs",
         "STORE_PUBLISHING.md",
-        "winget/templates/SerZhyAle.StreamsPlayer.locale.en-US.yaml",
-        "winget/templates/SerZhyAle.StreamsPlayer.locale.ru-RU.yaml",
-        "winget/templates/SerZhyAle.StreamsPlayer.locale.uk-UA.yaml"
+        "publishing/winget/templates/SerZhyAle.StreamsPlayer.locale.en-US.yaml",
+        "publishing/winget/templates/SerZhyAle.StreamsPlayer.locale.ru-RU.yaml",
+        "publishing/winget/templates/SerZhyAle.StreamsPlayer.locale.uk-UA.yaml"
       ]
     },
     {
       "url": "https://serzhyale.github.io/StreamsPlayer/trust.html",
       "heldBy": [
         "README.md",
-        "winget/templates/SerZhyAle.StreamsPlayer.locale.en-US.yaml"
+        "publishing/winget/templates/SerZhyAle.StreamsPlayer.locale.en-US.yaml"
       ]
     },
     {
       "url": "https://serzhyale.github.io/StreamsPlayer/ru/trust.html",
       "heldBy": [
         "README.ru.md",
-        "winget/templates/SerZhyAle.StreamsPlayer.locale.ru-RU.yaml"
+        "publishing/winget/templates/SerZhyAle.StreamsPlayer.locale.ru-RU.yaml"
       ]
     },
     {
       "url": "https://serzhyale.github.io/StreamsPlayer/uk/trust.html",
       "heldBy": [
         "README.uk.md",
-        "winget/templates/SerZhyAle.StreamsPlayer.locale.uk-UA.yaml"
+        "publishing/winget/templates/SerZhyAle.StreamsPlayer.locale.uk-UA.yaml"
       ]
     },
     {
@@ -78,9 +78,9 @@
         "docs/help/en/main.html",
         "docs/help/en/player.html",
         "docs/help/en/settings.html",
-        "msix/store-listing.md",
+        "publishing/msix/store-listing.md",
         "src/StreamsPlayer.App/ProductInfo.cs",
-        "winget/templates/SerZhyAle.StreamsPlayer.locale.en-US.yaml"
+        "publishing/winget/templates/SerZhyAle.StreamsPlayer.locale.en-US.yaml"
       ]
     },
     {
@@ -96,7 +96,7 @@
         "docs/help/ru/main.html",
         "docs/help/ru/player.html",
         "docs/help/ru/settings.html",
-        "winget/templates/SerZhyAle.StreamsPlayer.locale.ru-RU.yaml"
+        "publishing/winget/templates/SerZhyAle.StreamsPlayer.locale.ru-RU.yaml"
       ]
     },
     {
@@ -112,7 +112,7 @@
         "docs/help/uk/main.html",
         "docs/help/uk/player.html",
         "docs/help/uk/settings.html",
-        "winget/templates/SerZhyAle.StreamsPlayer.locale.uk-UA.yaml"
+        "publishing/winget/templates/SerZhyAle.StreamsPlayer.locale.uk-UA.yaml"
       ]
     },
     {

@@ -6,7 +6,7 @@
 .DESCRIPTION
     Run by the release flow (scripts/release.ps1, step 2) in the tree that is tagged, after the release notes of the
     version are written and before the site is regenerated. The version must already have its notes in
-    msix/listing/release-notes; the file is then read back through the generator's own reader, so a manifest this
+    publishing/msix/listing/release-notes; the file is then read back through the generator's own reader, so a manifest this
     writes is one the generator accepts. Writes nothing else and contacts nothing.
 
     Exit 0 written (or already current), 1 refused.
@@ -31,7 +31,7 @@ $path = Join-Path $root 'tools/site/release-manifest.json'
 try {
     $notes = @(Get-SiteReleaseNote -Root $root)
     if (-not (@($notes | ForEach-Object { $_.Version }) -ccontains $Version)) {
-        throw "$Version has no release notes in msix/listing/release-notes; write them first."
+        throw "$Version has no release notes in publishing/msix/listing/release-notes; write them first."
     }
     $text = ConvertTo-SiteReleaseManifestJson -Version $Version
     $existing = if (Test-Path -LiteralPath $path) { [System.IO.File]::ReadAllText($path).Replace("`r`n", "`n") } else { $null }

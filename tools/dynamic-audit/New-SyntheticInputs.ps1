@@ -11,6 +11,7 @@
 [CmdletBinding()]
 param(
     [string] $OutDir = '',
+    [string] $CoreAssemblyPath = '',
     [switch] $CleanupAfter
 )
 
@@ -37,7 +38,11 @@ if (-not $resolvedOut.StartsWith($allowedBase, [StringComparison]::OrdinalIgnore
 }
 
 try {
-    $corePath = Resolve-CoreAssemblyPath -Purpose 'Read compiled cap constants from StreamsPlayer.Core'
+    $coreArgs = @{ Purpose = 'Read compiled cap constants from StreamsPlayer.Core' }
+    if (-not [string]::IsNullOrWhiteSpace($CoreAssemblyPath)) {
+        $coreArgs['AssemblyPath'] = $CoreAssemblyPath
+    }
+    $corePath = Resolve-CoreAssemblyPath @coreArgs
     $coreAsm = [System.Reflection.Assembly]::Load([System.IO.File]::ReadAllBytes($corePath))
 
     $readConst = {

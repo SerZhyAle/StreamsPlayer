@@ -1,8 +1,8 @@
 #requires -Version 7.0
 <#
 .SYNOPSIS
-  SP-0261: read the product's Store identity from msix/identity.json - one machine-readable record, dot-sourced
-  by msix/build-msix.ps1 and msix/Test-MsixIdentity.ps1.
+  SP-0261: read the product's Store identity from publishing/msix/identity.json - one machine-readable record, dot-sourced
+  by publishing/msix/build-msix.ps1 and publishing/msix/Test-MsixIdentity.ps1.
 
 .DESCRIPTION
   Read-MsixIdentity returns the identity as an object, or throws and builds nothing. It never falls back to a
@@ -13,8 +13,8 @@
   Optional: IarcRatingId (the rating is filed per content profile by a person; the file records it, never invents it).
   The file holds no account identifier (no Seller ID, no Tenant ID, no client ID) and no credential.
 
-  msix/Assert-MsixPackage.ps1 does NOT read this file: its reserved values are constants of its own, so the
-  read-back of the packed archive cannot agree with the build by construction. msix/Test-MsixIdentity.ps1 compares
+  publishing/msix/Assert-MsixPackage.ps1 does NOT read this file: its reserved values are constants of its own, so the
+  read-back of the packed archive cannot agree with the build by construction. publishing/msix/Test-MsixIdentity.ps1 compares
   the two.
 #>
 
@@ -23,7 +23,7 @@ function Read-MsixIdentity {
     param([Parameter(Mandatory)][string] $Path)
 
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
-        throw "The Store identity file was not found: $Path. The package is not built without it (msix/README.md)."
+        throw "The Store identity file was not found: $Path. The package is not built without it (publishing/msix/README.md)."
     }
     try { $identity = Get-Content -LiteralPath $Path -Raw -Encoding utf8 | ConvertFrom-Json -ErrorAction Stop }
     catch { throw "The Store identity file $Path is not valid JSON: $($_.Exception.Message)" }

@@ -16,6 +16,7 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'HelpShots.ps1')
 
 $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
+. (Join-Path $root 'scripts/FileDoCli.ps1')
 $page = 'external-control'
 $contentRoot = Join-Path $root 'help/content'
 $locales = @(Get-ChildItem -LiteralPath $contentRoot -Directory | Sort-Object Name | ForEach-Object Name)
@@ -56,9 +57,10 @@ try {
 
     $generated = Get-Content -LiteralPath $resultFile -Raw | ConvertFrom-Json
     $generated | Add-Member -NotePropertyName date -NotePropertyValue ([datetime]::Today.ToString('yyyy-MM-dd', [cultureinfo]::InvariantCulture))
+    $scratchHashes = Get-FileDoDirSha256Map -Path $scratch -Upper
     foreach ($shot in $generated.shots) {
         $name = Get-HelpShotName $page $shot.locale $shot.theme
-        $hash = (Get-FileHash -LiteralPath (Join-Path $scratch $name) -Algorithm SHA256).Hash
+        $hash = if ($scratchHashes.ContainsKey($name)) { $scratchHashes[$name] } else { Get-FileDoSha256 -Path (Join-Path $scratch $name) -Upper }
         $shot | Add-Member -NotePropertyName sha256 -NotePropertyValue $hash
         $request = $requests | Where-Object { $_.locale -ceq $shot.locale }
         if (($shot.markers.id -join ',') -cne ($request.markers.id -join ',')) {
@@ -82,7 +84,7 @@ try {
         New-Item -ItemType Directory -Path (Split-Path $metadata -Parent), $images -Force | Out-Null
         foreach ($shot in $generated.shots) {
             $name = Get-HelpShotName $page $shot.locale $shot.theme
-            Copy-Item -LiteralPath (Join-Path $scratch $name) -Destination (Join-Path $images $name) -Force
+            Copy-FileDoItem -Source (Join-Path $scratch $name) -Destination (Join-Path $images $name) -Replace -Permanent
         }
         ConvertTo-Json -InputObject $generated -Depth 8 | Set-Content -LiteralPath $metadata -Encoding utf8
         pwsh -NoProfile -File (Join-Path $PSScriptRoot 'build-help.ps1')
@@ -95,7 +97,6 @@ try {
     exit 2
 } finally {
     if ($scratch -and (Test-Path -LiteralPath $scratch -PathType Container)) {
-        Get-ChildItem -LiteralPath $scratch -File | Remove-Item -Force
-        [IO.Directory]::Delete($scratch)
+        Remove-FileDoItem -Path $scratch -Permanent -IgnoreErrors
     }
 }

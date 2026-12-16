@@ -26,6 +26,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+. (Join-Path $repo 'scripts/FileDoCli.ps1')
 $builder = Join-Path $repo 'tools/build-catalog-snapshot.ps1'
 
 $failures = [System.Collections.Generic.List[string]]::new()
@@ -60,7 +61,7 @@ try {
     $goodBankFolder = Join-Path $work 'good-bank'
     New-FixtureBankFolder $goodBankFolder 50
     $goodBank = Join-Path $work 'good-bank.zip'
-    Compress-Archive -Path (Join-Path $goodBankFolder 'streams.csv') -DestinationPath $goodBank
+    New-FileDoZip -Source $goodBankFolder -Destination $goodBank
     $out = Join-Path $work 'snapshot.zip'
     $r = Invoke-Script @('-BankPath', $goodBank, '-OutputPath', $out)
     Check ($r.Exit -eq 0) "a good bank builds a snapshot (got $($r.Exit): $($r.Output -join ' | '))"
@@ -85,7 +86,7 @@ try {
     $midBankFolder = Join-Path $work 'mid-bank'
     New-FixtureBankFolder $midBankFolder 25000
     $midBank = Join-Path $work 'mid-bank.zip'
-    Compress-Archive -Path (Join-Path $midBankFolder 'streams.csv') -DestinationPath $midBank
+    New-FileDoZip -Source $midBankFolder -Destination $midBank
     $midOut = Join-Path $work 'mid-snapshot.zip'
     $r = Invoke-Script @('-BankPath', $midBank, '-OutputPath', $midOut)
     Check ((Get-Item -LiteralPath (Join-Path $midBankFolder 'streams.csv')).Length -gt 1MB) 'the mid-size fixture CSV is above one megabyte'
@@ -98,7 +99,7 @@ try {
     $bigBankFolder = Join-Path $work 'big-bank'
     New-FixtureBankFolder $bigBankFolder 200000
     $bigBank = Join-Path $work 'big-bank.zip'
-    Compress-Archive -Path (Join-Path $bigBankFolder 'streams.csv') -DestinationPath $bigBank
+    New-FileDoZip -Source $bigBankFolder -Destination $bigBank
     if ((Get-Item -LiteralPath $bigBank).Length -gt 128L * 1024 * 1024) { throw 'The oversized fixture bank itself exceeds the 128 MB bank ceiling.' }
 
     # The output path holds a file already; the refused run must leave it byte-identical.
@@ -131,7 +132,7 @@ try {
     $noBuild = Join-Path $work 'no-build/tools'
     New-Item -ItemType Directory -Path $noBuild -Force | Out-Null
     foreach ($name in 'build-catalog-snapshot.ps1', 'InterfaceLanguages.ps1') {
-        Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination (Join-Path $noBuild $name)
+        Copy-FileDoItem -Source (Join-Path $PSScriptRoot $name) -Destination (Join-Path $noBuild $name) -Replace -Permanent
     }
     $answer = & pwsh -NoProfile -File (Join-Path $noBuild 'build-catalog-snapshot.ps1') -Check -Offline 2>&1 | ForEach-Object { "$_" }
     Check ($LASTEXITCODE -eq 2 -and $answer[-1] -eq 'catalog-snapshot: COULD NOT VERIFY') 'check without a built contract answers could-not-verify'
@@ -146,7 +147,7 @@ catch {
 finally {
     if (Test-Path -LiteralPath $work) {
         Get-ChildItem -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue | ForEach-Object { try { $_.Attributes = 'Normal' } catch { } }
-        Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+        Remove-FileDoItem -Path $work -Permanent -IgnoreErrors
     }
 }
 

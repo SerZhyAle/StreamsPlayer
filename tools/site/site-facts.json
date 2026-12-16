@@ -7,9 +7,9 @@
       { "path": "README.md", "locale": "en" },
       { "path": "README.ru.md", "locale": "ru" },
       { "path": "README.uk.md", "locale": "uk" },
-      { "path": "msix/listing/en-us.txt", "locale": "en" },
-      { "path": "msix/listing/ru.txt", "locale": "ru" },
-      { "path": "msix/listing/uk.txt", "locale": "uk" }
+      { "path": "publishing/msix/listing/en-us.txt", "locale": "en" },
+      { "path": "publishing/msix/listing/ru.txt", "locale": "ru" },
+      { "path": "publishing/msix/listing/uk.txt", "locale": "uk" }
     ],
     "deckLead": { "key": "what-p1", "locales": ["en", "ru", "uk"] },
     "deckKeyLine": { "key": "hero-kicker", "separator": "·" }
@@ -18,21 +18,21 @@
   "minimumWindows": {
     "source": { "path": "src/StreamsPlayer.App/StreamsPlayer.App.csproj", "pattern": "<SupportedOSPlatformVersion>([^<]+)</SupportedOSPlatformVersion>" },
     "agree": [
-      { "path": "msix/AppxManifest.xml", "pattern": "TargetDeviceFamily[^>]*MinVersion=\"([^\"]+)\"" },
-      { "path": "winget/templates/SerZhyAle.StreamsPlayer.installer.yaml", "pattern": "(?m)^MinimumOSVersion:\\s*(\\S+)" }
+      { "path": "publishing/msix/AppxManifest.xml", "pattern": "TargetDeviceFamily[^>]*MinVersion=\"([^\"]+)\"" },
+      { "path": "publishing/winget/templates/SerZhyAle.StreamsPlayer.installer.yaml", "pattern": "(?m)^MinimumOSVersion:\\s*(\\S+)" }
     ]
   },
 
   "channels": [
     { "id": "setup", "deckKey": "channel-setup", "evidence": [
-      { "path": "installer/StreamsPlayer.iss" },
+      { "path": "publishing/installer/StreamsPlayer.iss" },
       { "path": ".github/workflows/release.yml", "contains": "-windows-x64-setup.exe" } ] },
     { "id": "portable-zip", "deckKey": "channel-github", "evidence": [
       { "path": ".github/workflows/release.yml", "contains": "-windows-x64.zip" } ] },
     { "id": "store", "deckKey": "channel-store", "name": "Microsoft Store", "evidence": [
-      { "path": "msix/AppxManifest.xml" } ] },
+      { "path": "publishing/msix/AppxManifest.xml" } ] },
     { "id": "winget", "deckKey": "channel-winget", "name": "winget", "orMarker": "[[command]]", "evidence": [
-      { "path": "winget/templates/SerZhyAle.StreamsPlayer.installer.yaml" } ] }
+      { "path": "publishing/winget/templates/SerZhyAle.StreamsPlayer.installer.yaml" } ] }
   ],
 
   "channelProse": ["status-description", "use-description", "distribution-description"],
@@ -72,35 +72,35 @@
       { "path": "README.ru.md", "locale": "ru", "pattern": "интерфейс между (\\S+) языками" },
       { "path": "README.uk.md", "locale": "uk", "pattern": "; (\\S+) мов, лише самоназви" },
       { "path": "README.uk.md", "locale": "uk", "pattern": "інтерфейс між (\\S+) мовами" },
-      { "path": "winget/templates/SerZhyAle.StreamsPlayer.locale.en-US.yaml", "locale": "en", "pattern": "available in (\\S+) languages" },
-      { "path": "winget/templates/SerZhyAle.StreamsPlayer.locale.ru-RU.yaml", "locale": "ru", "pattern": "доступен на (\\S+) языках" },
-      { "path": "winget/templates/SerZhyAle.StreamsPlayer.locale.uk-UA.yaml", "locale": "uk", "pattern": "доступний (\\S+) мовами" },
-      { "path": "msix/listing/en-us.txt", "locale": "en", "pattern": "available in (\\S+) languages" },
-      { "path": "msix/listing/en-us.txt", "locale": "en", "pattern": "(?m)^(\\S+) interface languages" },
-      { "path": "msix/listing/ru.txt", "locale": "ru", "pattern": "доступен на (\\S+) языках" },
-      { "path": "msix/listing/ru.txt", "locale": "ru", "pattern": "(?m)^(\\S+) языков интерфейса" },
-      { "path": "msix/listing/uk.txt", "locale": "uk", "pattern": "доступний (\\S+) мовами" },
-      { "path": "msix/listing/uk.txt", "locale": "uk", "pattern": "(?m)^(\\S+) мов інтерфейсу" },
-      { "path": "msix/listing/de.txt", "locale": "de", "pattern": "gibt es in (\\S+) Sprachen" },
-      { "path": "msix/listing/de.txt", "locale": "de", "pattern": "(?m)^(\\S+) Oberflächensprachen" },
-      { "path": "msix/listing/it.txt", "locale": "it", "pattern": "disponibile in (\\S+) lingue" },
-      { "path": "msix/listing/it.txt", "locale": "it", "pattern": "(?m)^(\\S+) lingue dell'interfaccia" },
-      { "path": "msix/listing/es.txt", "locale": "es", "pattern": "disponible en (\\S+) idiomas" },
-      { "path": "msix/listing/es.txt", "locale": "es", "pattern": "(?m)^(\\S+) idiomas de interfaz" },
-      { "path": "msix/listing/fr.txt", "locale": "fr", "pattern": "disponible en (\\S+) langues" },
-      { "path": "msix/listing/fr.txt", "locale": "fr", "pattern": "(?m)^(\\S+) langues d'interface" },
-      { "path": "msix/listing/pt-br.txt", "locale": "pt", "pattern": "disponível em (\\S+) idiomas" },
-      { "path": "msix/listing/pt-br.txt", "locale": "pt", "pattern": "(?m)^(\\S+) idiomas de interface" },
-      { "path": "msix/listing/zh-hans.txt", "locale": "zh", "pattern": "完整界面提供(\\S+?)种语言" },
-      { "path": "msix/listing/zh-hans.txt", "locale": "zh", "pattern": "(?m)^(\\S+?)种界面语言" },
-      { "path": "msix/listing/hi.txt", "locale": "hi", "pattern": "(\\S+) भाषाओं में उपलब्ध" },
-      { "path": "msix/listing/hi.txt", "locale": "hi", "pattern": "(?m)^(\\S+) \\S+ भाषाएँ," },
-      { "path": "msix/listing/bn.txt", "locale": "bn", "pattern": "(\\S+?)টি ভাষায়" },
-      { "path": "msix/listing/bn.txt", "locale": "bn", "pattern": "(?m)^(\\S+?)টি \\S+ ভাষা," },
-      { "path": "msix/listing/ar.txt", "locale": "ar", "pattern": "متاحة ب(.+?) لغة" },
-      { "path": "msix/listing/ar.txt", "locale": "ar", "pattern": "(?m)^(.+?) لغة واجهة" },
-      { "path": "msix/listing/ur.txt", "locale": "ur", "pattern": "(\\S+) زبانوں میں دستیاب" },
-      { "path": "msix/listing/ur.txt", "locale": "ur", "pattern": "(?m)^(\\S+) \\S+ زبانیں،" }
+      { "path": "publishing/winget/templates/SerZhyAle.StreamsPlayer.locale.en-US.yaml", "locale": "en", "pattern": "available in (\\S+) languages" },
+      { "path": "publishing/winget/templates/SerZhyAle.StreamsPlayer.locale.ru-RU.yaml", "locale": "ru", "pattern": "доступен на (\\S+) языках" },
+      { "path": "publishing/winget/templates/SerZhyAle.StreamsPlayer.locale.uk-UA.yaml", "locale": "uk", "pattern": "доступний (\\S+) мовами" },
+      { "path": "publishing/msix/listing/en-us.txt", "locale": "en", "pattern": "available in (\\S+) languages" },
+      { "path": "publishing/msix/listing/en-us.txt", "locale": "en", "pattern": "(?m)^(\\S+) interface languages" },
+      { "path": "publishing/msix/listing/ru.txt", "locale": "ru", "pattern": "доступен на (\\S+) языках" },
+      { "path": "publishing/msix/listing/ru.txt", "locale": "ru", "pattern": "(?m)^(\\S+) языков интерфейса" },
+      { "path": "publishing/msix/listing/uk.txt", "locale": "uk", "pattern": "доступний (\\S+) мовами" },
+      { "path": "publishing/msix/listing/uk.txt", "locale": "uk", "pattern": "(?m)^(\\S+) мов інтерфейсу" },
+      { "path": "publishing/msix/listing/de.txt", "locale": "de", "pattern": "gibt es in (\\S+) Sprachen" },
+      { "path": "publishing/msix/listing/de.txt", "locale": "de", "pattern": "(?m)^(\\S+) Oberflächensprachen" },
+      { "path": "publishing/msix/listing/it.txt", "locale": "it", "pattern": "disponibile in (\\S+) lingue" },
+      { "path": "publishing/msix/listing/it.txt", "locale": "it", "pattern": "(?m)^(\\S+) lingue dell'interfaccia" },
+      { "path": "publishing/msix/listing/es.txt", "locale": "es", "pattern": "disponible en (\\S+) idiomas" },
+      { "path": "publishing/msix/listing/es.txt", "locale": "es", "pattern": "(?m)^(\\S+) idiomas de interfaz" },
+      { "path": "publishing/msix/listing/fr.txt", "locale": "fr", "pattern": "disponible en (\\S+) langues" },
+      { "path": "publishing/msix/listing/fr.txt", "locale": "fr", "pattern": "(?m)^(\\S+) langues d'interface" },
+      { "path": "publishing/msix/listing/pt-br.txt", "locale": "pt", "pattern": "disponível em (\\S+) idiomas" },
+      { "path": "publishing/msix/listing/pt-br.txt", "locale": "pt", "pattern": "(?m)^(\\S+) idiomas de interface" },
+      { "path": "publishing/msix/listing/zh-hans.txt", "locale": "zh", "pattern": "完整界面提供(\\S+?)种语言" },
+      { "path": "publishing/msix/listing/zh-hans.txt", "locale": "zh", "pattern": "(?m)^(\\S+?)种界面语言" },
+      { "path": "publishing/msix/listing/hi.txt", "locale": "hi", "pattern": "(\\S+) भाषाओं में उपलब्ध" },
+      { "path": "publishing/msix/listing/hi.txt", "locale": "hi", "pattern": "(?m)^(\\S+) \\S+ भाषाएँ," },
+      { "path": "publishing/msix/listing/bn.txt", "locale": "bn", "pattern": "(\\S+?)টি ভাষায়" },
+      { "path": "publishing/msix/listing/bn.txt", "locale": "bn", "pattern": "(?m)^(\\S+?)টি \\S+ ভাষা," },
+      { "path": "publishing/msix/listing/ar.txt", "locale": "ar", "pattern": "متاحة ب(.+?) لغة" },
+      { "path": "publishing/msix/listing/ar.txt", "locale": "ar", "pattern": "(?m)^(.+?) لغة واجهة" },
+      { "path": "publishing/msix/listing/ur.txt", "locale": "ur", "pattern": "(\\S+) زبانوں میں دستیاب" },
+      { "path": "publishing/msix/listing/ur.txt", "locale": "ur", "pattern": "(?m)^(\\S+) \\S+ زبانیں،" }
     ]
   }
 }

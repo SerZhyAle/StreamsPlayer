@@ -1,3 +1,8 @@
+if (-not (Get-Command Remove-FileDoItem -ErrorAction SilentlyContinue)) {
+    $fileDoHelper = Join-Path $PSScriptRoot 'FileDoCli.ps1'
+    if (Test-Path -LiteralPath $fileDoHelper -PathType Leaf) { . $fileDoHelper }
+}
+
 function Get-TestResultSummary {
     [CmdletBinding()]
     param(
@@ -80,7 +85,7 @@ function Remove-StaleTestResults {
         $target = [System.IO.Path]::GetFullPath($candidate.FullName).TrimEnd('\', '/')
         if (-not $target.StartsWith($scratchFull, [System.StringComparison]::OrdinalIgnoreCase)) { continue }
         if ($currentFull -and $target -ieq $currentFull) { continue }
-        Remove-Item -LiteralPath $target -Recurse -Force -ErrorAction SilentlyContinue
+        Remove-FileDoItem -Path $target -Permanent -IgnoreErrors
         $removed.Add($candidate.Name)
     }
 

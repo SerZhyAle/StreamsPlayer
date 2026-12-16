@@ -648,6 +648,9 @@ Windows ट्रे लॉन्चर
 @@type-windows-sorter
 Windows मीडिया और फ़ाइल प्रबंधक
 
+@@type-windows-suite
+Windows ऐप कैटलॉग और इंस्टॉलर
+
 @@to-top
 ऊपर जाएँ
 

@@ -23,6 +23,7 @@ if ([string]::IsNullOrWhiteSpace($Root)) {
     $Root = Split-Path -Parent $PSScriptRoot
 }
 $Root = [IO.Path]::GetFullPath($Root)
+. (Join-Path $PSScriptRoot 'FileDoCli.ps1')
 
 $PinnedChecksums = @{
     '0.10.0' = @{
@@ -92,7 +93,7 @@ try {
                 Check $hasPinnedChecksum 'repo-local-nupkg-pinned' "$nupkgRel version '$kitVersion' has no entry in `$PinnedChecksums"
                 if ($hasPinnedChecksum) {
                     $expected = $PinnedChecksums[$kitVersion]
-                    $actualSha = (Get-FileHash -LiteralPath $nupkgFull -Algorithm SHA256).Hash
+                    $actualSha = Get-FileDoSha256 -Path $nupkgFull -Upper
                     Check ($len -eq $expected.Length -and $actualSha -eq $expected.Sha256) 'repo-local-nupkg-checksum' "$nupkgRel expected length=$($expected.Length) sha256=$($expected.Sha256), actual length=$len sha256=$actualSha"
                 }
             }

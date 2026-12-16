@@ -10,7 +10,7 @@
     Build scripts pass -BestEffort so a missing plugin (CI, outside contributor) or a ledger error warns and exits 0
     without failing the build (RELEASE_AND_DISTRIBUTION section 10).
 
-    -CheckRender verifies that docs/releases/RELEASES.md matches what the writer renders from channels.json,
+    -CheckRender verifies that dev/releases/RELEASES.md matches what the writer renders from channels.json,
     builds.json, and history.jsonl (CHECK-VERDICT: 0 PASS, 1 FAIL, 2 COULD NOT VERIFY).
 #>
 [CmdletBinding()]

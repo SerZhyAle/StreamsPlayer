@@ -657,6 +657,9 @@ Windows вас попередила
 @@type-windows-sorter
 Менеджер медіа та файлів для Windows
 
+@@type-windows-suite
+Каталог і встановлювач програм для Windows
+
 @@to-top
 Нагору
 

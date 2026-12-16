@@ -58,7 +58,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-# The permanent Partner Center identity for Store ID 9NBTD5SXB8TB (msix/README.md). Changing Name or Publisher
+# The permanent Partner Center identity for Store ID 9NBTD5SXB8TB (publishing/msix/README.md). Changing Name or Publisher
 # orphans every installed copy.
 $reservedName = 'SZA.StreamsPlayer'
 $reservedPublisher = 'CN=F98ACEDB-1E22-4C39-AF63-F9FCFE807DCD'

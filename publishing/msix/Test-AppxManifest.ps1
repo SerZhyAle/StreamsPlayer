@@ -1,13 +1,13 @@
 #requires -Version 7.0
 <#
 .SYNOPSIS
-  SP-0238: prove the committed msix/AppxManifest.xml template still packs, from any tree state.
+  SP-0238: prove the committed publishing/msix/AppxManifest.xml template still packs, from any tree state.
 
 .DESCRIPTION
   build-msix.ps1 is the only other thing that runs makeappx over the template, and it refuses a dirty tree and a HEAD
   off a tag - so a schema error in the template stays invisible until the day a Store package is cut (the .spres file
   association carried two invalid attributes from SP-0196 until SP-0238). This gate closes that gap: it fills the
-  template with the function build-msix.ps1 fills it with (msix/MsixManifest.ps1), stages it with placeholder
+  template with the function build-msix.ps1 fills it with (publishing/msix/MsixManifest.ps1), stages it with placeholder
   executables and the product logos, and runs the Windows SDK's own `makeappx pack` over it. The SDK is the authority on
   the manifest schema; nothing here restates it. Both manifests a build can produce are judged: the default one (no
   companion - the one Partner Center accepts without the HeadlessAppBypass waiver) and the one -Companion produces.
@@ -38,7 +38,7 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-$root = Split-Path $PSScriptRoot -Parent
+$root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 
 # Same probe as build-msix.ps1: versioned SDK bin dirs, newest first, <version>\x64\<tool>.
 function Find-SdkTool([string] $Name) {

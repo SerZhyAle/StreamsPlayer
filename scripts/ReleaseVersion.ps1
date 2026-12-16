@@ -1,6 +1,6 @@
 <#
     SP-0247 (PACKAGE-VERSIONING P3, W2): the one place the release version is derived from the tag and remapped
-    for MSIX. release.yml, msix/build-msix.ps1 and winget/New-WingetManifests.ps1 dot-source this file, and
+    for MSIX. release.yml, publishing/msix/build-msix.ps1 and publishing/winget/New-WingetManifests.ps1 dot-source this file, and
     scripts/Test-ReleaseVersion.ps1 holds both functions to fixed instants (section 4, rung 2a).
 #>
 

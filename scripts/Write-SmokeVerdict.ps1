@@ -29,7 +29,7 @@
   SP-0277: the console-companion round's observations, written as the verdict's `companion` member when given.
 
 .EXAMPLE
-  pwsh -NoProfile -File ./scripts/Write-SmokeVerdict.ps1 -AppPath artifacts/smoke/StreamsPlayer.exe
+  pwsh -NoProfile -File ./scripts/Write-SmokeVerdict.ps1 -AppPath dist/smoke/StreamsPlayer.exe
 #>
 [CmdletBinding()]
 param(

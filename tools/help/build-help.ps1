@@ -58,6 +58,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
+. (Join-Path $root 'scripts/FileDoCli.ps1')
 $source = Join-Path $root 'help'
 $output = Join-Path $root 'docs/help'
 $utf8 = New-Object System.Text.UTF8Encoding($false)
@@ -236,6 +237,7 @@ function New-Head([string] $Locale, [string] $Title) {
         '<link rel="stylesheet" href="../uikit/glyphs.css">'
         '<link rel="stylesheet" href="../uikit/sza-uikit.css">'
         '<link rel="stylesheet" href="../help.css">'
+        '<link rel="stylesheet" href="../help-product.css">'
         '<script src="../uikit/sza-uikit.js" defer></script>'
         '</head>'
         '<body class="help">'
@@ -478,6 +480,7 @@ $generatedBytes = [ordered]@{}
 # pages are LF in git and compared as LF, so the generator emits LF whatever its own file holds.
 foreach ($path in $generated.Keys) { $generatedBytes[$path] = $utf8.GetBytes(([string]$generated[$path]).Replace("`r`n", "`n")) }
 $generatedBytes['help.css'] = [System.IO.File]::ReadAllBytes((Join-Path $source 'templates/help.css'))
+$generatedBytes['help-product.css'] = [System.IO.File]::ReadAllBytes((Join-Path $source 'templates/help-product.css'))
 $generatedBytes['sza-kit.css'] = [System.IO.File]::ReadAllBytes((Join-Path $root 'docs/assets/sza-kit.css'))
 # STRWIN-0350 (PAGE-STYLE 3.15): the vendored Sza.UiKit.Web 0.1.0 runtime assets, copied byte for byte so
 # offline help stays self-contained under file:// with zero network requests.
@@ -545,7 +548,7 @@ if (Test-Path -LiteralPath $output) {
         $relative = [System.IO.Path]::GetRelativePath($output, $file.FullName).Replace('\', '/')
         if ($generatedBytes.Contains($relative) -or $captureFiles.Contains($relative)) { continue }
         if ($Check) { $problems.Add("docs/help/$relative is left over: nothing generates it"); continue }
-        Remove-Item -LiteralPath $file.FullName -Force
+        Remove-FileDoItem -Path $file.FullName -Permanent
         Write-Host "removed docs/help/$relative"
     }
 }

@@ -104,7 +104,7 @@ try {
     # script is read, never run.
     $testLinePaths = @(
         'tools/Test-CliDoc.ps1', 'tools/Test-CatalogSnapshot.ps1', 'tools/audit/Test-AuditVerdictGate.ps1', 'tools/audit/Test-AuditTools.ps1',
-        'msix/Test-MsixIdentity.ps1', 'msix/Test-AssertMsixPackage.ps1', 'msix/Test-AppxManifest.ps1', 'msix/Assert-MsixPackage.ps1',
+        'publishing/msix/Test-MsixIdentity.ps1', 'publishing/msix/Test-AssertMsixPackage.ps1', 'publishing/msix/Test-AppxManifest.ps1', 'publishing/msix/Assert-MsixPackage.ps1',
         'tools/site/Test-SiteFacts.ps1', 'tools/site/Test-SiteDiscovery.ps1', 'tools/site/Test-ReleaseNotes.ps1', 'tools/site/Test-HeldAddresses.ps1',
         'scripts/Test-ReleaseArtifactVersion.ps1', 'scripts/Test-ReleaseVersion.ps1', 'scripts/Test-StorePreflightCall.ps1',
         'scripts/Test-SmokeVerdictGate.ps1', 'scripts/Test-ExistingReleaseState.ps1', 'scripts/Assert-ReleaseArtifactVersion.ps1')
@@ -129,8 +129,8 @@ try {
         @{ Path = 'tools/site/Test-ReleaseNotes.ps1'; Subject = 'release-notes' }
         @{ Path = 'tools/site/Test-SiteDiscovery.ps1'; Subject = 'site-discovery' }
         @{ Path = 'tools/site/Test-SiteFacts.ps1'; Subject = 'site-facts' }
-        @{ Path = 'msix/Test-AssertMsixPackage.ps1'; Subject = 'msix-package-tests' }
-        @{ Path = 'msix/Test-MsixIdentity.ps1'; Subject = 'msix-identity' }
+        @{ Path = 'publishing/msix/Test-AssertMsixPackage.ps1'; Subject = 'msix-package-tests' }
+        @{ Path = 'publishing/msix/Test-MsixIdentity.ps1'; Subject = 'msix-identity' }
         @{ Path = 'scripts/Test-StorePreflightCall.ps1'; Subject = 'store-preflight-call' }
         @{ Path = 'tools/audit/Test-AuditTools.ps1'; Subject = 'audit-tools' }
         @{ Path = 'tools/audit/Test-AuditVerdictGate.ps1'; Subject = 'audit-verdict-gate' }
@@ -217,7 +217,7 @@ try {
     $fixtureReadme = '{"path":"README.md","topic":"fixture","area":"fixture","triggers":["fixture"],"role":"source"}'
     function New-DocsTree([string] $Name) {
         $tree = Join-Path $work $Name
-        Write-File (Join-Path $tree 'DOCUMENT_REGISTRY.jsonl') ($script:fixtureRoot + "`n" + $script:fixtureReadme)
+        Write-File (Join-Path $tree 'dev/DOCUMENT_REGISTRY.jsonl') ($script:fixtureRoot + "`n" + $script:fixtureReadme)
         Write-File (Join-Path $tree 'README.md') "# Fixture`n"
         New-Item -ItemType Directory -Path (Join-Path $tree 'scripts') -Force | Out-Null
         foreach ($name in 'check-docs.ps1', 'SourceFingerprint.ps1') {
@@ -230,15 +230,15 @@ try {
     Expect (Invoke-Script (Join-Path $tree 'scripts/check-docs.ps1')) 0 '^docs-quality: PASS \(' 'check-docs.ps1: a clean tree passes'
 
     $tree = New-DocsTree 'docs-duplicate'
-    $registry = Join-Path $tree 'DOCUMENT_REGISTRY.jsonl'
+    $registry = Join-Path $tree 'dev/DOCUMENT_REGISTRY.jsonl'
     [System.IO.File]::AppendAllText($registry, "`n" + $fixtureReadme)
     $r = Invoke-Script (Join-Path $tree 'scripts/check-docs.ps1')
     Expect $r 1 '^docs-quality: FAIL \(' 'duplicate registry ownership fails'
-    Check ($r.Text -match 'DOCUMENT_REGISTRY.jsonl:2, DOCUMENT_REGISTRY.jsonl:3' -and $r.Text -notmatch 'Where\(') "duplicate ownership names the registry rows, not a Where method signature (expected: DOCUMENT_REGISTRY.jsonl:2, DOCUMENT_REGISTRY.jsonl:3 | actual: '$($r.Text)')"
+    Check ($r.Text -match 'dev/DOCUMENT_REGISTRY.jsonl:2, dev/DOCUMENT_REGISTRY.jsonl:3' -and $r.Text -notmatch 'Where\(') "duplicate ownership names the registry rows, not a Where method signature (expected: dev/DOCUMENT_REGISTRY.jsonl:2, dev/DOCUMENT_REGISTRY.jsonl:3 | actual: '$($r.Text)')"
 
     # An undeclared document is judged where a root covers it: the fixture declares notes/ and leaves notes/extra.md out.
     $tree = New-DocsTree 'docs-finding'
-    [System.IO.File]::AppendAllText((Join-Path $tree 'DOCUMENT_REGISTRY.jsonl'), "`n" + '{"root":"notes/","reason":"fixture"}')
+    [System.IO.File]::AppendAllText((Join-Path $tree 'dev/DOCUMENT_REGISTRY.jsonl'), "`n" + '{"root":"notes/","reason":"fixture"}')
     Write-File (Join-Path $tree 'notes/extra.md') "# Undeclared`n"
     Expect (Invoke-Script (Join-Path $tree 'scripts/check-docs.ps1')) 1 '^docs-quality: FAIL \(1 finding\(s\)\)$' 'check-docs.ps1: an undeclared document under a root fails'
 
@@ -247,7 +247,7 @@ try {
     function New-RenderTree([string] $Name, [string] $RenderRecord) {
         $renderTree = New-DocsTree $Name
         Write-File (Join-Path $renderTree 'docs/page.html') '<!doctype html><title>x</title>'
-        [System.IO.File]::AppendAllText((Join-Path $renderTree 'DOCUMENT_REGISTRY.jsonl'), "`n" + '{"root":"docs/","reason":"fixture"}' + "`n" + $RenderRecord)
+        [System.IO.File]::AppendAllText((Join-Path $renderTree 'dev/DOCUMENT_REGISTRY.jsonl'), "`n" + '{"root":"docs/","reason":"fixture"}' + "`n" + $RenderRecord)
         return $renderTree
     }
     $renderHead = '{"path":"docs/page.html","topic":"fixture","area":"fixture","triggers":["fixture"],"role":"render","generator":"scripts/SourceFingerprint.ps1"'
@@ -283,14 +283,14 @@ try {
         @{ Name = 'outside'; Records = @(); Files = $note; Exit = 0; Last = '^docs-quality: PASS \(.*1 outside every root, '; Text = 'note: notes/n\.md lies under no declared root'; Label = 'a document under no root is outside the corpus, noted and not judged' }
         @{ Name = 'outside-recorded'; Records = @($notesRecord); Files = $note; Exit = 1; Last = $oneFinding; Text = 'records notes/n\.md, which lies under no declared root'; Label = 'a record for a document under no root fails' }
         @{ Name = 'ignore-excludes'; Records = @($notesRoot, $notesIgnore); Files = $note; Exit = 0; Last = '^docs-quality: PASS \('; Text = ''; Label = 'a document under a root that a reasoned ignore excludes needs no record' }
-        @{ Name = 'ignore-and-record'; Records = @($notesRoot, $notesIgnore, $notesRecord); Files = $note; Exit = 1; Last = $oneFinding; Text = 'recorded by DOCUMENT_REGISTRY\.jsonl:\d+ and excluded by the ignore'; Label = 'a document both recorded and excluded fails' }
+        @{ Name = 'ignore-and-record'; Records = @($notesRoot, $notesIgnore, $notesRecord); Files = $note; Exit = 1; Last = $oneFinding; Text = 'recorded by dev/DOCUMENT_REGISTRY\.jsonl:\d+ and excluded by the ignore'; Label = 'a document both recorded and excluded fails' }
         @{ Name = 'ignore-no-reason'; Records = @($notesRoot, '{"ignore":"notes/n.md"}'); Files = $note; Exit = 1; Last = $oneFinding; Text = "ignore entry 'notes/n\.md' has no reason"; Label = 'an ignore with no reason fails' }
         @{ Name = 'ignore-nothing'; Records = @($notesRoot, '{"ignore":"notes/none.md","reason":"fixture"}', $notesRecord); Files = $note; Exit = 1; Last = $oneFinding; Text = "ignore 'notes/none\.md' matches no documentation file under a declared root"; Label = 'an ignore that excludes nothing fails' }
     )
     foreach ($case in $rootCases) {
         $tree = New-DocsTree "docs-v-$($case.Name)"
         $lines = if ($case['Replace']) { $case.Records } else { @($fixtureRoot, $fixtureReadme) + $case.Records }
-        Write-File (Join-Path $tree 'DOCUMENT_REGISTRY.jsonl') ($lines -join "`n")
+        Write-File (Join-Path $tree 'dev/DOCUMENT_REGISTRY.jsonl') ($lines -join "`n")
         foreach ($file in $case.Files.Keys) { Write-File (Join-Path $tree $file) $case.Files[$file] }
         $r = Invoke-Script (Join-Path $tree 'scripts/check-docs.ps1')
         Expect $r $case.Exit $case.Last "check-docs.ps1 item V: $($case.Label)"
@@ -302,7 +302,7 @@ try {
     Expect $r 2 '^docs-quality: COULD NOT VERIFY \(' 'check-docs.ps1: a document that cannot be read could not be verified'
 
     $tree = New-DocsTree 'docs-finding-then-locked'
-    [System.IO.File]::AppendAllText((Join-Path $tree 'DOCUMENT_REGISTRY.jsonl'), "`n" + '{"root":"notes/","reason":"fixture"}')
+    [System.IO.File]::AppendAllText((Join-Path $tree 'dev/DOCUMENT_REGISTRY.jsonl'), "`n" + '{"root":"notes/","reason":"fixture"}')
     Write-File (Join-Path $tree 'notes/extra.md') "# Undeclared`n"
     $r = Invoke-Locked @((Join-Path $tree 'README.md')) { Invoke-Script (Join-Path $tree 'scripts/check-docs.ps1') }
     Expect $r 1 '^docs-quality: FAIL \(1 finding\(s\)\)$' 'check-docs.ps1: a finding recorded before the stop outranks could-not-verify'
@@ -330,7 +330,7 @@ try {
         $recorded = if ($Fingerprint -eq '') { Get-SourceFingerprint (Join-Path $tree 'docs/portal/guide.md') } else { $Fingerprint }
         $mirror = if ($Fingerprint -eq 'none') { '' } else { ",`"mirrorOf`":`"docs/portal/guide.md`",`"mirrorOfHash`":`"$recorded`"" }
         $row = '{{"path":"{0}","topic":"fixture","area":"fixture","triggers":["fixture"],"role":"source"{1}}}'
-        Write-File (Join-Path $tree 'DOCUMENT_REGISTRY.jsonl') (($script:fixtureRoot, '{"root":"docs/","reason":"fixture"}', ($row -f 'README.md', ''), ($row -f 'docs/portal/guide.md', ''), ($row -f 'docs/portal/guide.ru.md', $mirror)) -join "`n")
+        Write-File (Join-Path $tree 'dev/DOCUMENT_REGISTRY.jsonl') (($script:fixtureRoot, '{"root":"docs/","reason":"fixture"}', ($row -f 'README.md', ''), ($row -f 'docs/portal/guide.md', ''), ($row -f 'docs/portal/guide.ru.md', $mirror)) -join "`n")
         return $tree
     }
     $docsGate = 'scripts/check-docs.ps1'
@@ -483,6 +483,7 @@ try {
         foreach ($size in 48, 96) { Write-Bytes (Join-Path $tree "assets/identity/out/help-head-$size.png") ([byte[]]@(1, 2, 3)) }
         New-Item -ItemType Directory -Path (Join-Path $tree 'scripts') -Force | Out-Null
         Copy-Item -LiteralPath (Join-Path $repo 'scripts/SourceFingerprint.ps1') -Destination (Join-Path $tree 'scripts/SourceFingerprint.ps1')
+        Copy-Item -LiteralPath (Join-Path $repo 'scripts/FileDoCli.ps1') -Destination (Join-Path $tree 'scripts/FileDoCli.ps1')
         Write-File (Join-Path $tree 'help/help-map.json') '{"sourceLocale":"en","index":"index","surfaces":[]}'
         Write-File (Join-Path $tree 'help/stamp.json') '{"version":"1.0","date":"2026-01-01"}'
         $chrome = [ordered]@{
@@ -555,8 +556,9 @@ try {
 
     # --- tools/site/build-site.ps1 -----------------------------------------------------------------------------------
     $tree = Join-Path $work 'build-site'
-    New-Item -ItemType Directory -Path (Join-Path $tree 'tools/site') -Force | Out-Null
+    New-Item -ItemType Directory -Path (Join-Path $tree 'tools/site'), (Join-Path $tree 'scripts') -Force | Out-Null
     Copy-Item -LiteralPath (Join-Path $repo 'tools/InterfaceLanguages.ps1') -Destination (Join-Path $tree 'tools/InterfaceLanguages.ps1')
+    Copy-Item -LiteralPath (Join-Path $repo 'scripts/FileDoCli.ps1') -Destination (Join-Path $tree 'scripts/FileDoCli.ps1')
     foreach ($name in 'build-site', 'HeldAddresses', 'SiteFacts', 'SiteDecks', 'SiteDiscovery', 'SiteNotFound', 'ReleaseNotes', 'ReleaseManifest') {
         Copy-Item -LiteralPath (Join-Path $repo "tools/site/$name.ps1") -Destination (Join-Path $tree "tools/site/$name.ps1")
     }
@@ -677,7 +679,7 @@ try {
     Expect (Invoke-Script (Join-Path $repo 'scripts/assert-release-version.ps1') @('-Version', 'bad')) 2 '^release-version-order: COULD NOT VERIFY \(' 'assert-release-version.ps1: invalid version exits 2 with COULD NOT VERIFY'
     Expect (Invoke-Script (Join-Path $repo 'scripts/assert-release-version.ps1') @('-Version', '26.0101.0000', '-PublishedVersions', '26.1010.0106')) 1 '^release-version-order: FAIL \(' 'assert-release-version.ps1: older version exits 1 with FAIL'
     Expect (Invoke-Script (Join-Path $repo 'scripts/assert-release-version.ps1') @('-Version', '26.1203.0500', '-PublishedVersions', '26.1010.0106')) 0 '^release-version-order: PASS \(' 'assert-release-version.ps1: newer version exits 0 with PASS'
-    Expect (Invoke-Script (Join-Path $repo 'msix/Assert-MsixPackage.ps1') @('-PackagePath', (Join-Path $work 'none.msix'), '-ExpectedVersion', '26.1003.030.0')) 2 '^msix-package: COULD NOT VERIFY \(' 'Assert-MsixPackage.ps1: invalid expected version exits 2 with COULD NOT VERIFY'
+    Expect (Invoke-Script (Join-Path $repo 'publishing/msix/Assert-MsixPackage.ps1') @('-PackagePath', (Join-Path $work 'none.msix'), '-ExpectedVersion', '26.1003.030.0')) 2 '^msix-package: COULD NOT VERIFY \(' 'Assert-MsixPackage.ps1: invalid expected version exits 2 with COULD NOT VERIFY'
     if ($hasLocalAudit) {
         Expect (Invoke-Script (Join-Path $repo 'tools/audit/Get-AuditCampaign.ps1') @('-Parent', 'STRWIN-9999', '-RepoRoot', $emptyPath)) 2 '^audit-campaign: COULD NOT VERIFY \(' 'Get-AuditCampaign.ps1: missing PLAN exits 2 with COULD NOT VERIFY'
     }

@@ -59,11 +59,11 @@
   <!-- SP-0271: the command manifest of APP-COMMANDS rule 18. docs/cli-commands.json is its one source of truth; it is
        embedded so the json form of `commands` prints the shipped bytes and both processes parse against the same
        declarations. An XML comment cannot contain a double hyphen, so the flag is spelled out here in words.
-       STRWIN-0342, REMOTE-CONTROL rule 28: the Microsoft Store build embeds msix/cli-commands.store.json instead, which
+       STRWIN-0342, REMOTE-CONTROL rule 28: the Microsoft Store build embeds publishing/msix/cli-commands.store.json instead, which
        tools/Build-CliDoc.ps1 renders from the same source without the terminal verb. -->
   <ItemGroup>
     <EmbeddedResource Include="..\..\docs\cli-commands.json" LogicalName="cli-commands.json" Condition="'$(StoreBuild)' != 'true'" />
-    <EmbeddedResource Include="..\..\msix\cli-commands.store.json" LogicalName="cli-commands.json" Condition="'$(StoreBuild)' == 'true'" />
+    <EmbeddedResource Include="..\..\publishing\msix\cli-commands.store.json" LogicalName="cli-commands.json" Condition="'$(StoreBuild)' == 'true'" />
   </ItemGroup>
 
   <Target Name="RequireBundledCatalogSnapshot" BeforeTargets="BeforeBuild"

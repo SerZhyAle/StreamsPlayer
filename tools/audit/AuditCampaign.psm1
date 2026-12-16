@@ -28,10 +28,10 @@ $script:ClassARules = @(
     @{ Project = 'Tooling'; Root = '.github/workflows';                 Filter = '*.yml';  Recurse = $false }
     @{ Project = 'Tooling'; Root = 'src';                               Filter = '*.csproj'; Recurse = $true }
     @{ Project = 'Tooling'; Root = 'tools/StreamsPlayer.CatalogHarness'; Filter = '*.csproj'; Recurse = $false }
-    @{ Project = 'Tooling'; Root = 'installer';                         Filter = '*.iss';  Recurse = $false }
-    @{ Project = 'Tooling'; Root = 'msix';                              Filter = 'build-msix.ps1'; Recurse = $false }
-    @{ Project = 'Tooling'; Root = 'msix';                              Filter = 'AppxManifest.xml'; Recurse = $false }
-    @{ Project = 'Tooling'; Root = 'winget/templates';                  Filter = '*.yaml'; Recurse = $false }
+    @{ Project = 'Tooling'; Root = 'publishing/installer';              Filter = '*.iss';  Recurse = $false }
+    @{ Project = 'Tooling'; Root = 'publishing/msix';                   Filter = 'build-msix.ps1'; Recurse = $false }
+    @{ Project = 'Tooling'; Root = 'publishing/msix';                   Filter = 'AppxManifest.xml'; Recurse = $false }
+    @{ Project = 'Tooling'; Root = 'publishing/winget/templates';       Filter = '*.yaml'; Recurse = $false }
 )
 
 # Class B - audited only behind -IncludeClassB: tests, the localization dictionaries, the site and Store

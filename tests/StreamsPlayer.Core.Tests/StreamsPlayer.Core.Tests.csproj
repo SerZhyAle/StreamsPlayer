@@ -81,7 +81,7 @@
     There used to be a third Content item here: a copy of the LIVE-BROADCAST contract document, copied to
     the test output so one test could assert the repository was holding the real thing. Both are gone. The
     contract has one home now - the shared contract store named in CLAUDE.md, pointed at by
-    docs/contracts/LIVE-BROADCAST.md - and a build that reads a file from outside the repository cannot
+    dev/contracts/LIVE-BROADCAST.md - and a build that reads a file from outside the repository cannot
     run on a clone, on CI, or on any machine that does not have that store mounted. What this suite may
     depend on is the wire behaviour, which FastMediaSorterBroadcastDescriptorTests covers on its own.
   -->
@@ -119,7 +119,7 @@
        STRWIN-0342: beside it the manifest of the Microsoft Store build (REMOTE-CONTROL case R19). -->
   <ItemGroup>
     <Content Include="..\..\docs\cli-commands.json" Link="docs\cli-commands.json" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\msix\cli-commands.store.json" Link="msix\cli-commands.store.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\publishing\msix\cli-commands.store.json" Link="msix\cli-commands.store.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!--
@@ -174,7 +174,7 @@
     <Content Include="..\..\README.ru.md" Link="readme\README.ru.md" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\README.uk.md" Link="readme\README.uk.md" CopyToOutputDirectory="PreserveNewest" />
     <!-- SP-0229: the package manifest, read as text, so a capability it declares cannot go unsaid in the statement. -->
-    <Content Include="..\..\msix\AppxManifest.xml" Link="msix\AppxManifest.xml" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\publishing\msix\AppxManifest.xml" Link="msix\AppxManifest.xml" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!--
@@ -188,17 +188,17 @@
     above). forbidden-terms.txt is already linked below under its own folder. Never loaded, no project reference.
   -->
   <ItemGroup>
-    <Content Include="..\..\msix\listing\*.txt" Exclude="..\..\msix\listing\forbidden-terms.txt"
+    <Content Include="..\..\publishing\msix\listing\*.txt" Exclude="..\..\publishing\msix\listing\forbidden-terms.txt"
              Link="listing-copy\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\docs\portal\*.md" Link="portal\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\msix\listing\release-notes\*.txt" Link="release-notes\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\publishing\msix\listing\release-notes\*.txt" Link="release-notes\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="..\..\winget\templates\*.locale.*.yaml"
+    <Content Include="..\..\publishing\winget\templates\*.locale.*.yaml"
              Link="winget-templates\%(Filename)%(Extension)"
              CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\msix\listing\forbidden-terms.txt"
+    <Content Include="..\..\publishing\msix\listing\forbidden-terms.txt"
              Link="msix-listing\forbidden-terms.txt"
              CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
@@ -213,7 +213,7 @@
     <Content Include="..\..\THIRD-PARTY-NOTICES.txt"
              Link="notices\THIRD-PARTY-NOTICES.txt"
              CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\msix\store-listing.md"
+    <Content Include="..\..\publishing\msix\store-listing.md"
              Link="msix-listing\store-listing.md"
              CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
@@ -223,7 +223,7 @@
     application takes. Inno is not part of the .NET toolchain; this is the check CI can always run.
   -->
   <ItemGroup>
-    <Content Include="..\..\installer\StreamsPlayer.iss"
+    <Content Include="..\..\publishing\installer\StreamsPlayer.iss"
              Link="installer\StreamsPlayer.iss"
              CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
@@ -253,7 +253,7 @@
     <Content Include="..\..\scripts\Assert-SmokeVerdict.ps1"
              Link="scripts\Assert-SmokeVerdict.ps1"
              CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\msix\build-msix.ps1"
+    <Content Include="..\..\publishing\msix\build-msix.ps1"
              Link="msix\build-msix.ps1"
              CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

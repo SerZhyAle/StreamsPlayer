@@ -1,0 +1,9 @@
+/* ============================================================
+   help-product.css - StreamsPlayer-specific layer over help.css.
+   Kept separate so help.css remains byte-identical to Contracts/in-app-help/reference/help.css.
+   ============================================================ */
+
+.help .hero h1 { display:flex; align-items:center; gap:.7rem; }
+/* the product's picture beside the title (PRODUCT-IDENTITY rule 8 & 11) and a control's glyph beside an entry's name */
+.help .hero h1 .product { flex:none; width:1.3em; height:1.3em; }
+details.el > summary .glyph { flex:none; width:20px; height:20px; }

@@ -44,6 +44,7 @@ function Resolve-TargetBinary {
         return $null
     }
     $resolved = if ([System.IO.Path]::IsPathRooted($PathArg)) { $PathArg } else { Join-Path $root $PathArg }
+    if (Test-Path -LiteralPath $resolved -PathType Container) { $resolved = Join-Path $resolved 'StreamsPlayer.exe' }
     if (Test-Path -LiteralPath $resolved -PathType Leaf) { return $resolved }
     return $null
 }
@@ -104,7 +105,9 @@ foreach ($scene in $Scenes) {
     $series = $null
 
     try {
-        $standInProc = Start-Process -FilePath 'pwsh' -ArgumentList @(
+        $pwshExe = (Get-Process -Id $PID).Path
+        if (-not $pwshExe) { $pwshExe = 'pwsh' }
+        $standInProc = Start-Process -FilePath $pwshExe -ArgumentList @(
             '-NoProfile', '-File', (Join-Path $PSScriptRoot 'LoopbackStandIn.ps1'),
             '-Serve', '-ReadyFile', $readyFile, '-StopFile', $stopFile,
             '-WorkDir', (Join-Path $ctx.runDirectory 'standin-work')

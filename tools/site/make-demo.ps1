@@ -71,6 +71,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
+. (Join-Path $root 'scripts/FileDoCli.ps1')
 
 # ---- The declared shape of the three assets: what the encode produces is what the check judges. ----------------------
 
@@ -488,7 +489,7 @@ try {
 
     New-Item -ItemType Directory -Force -Path $target | Out-Null
     foreach ($name in $Mp4Name, $GifName, $PosterName) {
-        Move-Item -LiteralPath (Join-Path $stage $name) -Destination (Join-Path $target $name) -Force
+        Move-FileDoItem -Source (Join-Path $stage $name) -Destination (Join-Path $target $name) -Replace -Permanent
     }
     Write-Host "wrote $Mp4Name, $GifName and $PosterName to $target" -ForegroundColor Green
 }
@@ -497,6 +498,6 @@ catch {
     $exitCode = $ExitDefect
 }
 finally {
-    if ($stage -and (Test-Path -LiteralPath $stage)) { Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue }
+    if ($stage -and (Test-Path -LiteralPath $stage)) { Remove-FileDoItem -Path $stage -Permanent -IgnoreErrors }
 }
 exit $exitCode

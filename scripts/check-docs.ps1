@@ -1,7 +1,7 @@
-<#
+﻿<#
     SP-0140: the DOC-INTERNAL-QUALITY gate (shared contract, documentation-quality domain, rules 1-7).
 
-    Reads DOCUMENT_REGISTRY.jsonl at the repository root and judges every documentation file of the maintained corpus
+    Reads dev/DOCUMENT_REGISTRY.jsonl and judges every documentation file of the maintained corpus
     that the registry declares (item V, below):
 
       registry   rule 1 - every entry is well-formed: topic, product area, one or more update triggers, a
@@ -48,7 +48,7 @@
                           the rule. A control name is never inflected inside its marks: "in **Settings**" is written
                           "open **Settings**" or "in the «Settings» window", the case ending stays outside.
       freshness  rule 3 - a translation records the fingerprint of the English text it was rebuilt from. In
-                          DOCUMENT_REGISTRY.jsonl the entry of docs/portal/<name>.<ru|uk>.md carries
+                          dev/DOCUMENT_REGISTRY.jsonl the entry of docs/portal/<name>.<ru|uk>.md carries
                           "mirrorOf":"docs/portal/<name>.md" and "mirrorOfHash":"sha256:<16 hex>" (the form of
                           scripts/SourceFingerprint.ps1). It fails when the field is missing or malformed, or when the
                           English file now hashes to something else: rebuild the translation from the current English
@@ -72,7 +72,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$registryName = 'DOCUMENT_REGISTRY.jsonl'
+$registryName = 'dev/DOCUMENT_REGISTRY.jsonl'
 $findings = [System.Collections.Generic.List[string]]::new()
 
 function Add-Finding([string] $Rule, [string] $Where, [string] $Message) {
@@ -128,7 +128,7 @@ $documents = @($files | Where-Object { $_ -match '\.md$' -or $_ -match '^docs/.+
 # ---------------------------------------------------------------- rule 1: the registry
 
 $registryPath = Join-Path $root $registryName
-if (-not (Test-Path -LiteralPath $registryPath)) { Exit-CannotVerify "$registryName not found at the repository root" }
+if (-not (Test-Path -LiteralPath $registryPath)) { Exit-CannotVerify "$registryName not found" }
 
 function ConvertTo-GlobRegex([string] $Glob) {
     $escaped = [regex]::Escape($Glob) -replace '\\\*\\\*/', '(?:.+/)?' -replace '\\\*\\\*', '.*' -replace '\\\*', '[^/]*'

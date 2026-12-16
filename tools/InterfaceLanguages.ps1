@@ -32,11 +32,26 @@ function Resolve-CoreAssemblyPath {
     [CmdletBinding()]
     param(
         [ValidateSet('Release', 'Debug')] [string] $Configuration,
+        # Optional path to a pushed StreamsPlayer.Core.dll or folder containing it (stage runs).
+        [string] $AssemblyPath = '',
         # What the caller reads the assembly for; it only shapes the error.
         [string] $Purpose = 'The value is read from the built assembly'
     )
 
     $root = Get-RepositoryRoot
+    if (-not [string]::IsNullOrWhiteSpace($AssemblyPath)) {
+        $candidatePath = if ([System.IO.Path]::IsPathRooted($AssemblyPath)) { $AssemblyPath } else { Join-Path $root $AssemblyPath }
+        if (Test-Path -LiteralPath $candidatePath -PathType Container) {
+            $candidatePath = Join-Path $candidatePath 'StreamsPlayer.Core.dll'
+        }
+        if (-not (Test-Path -LiteralPath $candidatePath -PathType Leaf)) {
+            throw "StreamsPlayer.Core.dll not found at '$candidatePath'. $Purpose"
+        }
+        $resolvedPath = (Resolve-Path -LiteralPath $candidatePath).ProviderPath
+        Write-Verbose "StreamsPlayer.Core: $resolvedPath"
+        return $resolvedPath
+    }
+
     $configurations = if ($Configuration) { @($Configuration) } else { @('Release', 'Debug') }
     $found = @(foreach ($candidate in $configurations) {
         $path = Join-Path $root "src/StreamsPlayer.Core/bin/$candidate/net10.0/StreamsPlayer.Core.dll"
@@ -57,11 +72,19 @@ function Get-InterfaceLanguages {
     [CmdletBinding()]
     param(
         # Which build of StreamsPlayer.Core to read. Unpinned, the most recently built one (SP-0133).
-        [ValidateSet('Release', 'Debug')] [string] $Configuration
+        [ValidateSet('Release', 'Debug')] [string] $Configuration,
+        # Optional path to a pushed StreamsPlayer.Core.dll or folder containing it (stage runs).
+        [string] $CoreAssemblyPath = '',
+        # Optional folder holding Localization.*.xaml when running without src/StreamsPlayer.App (stage runs).
+        [string] $DictionariesDirectory = '',
+        # Skip reading Localization.en.xaml endonyms when only language/locale codes are needed.
+        [switch] $NoEndonyms
     )
 
     $root = Get-RepositoryRoot
-    $pinned = if ($Configuration) { @{ Configuration = $Configuration } } else { @{} }
+    $pinned = @{}
+    if ($Configuration) { $pinned['Configuration'] = $Configuration }
+    if (-not [string]::IsNullOrWhiteSpace($CoreAssemblyPath)) { $pinned['AssemblyPath'] = $CoreAssemblyPath }
     $assemblyPath = Resolve-CoreAssemblyPath @pinned `
         -Purpose 'The language registry is read from the built assembly'
 
@@ -75,13 +98,17 @@ function Get-InterfaceLanguages {
         throw "InterfaceLanguages.All is empty in $assemblyPath - the registry did not load."
     }
 
-    $endonyms = Get-LanguageEndonym -Root $root
+    $endonyms = if ($NoEndonyms) { $null } else { Get-LanguageEndonym -Root $root -DictionariesDirectory $DictionariesDirectory }
 
     $result = foreach ($entry in $entries) {
         $member = [string] $entry.Language
-        if (-not $endonyms.ContainsKey($member)) {
-            throw "Localization.en.xaml has no Language$member key, so $member has no endonym. " +
-                  'Add the key to every dictionary; the parity gate expects it too.'
+        $endonym = ''
+        if (-not $NoEndonyms) {
+            if (-not $endonyms.ContainsKey($member)) {
+                throw "Localization.en.xaml has no Language$member key, so $member has no endonym. " +
+                      'Add the key to every dictionary; the parity gate expects it too.'
+            }
+            $endonym = $endonyms[$member]
         }
 
         [pscustomobject]@{
@@ -90,7 +117,7 @@ function Get-InterfaceLanguages {
             CultureCode    = [string] $entry.CultureCode
             ListingCode    = [string] $entry.ListingCode
             RightToLeft    = [bool] $entry.RightToLeft
-            Endonym        = $endonyms[$member]
+            Endonym        = $endonym
         }
     }
 
@@ -99,9 +126,19 @@ function Get-InterfaceLanguages {
 
 function Get-LanguageEndonym {
     [CmdletBinding()]
-    param([Parameter(Mandatory)] [string] $Root)
+    param(
+        [Parameter(Mandatory)] [string] $Root,
+        [string] $DictionariesDirectory = ''
+    )
 
-    $dictionary = Join-Path $Root 'src/StreamsPlayer.App/Localization.en.xaml'
+    $dictDir = if ([string]::IsNullOrWhiteSpace($DictionariesDirectory)) {
+        Join-Path $Root 'src/StreamsPlayer.App'
+    } elseif ([System.IO.Path]::IsPathRooted($DictionariesDirectory)) {
+        $DictionariesDirectory
+    } else {
+        Join-Path $Root $DictionariesDirectory
+    }
+    $dictionary = Join-Path $dictDir 'Localization.en.xaml'
     if (-not (Test-Path -LiteralPath $dictionary)) {
         throw "English dictionary not found: $dictionary"
     }

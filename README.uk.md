@@ -512,7 +512,7 @@ StreamsPlayerCli.exe playback stop --all
 Запуск перевірки live-банку:
 
 ```powershell
-dotnet run --project tools/StreamsPlayer.CatalogHarness -- artifacts/favicon-sample.png
+dotnet run --project tools/StreamsPlayer.CatalogHarness -- dist/favicon-sample.png
 ```
 
 `build.ps1` - локальна збірка Windows-застосунку: вона створює self-contained EXE

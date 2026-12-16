@@ -3,12 +3,12 @@
     cutting a release.
 
     This is the local twin of the "Build installer" step in .github/workflows/release.yml. Both compile
-    installer/StreamsPlayer.iss against a staging tree; neither one releases anything. This script never
+    publishing/installer/StreamsPlayer.iss against a staging tree; neither one releases anything. This script never
     tags, uploads, or publishes.
 
     Usage:
         ./tools/build-installer.ps1
-            Publish a self-contained win-x64 tree into artifacts/installer-stage, then compile it.
+            Publish a self-contained win-x64 tree into dist/installer-stage, then compile it.
 
         ./tools/build-installer.ps1 -SourceDir <path>
             Compile an existing staging tree - for example the release workflow's stage/StreamsPlayer.
@@ -31,7 +31,7 @@ param(
     [string] $Version,
     # An already-published staging tree to package. Defaults to one this script publishes itself.
     [string] $SourceDir,
-    # Where to write the installer. Defaults to artifacts/installer.
+    # Where to write the installer. Defaults to dist/installer.
     [string] $OutputDir
 )
 
@@ -39,7 +39,8 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent $PSScriptRoot
-$script = Join-Path $root 'installer/StreamsPlayer.iss'
+. (Join-Path $root 'scripts/FileDoCli.ps1')
+$script = Join-Path $root 'publishing/installer/StreamsPlayer.iss'
 
 if (-not (Test-Path -LiteralPath $script)) {
     throw "Installer script not found: $script"
@@ -57,7 +58,7 @@ if ($Version -notmatch '^\d{2}\.\d{4}\.\d{4}$') {
     throw "Version '$Version' must use the house stamp YY.MMDD.HHmm."
 }
 
-if (-not $OutputDir) { $OutputDir = Join-Path $root 'artifacts/installer' }
+if (-not $OutputDir) { $OutputDir = Join-Path $root 'dist/installer' }
 New-Item -ItemType Directory -Path $OutputDir -Force | Out-Null
 
 # ---- the compiler, located before anything expensive -------------------------------------------
@@ -95,8 +96,8 @@ if ($SourceDir) {
     if (-not (Test-Path -LiteralPath $SourceDir)) { throw "SourceDir does not exist: $SourceDir" }
     Write-Host "Packaging the supplied staging tree: $SourceDir"
 } else {
-    $SourceDir = Join-Path $root 'artifacts/installer-stage'
-    if (Test-Path -LiteralPath $SourceDir) { Remove-Item -LiteralPath $SourceDir -Recurse -Force }
+    $SourceDir = Join-Path $root 'dist/installer-stage'
+    if (Test-Path -LiteralPath $SourceDir) { Remove-FileDoItem -Path $SourceDir -Permanent }
     New-Item -ItemType Directory -Path $SourceDir -Force | Out-Null
 
     Write-Host "Publishing a self-contained win-x64 tree into $SourceDir .."
@@ -111,7 +112,7 @@ if ($SourceDir) {
     # The release workflow copies these three beside the publish; the installer must carry the same set,
     # and THIRD-PARTY-NOTICES.txt is required inside every distributed package.
     foreach ($file in @('README.md', 'LICENSE', 'THIRD-PARTY-NOTICES.txt')) {
-        Copy-Item -LiteralPath (Join-Path $root $file) -Destination $SourceDir -Force
+        Copy-FileDoItem -Source (Join-Path $root $file) -Destination $SourceDir -Replace -Permanent
     }
 }
 
@@ -147,7 +148,7 @@ if (-not (Test-Path -LiteralPath $expected)) {
 }
 
 $size = (Get-Item -LiteralPath $expected).Length
-$hash = (Get-FileHash -LiteralPath $expected -Algorithm SHA256).Hash
+$hash = Get-FileDoSha256 -Path $expected -Upper
 Write-Host ""
 Write-Host "Installer: $expected"
 Write-Host ("Size:      {0:N0} bytes ({1:N1} MB)" -f $size, ($size / 1MB))

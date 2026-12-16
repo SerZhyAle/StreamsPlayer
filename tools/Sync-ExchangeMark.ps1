@@ -40,6 +40,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $repository = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+. (Join-Path $repository 'scripts/FileDoCli.ps1')
 $artwork = if ($CatalogRoot) { Join-Path $CatalogRoot 'exchange-mark/artwork' } else { $null }
 $target = Join-Path $repository 'assets/exchange-mark'
 $provenancePath = Join-Path $target 'PROVENANCE.txt'
@@ -63,7 +64,12 @@ $manifest = Get-Content -LiteralPath (Join-Path $artwork 'MANIFEST.json') -Raw -
 $version = [string] $manifest.version
 $drift = [System.Collections.Generic.List[string]]::new()
 
-function Get-Sha256([string] $Path) { return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant() }
+$catalogHashes = Get-FileDoDirSha256Map -Path $artwork
+$targetHashes = Get-FileDoDirSha256Map -Path $target
+function Get-Sha256([string] $Path, [hashtable] $Cache, [string] $RelKey) {
+    if ($Cache -and $RelKey -and $Cache.ContainsKey($RelKey)) { return $Cache[$RelKey] }
+    return (Get-FileDoSha256 -Path $Path)
+}
 
 # [catalog path, product path]
 $copies = [System.Collections.Generic.List[object]]::new()
@@ -73,13 +79,13 @@ foreach ($pair in $copies) {
     $entry = $manifest.files | Where-Object { $_.path -eq $pair[0] }
     if (-not $entry) { throw "The catalog manifest has no $($pair[0])." }
     $source = Join-Path $artwork $pair[0]
-    if ((Get-Sha256 $source) -ne $entry.sha256) { throw "$($pair[0]) in the catalog does not match its own manifest." }
-    $same = (Test-Path -LiteralPath $pair[1]) -and ((Get-Sha256 $pair[1]) -eq $entry.sha256)
+    if ((Get-Sha256 $source $catalogHashes $pair[0]) -ne $entry.sha256) { throw "$($pair[0]) in the catalog does not match its own manifest." }
+    $same = (Test-Path -LiteralPath $pair[1]) -and ((Get-Sha256 $pair[1] $targetHashes $pair[0]) -eq $entry.sha256)
     if ($same) { continue }
     $relative = [System.IO.Path]::GetRelativePath($repository, $pair[1]).Replace('\', '/')
     if ($Check) { $drift.Add("$relative differs from $($pair[0]) of EXCHANGE-MARK $version"); continue }
     New-Item -ItemType Directory -Force -Path (Split-Path $pair[1] -Parent) | Out-Null
-    Copy-Item -LiteralPath $source -Destination $pair[1] -Force
+    Copy-FileDoItem -Source $source -Destination $pair[1] -Replace -Permanent
     Write-Host "copied $($pair[0])" -ForegroundColor Cyan
 }
 

@@ -29,7 +29,7 @@
 
       # 2. With screenshots, as an Upload folder payload:
       pwsh -NoProfile -File tools/store/build-store-listing-csv.ps1 -Export tmp/exported-listing.csv `
-        -ImportFolder msix/dist/store-listing-import
+        -ImportFolder publishing/msix/dist/store-listing-import
 
       # Round-trip proof against the committed fixture (criterion 11):
       pwsh -NoProfile -File tools/store/build-store-listing-csv.ps1 -FillNothing
@@ -68,11 +68,12 @@ $ErrorActionPreference = 'Stop'
 
 . "$PSScriptRoot/../InterfaceLanguages.ps1"
 . "$PSScriptRoot/ListingCsvDialect.ps1"
+. "$PSScriptRoot/../../scripts/FileDoCli.ps1"
 
 $root = Get-RepositoryRoot
-if (-not $Export) { $Export = Join-Path $root 'msix/store-listing-export.sample.csv' }
-if (-not $Out) { $Out = Join-Path $root 'msix/dist/store-listing-import.csv' }
-if (-not $DeckDirectory) { $DeckDirectory = Join-Path $root 'msix/listing' }
+if (-not $Export) { $Export = Join-Path $root 'publishing/msix/store-listing-export.sample.csv' }
+if (-not $Out) { $Out = Join-Path $root 'publishing/msix/dist/store-listing-import.csv' }
+if (-not $DeckDirectory) { $DeckDirectory = Join-Path $root 'publishing/msix/listing' }
 if (-not $SearchTermsFile) { $SearchTermsFile = Join-Path $DeckDirectory 'search-terms.txt' }
 if (-not $ScreenshotDirectory) { $ScreenshotDirectory = Join-Path $root 'assets/store' }
 
@@ -259,7 +260,7 @@ if ($exportCsv.HasBom) {
 }
 
 if ($FillNothing) {
-    $target = if ($PSBoundParameters.ContainsKey('Out')) { $Out } else { Join-Path $root 'msix/dist/store-listing-roundtrip.csv' }
+    $target = if ($PSBoundParameters.ContainsKey('Out')) { $Out } else { Join-Path $root 'publishing/msix/dist/store-listing-roundtrip.csv' }
     Write-ListingCsv -Path $target -Header $header -Rows $rows
     $before = Get-NormalizedListingBytes -Bytes ([System.IO.File]::ReadAllBytes($Export))
     $after = Get-NormalizedListingBytes -Bytes ([System.IO.File]::ReadAllBytes($target))
@@ -288,7 +289,7 @@ foreach ($column in $languageColumns) {
     $language = $byListingCode[$key]
     $deckPath = Join-Path $DeckDirectory "$($language.ListingCode).txt"
     if (-not (Test-Path -LiteralPath $deckPath)) {
-        $failures.Add("${column}: no copy deck at msix/listing/$($language.ListingCode).txt, so this column would be left empty.")
+        $failures.Add("${column}: no copy deck at publishing/msix/listing/$($language.ListingCode).txt, so this column would be left empty.")
         continue
     }
     $targets.Add([pscustomobject]@{
@@ -300,14 +301,14 @@ foreach ($column in $languageColumns) {
 
     # WINDOWS-STORE rule 9. Partner Center drops a whole language over one long cell and names only the field.
     # Refuse here, where the deck line is known: Feature rows allow 200 characters (rejected on 2026-10-02 for
-    # fr Feature6 at 206), the short description 1,000 and the description 10,000 (msix/listing/README.md).
+    # fr Feature6 at 206), the short description 1,000 and the description 10,000 (publishing/msix/listing/README.md).
     # The numbers are observed, and Partner Center's own message is the authority over them.
     $lastDeck = $targets[$targets.Count - 1].Deck
     foreach ($key in @($lastDeck.Keys)) {
         $limit = if ($key -match '^Feature\d+$') { 200 } elseif ($key -eq 'ShortDescription') { 1000 } elseif ($key -eq 'Description') { 10000 } else { 0 }
         $length = "$($lastDeck[$key])".Trim().Length
         if ($limit -gt 0 -and $length -gt $limit) {
-            $failures.Add("${column}: $key is $length characters; Partner Center allows $limit (msix/listing/$($language.ListingCode).txt).")
+            $failures.Add("${column}: $key is $length characters; Partner Center allows $limit (publishing/msix/listing/$($language.ListingCode).txt).")
         }
     }
 }
@@ -474,7 +475,9 @@ if ($failures.Count) {
 
 if ($ImportFolder) {
     if (-not (Test-Path -LiteralPath $ImportFolder)) { New-Item -ItemType Directory -Path $ImportFolder -Force | Out-Null }
-    Get-ChildItem -LiteralPath $ImportFolder -File | Remove-Item -Force
+    foreach ($oldFile in @(Get-ChildItem -LiteralPath $ImportFolder -File)) {
+        Remove-FileDoItem -Path $oldFile.FullName -Permanent
+    }
 
     foreach ($target in $targets) {
         $screenshot = Join-Path $ScreenshotDirectory "app-$($target.Language.ListingCode).png"
@@ -482,7 +485,7 @@ if ($ImportFolder) {
             $failures.Add("$($target.Column): no screenshot at assets/store/app-$($target.Language.ListingCode).png - run tools/store/capture-store-screenshots.ps1 first.")
             continue
         }
-        Copy-Item -LiteralPath $screenshot -Destination (Join-Path $ImportFolder ([System.IO.Path]::GetFileName($screenshot)))
+        Copy-FileDoItem -Source $screenshot -Destination (Join-Path $ImportFolder ([System.IO.Path]::GetFileName($screenshot))) -Replace -Permanent
         if ($fieldIndex.ContainsKey('DesktopScreenshot1')) {
             # A relative path is accepted only by Upload folder, which is why this is never written
             # into the flat CSV.

@@ -43,7 +43,7 @@
       </Extensions>
     </Application>
     <!-- The companion block below is left out of the package unless build-msix.ps1 runs with -Companion
-         (msix/MsixManifest.ps1). Partner Center treats a second Application with AppListEntry="none" as a headless app
+         (publishing/msix/MsixManifest.ps1). Partner Center treats a second Application with AppListEntry="none" as a headless app
          and refuses it from an account without the HeadlessAppBypass waiver - it rejected 26.1117.1838 for it; the
          waiver was requested on 2026-11-17 (support request 2611170050005443). One Application cannot carry the second
          alias instead: the schema allows one windows.appExecutionAlias extension per Application. -->

@@ -1,4 +1,4 @@
-#requires -Version 7.0
+﻿#requires -Version 7.0
 <#
 .SYNOPSIS
     SP-0247 (PACKAGE-VERSIONING section 4, rung 2a): fixed-instant tests for the tag derivation, the MSIX remap and
@@ -15,7 +15,7 @@
                 ceiling at its boundary
       order     P2: for consecutive releases across a minute, hour, day, month and year boundary, the canonical
                 version (as text and as a number) and the MSIX remap both order the later release above the earlier
-      winget    winget/New-WingetManifests.ps1 writes the five manifests with the tag's version and no REPLACE_VERSION,
+      winget    publishing/winget/New-WingetManifests.ps1 writes the five manifests with the tag's version and no REPLACE_VERSION,
                 as UTF-8 with a BOM and LF endings; names the tokens left open; writes release notes holding ': ', a
                 double quote or a backslash as a double-quoted scalar; refuses an impossible tag, a non-empty output
                 folder and release notes that span lines
@@ -33,7 +33,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 . (Join-Path $PSScriptRoot 'ReleaseVersion.ps1')
-$renderer = Join-Path $PSScriptRoot '../winget/New-WingetManifests.ps1'
+$renderer = Join-Path $PSScriptRoot '../publishing/winget/New-WingetManifests.ps1'
 
 $failures = [System.Collections.Generic.List[string]]::new()
 $passed = 0

@@ -1,6 +1,6 @@
-<#
+﻿<#
     SP-0039 (plan phase 4, step 4.3): the release notes the What's new page lists. They are read from the files the
-    Store listing is already written from - msix/listing/release-notes/<version>.<en-us|ru|uk>.txt, one per version
+    Store listing is already written from - publishing/msix/listing/release-notes/<version>.<en-us|ru|uk>.txt, one per version
     and authored language - and rendered as the page body, so a release's notes are written once and never retyped
     on the site (SITE-STRUCTURE rule 14; SITE-EXPERIENCE rule 13: no version string is typed in page copy).
 
@@ -78,7 +78,7 @@ function Read-ReleaseNoteFile {
         [Parameter(Mandatory)] [pscustomobject] $Language
     )
 
-    $name = 'msix/listing/release-notes/' + [System.IO.Path]::GetFileName($Path)
+    $name = 'publishing/msix/listing/release-notes/' + [System.IO.Path]::GetFileName($Path)
     # A Windows checkout may turn LF into CRLF (.gitattributes keeps *.txt as CRLF), and the page must come out the
     # same either way; a carriage return left over after that is a stray one and is refused below.
     $text = [System.IO.File]::ReadAllText($Path).Replace("`r`n", "`n")
@@ -113,9 +113,9 @@ function Get-SiteReleaseNote {
     # was never tagged are deleted), so there is no exclusion list - every file is data or a mistake.
     param([Parameter(Mandatory)] [string] $Root)
 
-    $folder = Join-Path $Root 'msix/listing/release-notes'
+    $folder = Join-Path $Root 'publishing/msix/listing/release-notes'
     if (-not (Test-Path -LiteralPath $folder -PathType Container)) {
-        throw "msix/listing/release-notes does not exist under $Root."
+        throw "publishing/msix/listing/release-notes does not exist under $Root."
     }
     $languages = Get-ReleaseNoteLanguage
     $namePattern = '^(?<v>[0-9]{2}\.[0-9]{4}\.[0-9]{4})\.(?<c>en-us|ru|uk)\.txt$'
@@ -123,19 +123,19 @@ function Get-SiteReleaseNote {
     $byVersion = [ordered]@{}
     foreach ($item in Get-ChildItem -LiteralPath $folder) {
         if ($item.PSIsContainer -or -not ($item.Name -cmatch $namePattern)) {
-            throw "msix/listing/release-notes/$($item.Name) is not a release-notes file (<version>.<en-us|ru|uk>.txt); a stray file is a mistake, not data."
+            throw "publishing/msix/listing/release-notes/$($item.Name) is not a release-notes file (<version>.<en-us|ru|uk>.txt); a stray file is a mistake, not data."
         }
         $version = $Matches['v']
         if (-not $byVersion.Contains($version)) { $byVersion[$version] = @{} }
         $byVersion[$version][$Matches['c']] = $item.FullName
     }
-    if ($byVersion.Count -eq 0) { throw 'msix/listing/release-notes holds no release notes.' }
+    if ($byVersion.Count -eq 0) { throw 'publishing/msix/listing/release-notes holds no release notes.' }
 
     $entries = [System.Collections.Generic.List[object]]::new()
     foreach ($version in $byVersion.Keys) {
         $date = ConvertTo-ReleaseDate -Version $version
         $missing = @($languages | Where-Object { -not $byVersion[$version].ContainsKey($_.File) } | ForEach-Object { $_.File })
-        if ($missing.Count) { throw "msix/listing/release-notes: $version has no notes file for: $($missing -join ', ')." }
+        if ($missing.Count) { throw "publishing/msix/listing/release-notes: $version has no notes file for: $($missing -join ', ')." }
 
         $notes = [ordered]@{}
         foreach ($language in $languages) {

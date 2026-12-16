@@ -9,6 +9,8 @@ dist/
 stage/
 msix/stage/
 msix/dist/
+publishing/msix/stage/
+publishing/msix/dist/
 *.msix
 *.appx
 *.cer
@@ -53,7 +55,7 @@ secrets/
 .vscode/
 .idea/
 
-# Local-only workflow, agent, contract, registry and release-ledger files (REPO-LAYOUT 0.12 rule 8, RELEASE-LEDGER 0.3).
+# Local-only workflow, agent, contract, registry and release-ledger files (REPO-LAYOUT 0.13 rule 8, RELEASE-LEDGER 0.5).
 # Public clones omit these; agents keep them on disk locally without tracking them in the public repository.
 /CLAUDE.md
 /AGENTS.md
@@ -85,6 +87,7 @@ secrets/
 /tools/harness.ps1
 
 # Local Store originals and maintainer audit material.
+/publishing/store/
 /assets/store/
 /docs/agent/
 /docs/audits/

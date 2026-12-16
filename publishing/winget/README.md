@@ -12,7 +12,7 @@ cost with no reader. Do not "complete" this set to match the application.
 **The asset winget installs is the Inno `setup.exe`, not the portable ZIP** (changed 2026-08-26; the
 rejection that forced it is logged at the end of this file). The templates carry
 `InstallerType: inno` and a `ProductCode` derived from the frozen Inno `AppId` in
-`installer/StreamsPlayer.iss` - that value is the ARP subkey a per-user install writes under `HKCU`,
+`publishing/installer/StreamsPlayer.iss` - that value is the ARP subkey a per-user install writes under `HKCU`,
 so it changes only if the frozen anchor changes, which it never does. The portable ZIP is still
 published in every release and is still the primary artifact; it is simply not what this channel
 points at.
@@ -32,7 +32,7 @@ The manual path, which is the normal one:
    same `ConvertFrom-ReleaseTag` that `release.yml` uses, so an impossible tag is refused here as it is there:
 
    ```powershell
-   pwsh -NoProfile -File ./winget/New-WingetManifests.ps1 -Tag v<version> -OutputDirectory temp/winget/<version> `
+   pwsh -NoProfile -File ./publishing/winget/New-WingetManifests.ps1 -Tag v<version> -OutputDirectory temp/winget/<version> `
        -InstallerSha256 <hash from the .sha256 sidecar> -ReleaseDate <YYYY-MM-DD> `
        -ReleaseNotes '<en>' -ReleaseNotesRu '<ru>' -ReleaseNotesUk '<uk>'
    ```

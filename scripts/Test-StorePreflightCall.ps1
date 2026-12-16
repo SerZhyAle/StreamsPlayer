@@ -51,9 +51,9 @@ exit __EXIT__
 # A fixture tree (props, identity file) and the stub that stands in for the shared script.
 function New-Case([string] $Name, [int] $Exit, [string] $Output, [string] $Version = '26.0723.0957', [bool] $WithIdentity = $true) {
     $dir = Join-Path $work $Name
-    New-Item -ItemType Directory -Path (Join-Path $dir 'msix') -Force | Out-Null
+    New-Item -ItemType Directory -Path (Join-Path $dir 'publishing/msix') -Force | Out-Null
     Set-Content -LiteralPath (Join-Path $dir 'Directory.Build.props') -Value "<Project><PropertyGroup><Version>$Version</Version></PropertyGroup><PropertyGroup Condition=`"false`"><DefineConstants>X</DefineConstants></PropertyGroup></Project>"
-    if ($WithIdentity) { Copy-Item -LiteralPath (Join-Path $root 'msix/identity.json') -Destination (Join-Path $dir 'msix') }
+    if ($WithIdentity) { Copy-Item -LiteralPath (Join-Path $root 'publishing/msix/identity.json') -Destination (Join-Path $dir 'publishing/msix') }
     $stub = Join-Path $dir 'stub/Store-Preflight.ps1'
     New-Item -ItemType Directory -Path (Split-Path $stub -Parent) -Force | Out-Null
     Set-Content -LiteralPath $stub -Value $stubTemplate.Replace('__OUTPUT__', $Output).Replace('__EXIT__', "$Exit")
@@ -98,7 +98,7 @@ function Get-ManualLines([string] $Text) { return , @($Text -split '\r?\n' | Whe
 
 try {
     New-Item -ItemType Directory -Path $work -Force | Out-Null
-    $identity = Get-Content -LiteralPath (Join-Path $root 'msix/identity.json') -Raw | ConvertFrom-Json
+    $identity = Get-Content -LiteralPath (Join-Path $root 'publishing/msix/identity.json') -Raw | ConvertFrom-Json
     $allowed = 'kind', 'storeId', 'packageVersion', 'exit', 'mode', 'checkedAt', 'refusal', 'submission', 'pricing'
 
     # Every case whose first call reaches a stub is set up and called now, together; the checks below wait for its answer.
@@ -129,7 +129,7 @@ try {
     Check ($called -match 'PackageVersion=26\.723\.957\.0') "the stub got the MSIX remap of the version ($called)"
     Check ($called -match 'ProductName=Streams Player') 'the stub got the product display name'
     Check ($called -match 'Json=True') 'the stub was asked for the sanitized -Json result'
-    Check ($called -match [regex]::Escape("IdentityFile=$(Join-Path $case.Dir 'msix/identity.json')")) 'the stub got the identity file of the fixture tree'
+    Check ($called -match [regex]::Escape("IdentityFile=$(Join-Path $case.Dir 'publishing/msix/identity.json')")) 'the stub got the identity file of the fixture tree'
     Check ($called -notmatch 'CredentialExpiry') 'no credential expiry is passed when none was given'
     $records = Get-Records $case
     Check ($records.Count -eq 1) "one record line for one run (got $($records.Count))"

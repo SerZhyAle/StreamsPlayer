@@ -45,6 +45,7 @@ function Resolve-TargetBinary {
         return $null
     }
     $resolved = if ([System.IO.Path]::IsPathRooted($PathArg)) { $PathArg } else { Join-Path $root $PathArg }
+    if (Test-Path -LiteralPath $resolved -PathType Container) { $resolved = Join-Path $resolved 'StreamsPlayer.exe' }
     if (Test-Path -LiteralPath $resolved -PathType Leaf) { return $resolved }
     return $null
 }
@@ -65,7 +66,12 @@ $controlBand = Get-Content -LiteralPath $resolvedCtrl -Raw -Encoding utf8 | Conv
 $resolvedInputs = if ([System.IO.Path]::IsPathRooted($InputsDir)) { $InputsDir } else { Join-Path $root $InputsDir }
 $fixturesManifest = Join-Path $resolvedInputs 'fixtures-manifest.json'
 if (-not (Test-Path -LiteralPath $fixturesManifest -PathType Leaf)) {
-    & (Join-Path $PSScriptRoot 'New-SyntheticInputs.ps1') -OutDir $resolvedInputs
+    $coreBesideExe = Join-Path (Split-Path $exe -Parent) 'StreamsPlayer.Core.dll'
+    if (Test-Path -LiteralPath $coreBesideExe -PathType Leaf) {
+        & (Join-Path $PSScriptRoot 'New-SyntheticInputs.ps1') -OutDir $resolvedInputs -CoreAssemblyPath $coreBesideExe
+    } else {
+        & (Join-Path $PSScriptRoot 'New-SyntheticInputs.ps1') -OutDir $resolvedInputs
+    }
     if ($LASTEXITCODE -ne 0) {
         Write-Host "dynamic-audit-phase3: COULD NOT VERIFY (New-SyntheticInputs exited $LASTEXITCODE)"
         exit 2

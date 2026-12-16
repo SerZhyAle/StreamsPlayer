@@ -20,7 +20,7 @@
   package pin, or NuGet natives not found). The last stdout line is `pinned-natives: PASS|FAIL|COULD NOT VERIFY (..)`.
 
 .EXAMPLE
-  pwsh -NoProfile -File ./scripts/Assert-PinnedNatives.ps1 -Folder artifacts/publish/win-x64/Release -ProjectPath src/StreamsPlayer.App/StreamsPlayer.App.csproj
+  pwsh -NoProfile -File ./scripts/Assert-PinnedNatives.ps1 -Folder dist/publish/win-x64/Release -ProjectPath src/StreamsPlayer.App/StreamsPlayer.App.csproj
 #>
 [CmdletBinding()]
 param(
@@ -30,6 +30,7 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'FileDoCli.ps1')
 
 # The package's x64 folder also holds include\ and the import libraries, which the package's own targets never
 # copy. The shipped set is exactly what VideoLAN.LibVLC.Windows.targets includes by default:
@@ -115,11 +116,14 @@ try {
             $problems.Add("found $($missingFiles.Count) missing file(s) in deployed libvlc\win-x64: $($missingFiles -join ', ') compared to package ${pinned}")
         }
 
-        # Compare each file byte for byte
+        # Compare each file byte for byte using batch folder hashing
+        $refHashes = Get-FileDoDirSha256Map -Path $referenceRoot -Upper
+        $depHashes = Get-FileDoDirSha256Map -Path $deployedRoot -Upper
         $fileMismatches = @()
         foreach ($relativePath in ($referenceRelative | Where-Object { $_ -in $deployedRelative })) {
-            $refHash = (Get-FileHash -LiteralPath (Join-Path $referenceRoot $relativePath) -Algorithm SHA256).Hash
-            $depHash = (Get-FileHash -LiteralPath (Join-Path $deployedRoot $relativePath) -Algorithm SHA256).Hash
+            $relKey = $relativePath -replace '\\', '/'
+            $refHash = if ($refHashes.ContainsKey($relKey)) { $refHashes[$relKey] } else { Get-FileDoSha256 -Path (Join-Path $referenceRoot $relativePath) -Upper }
+            $depHash = if ($depHashes.ContainsKey($relKey)) { $depHashes[$relKey] } else { Get-FileDoSha256 -Path (Join-Path $deployedRoot $relativePath) -Upper }
             if ($refHash -ne $depHash) { $fileMismatches += $relativePath }
         }
         if ($fileMismatches.Count -gt 0) {

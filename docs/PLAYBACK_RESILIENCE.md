@@ -227,7 +227,7 @@ with no verdict at the end of it at all. A dead one costs 8 s.
 `PlaybackRecoveryClassifier` turns an engine event into a `RecoveryTrigger` first. The budgets and the
 backoff schedule come from the handoff brief this product was built from, not from an implementation
 choice - `DEVELOPER_PROMPT.md` Part D (and Part F for backend adaptation), in the shared contract store
-(see `docs/contracts/STREAM-BANK.md` for where that store is named). Change the table
+(see `dev/contracts/STREAM-BANK.md` for where that store is named). Change the table
 below only after reading it.
 
 | Trigger | Budget | Backoff before attempt _n_ |

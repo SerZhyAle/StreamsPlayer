@@ -1,8 +1,8 @@
 # Microsoft Store submission profile
 
 Everything Partner Center asks for that is **not** per-language listing copy. The copy itself lives in
-`msix/listing/` - one plain-text deck per listing language, plus the shared rows, the search terms and
-the forbidden-term list. See `msix/listing/README.md`, and `STORE_PUBLISHING.md` for the build and
+`publishing/msix/listing/` - one plain-text deck per listing language, plus the shared rows, the search terms and
+the forbidden-term list. See `publishing/msix/listing/README.md`, and `STORE_PUBLISHING.md` for the build and
 import flow. Do not restate listing copy here: two sources of truth is how a corrected claim survives
 in the live listing.
 
@@ -42,7 +42,7 @@ characters. Written per submission, in the same three languages the release note
 (English, Russian, Ukrainian) - the ten machine-translated languages get the English text, because a
 release note is dated prose nobody proofreads twice. Partner Center copies the previous submission's text forward
 in every language, so a text left alone names an older version (STORE_PUBLISHING.md, Phase 7). The Store package
-puts only `StreamsPlayer.exe` on the PATH (msix/README.md, "The console companion"), so a line about
+puts only `StreamsPlayer.exe` on the PATH (publishing/msix/README.md, "The console companion"), so a line about
 `StreamsPlayerCli.exe` names the channels that install it: the zip, the installer and winget.
 
 ```text
@@ -70,7 +70,7 @@ Version REPLACE_VERSION
 
 The package that rebuilds Settings and the smaller windows on the shared interface kit, adds the first-run choices and the
 device commands of External control, and repairs what the release audit of 2026-12-13 found. Every gate ran. The three
-blocks below are the files `msix/listing/release-notes/26.1213.0121.*.txt`.
+blocks below are the files `publishing/msix/listing/release-notes/26.1213.0121.*.txt`.
 
 ```text
 Version 26.1213.0121

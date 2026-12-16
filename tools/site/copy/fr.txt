@@ -648,6 +648,9 @@ Trieur de médias dans le navigateur
 @@type-windows-sorter
 Gestionnaire de médias et de fichiers pour Windows
 
+@@type-windows-suite
+Catalogue et installateur d'apps Windows
+
 @@to-top
 Retour en haut
 

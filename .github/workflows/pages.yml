@@ -51,12 +51,12 @@ jobs:
           ref: ${{ steps.commit.outputs.sha }}
           persist-credentials: false
       # DOC-INTERNAL-QUALITY (SP-0140). Exit 0 pass, 1 finding, 2 could not verify (CHECK-VERDICT).
-      # DOCUMENT_REGISTRY.jsonl is local-only (REPO-LAYOUT 0.12) and absent in a clean checkout.
+      # dev/DOCUMENT_REGISTRY.jsonl is local-only (REPO-LAYOUT 0.13) and absent in a clean checkout.
       - name: Documentation gate
         run: |
           pwsh -NoProfile -File scripts/check-docs.ps1
-          if ($LASTEXITCODE -eq 2 -and -not (Test-Path -LiteralPath 'DOCUMENT_REGISTRY.jsonl' -PathType Leaf)) {
-            Write-Warning 'DOCUMENT_REGISTRY.jsonl is local-only (REPO-LAYOUT 0.12) and absent from this clean checkout; documentation gate skipped.'
+          if ($LASTEXITCODE -eq 2 -and -not (Test-Path -LiteralPath 'dev/DOCUMENT_REGISTRY.jsonl' -PathType Leaf)) {
+            Write-Warning 'dev/DOCUMENT_REGISTRY.jsonl is local-only (REPO-LAYOUT 0.13) and absent from this clean checkout; documentation gate skipped.'
             # The runner ends a pwsh step with $LASTEXITCODE: without this the skip itself fails the step.
             exit 0
           } elseif ($LASTEXITCODE -ne 0) {
@@ -89,7 +89,7 @@ jobs:
           persist-credentials: false
       - uses: actions/configure-pages@v5
       # STRWIN-0039 F4/F64 (owner quiz decision 2026-12-02): the served origin carries the generated site
-      # only; the maintainer and agent Markdown under docs/ (docs/agent/, docs/audits/, docs/contracts/)
+      # only; the maintainer and agent Markdown under docs/ (docs/agent/, docs/audits/)
       # stays in Git and answers 404 on the web origin. Same staging shape as FILEDO-0166 F23.
       - name: Stage the generated site
         run: |

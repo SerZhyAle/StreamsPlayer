@@ -9,13 +9,13 @@
   section D, rules 21, 23, 25 and 26; their marks stay UNVERIFIED until a first draft has gone through the channel).
 
   It resolves three inputs itself:
-    the Store ID      from msix/identity.json (rule 19); the shared script re-reads the same file and refuses a mismatch
+    the Store ID      from publishing/msix/identity.json (rule 19); the shared script re-reads the same file and refuses a mismatch
     the package       <Version> of Directory.Build.props through ConvertTo-MsixVersion, the remap the package build uses
     the shared script -PreflightPath, else $env:CLAUDE_PLUGIN_ROOT, else the newest installed sza plugin that carries it
 
   What it prints is parsed from the shared script's sanitized -Json result, never its raw output: a mode, a refusal
   category, a published or non-published classification and a Free or other price. Not tested here: the package
-  signature (rule 23(c); the package is built after the tag and read back by msix/Assert-MsixPackage.ps1),
+  signature (rule 23(c); the package is built after the tag and read back by publishing/msix/Assert-MsixPackage.ps1),
   Store-managed consumables, a console edit of a submission (23(f)), the credential's expiry unless -CredentialExpiry is
   given, rule 22 (nothing is prepared or published) and rule 24 (no listing path is used), and that a write would succeed.
 
@@ -44,11 +44,11 @@ $ErrorActionPreference = 'Stop'
 
 $productName = 'Streams Player'   # a display name, never an account identifier
 . (Join-Path $PSScriptRoot 'ReleaseVersion.ps1')
-. (Join-Path (Split-Path $PSScriptRoot -Parent) 'msix/MsixIdentity.ps1')
+. (Join-Path (Split-Path $PSScriptRoot -Parent) 'publishing/msix/MsixIdentity.ps1')
 if (-not $RecordDirectory) { $RecordDirectory = Join-Path $Root 'release-verdicts' }
 
 try {
-    $identityPath = Join-Path $Root 'msix/identity.json'
+    $identityPath = Join-Path $Root 'publishing/msix/identity.json'
     $identity = Read-MsixIdentity -Path $identityPath
     if (-not $Version) {
         $found = Select-String -LiteralPath (Join-Path $Root 'Directory.Build.props') -Pattern '<Version>([^<]+)</Version>' | Select-Object -First 1

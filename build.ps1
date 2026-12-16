@@ -20,6 +20,7 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'scripts\FileDoCli.ps1')
 
 $solutionPath = Join-Path $PSScriptRoot 'StreamsPlayer.sln'
 $appProjectPath = Join-Path $PSScriptRoot 'src\StreamsPlayer.App\StreamsPlayer.App.csproj'
@@ -44,7 +45,7 @@ if ($Deploy) {
     $Configuration = 'Release'
 }
 
-# PACKAGE-VERSIONING rules 1 and 6 (docs/contracts/PACKAGE-VERSIONING.md): one instant per invocation, read once from
+# PACKAGE-VERSIONING rules 1 and 6 (dev/contracts/PACKAGE-VERSIONING.md): one instant per invocation, read once from
 # the build machine's local clock, passed on the command line to every dotnet call below - so a local build shows when
 # it was made. Directory.Build.props is never written here: its value stays the release sentinel that a release's
 # hand-set stamp (scripts/release.ps1) or release.yml's tag replaces. A stamp from here is never a release version.
@@ -157,7 +158,7 @@ try {
 
     if ($Publish) {
         if ([string]::IsNullOrWhiteSpace($OutputPath)) {
-            $OutputPath = Join-Path $PSScriptRoot "artifacts\publish\$Runtime\$Configuration"
+            $OutputPath = Join-Path $PSScriptRoot "dist\publish\$Runtime\$Configuration"
         }
 
         if (-not $NoRestore) {
@@ -186,7 +187,7 @@ try {
         # executable carries no libvlc\ (the natives are content files, not bundled), so it ran on whatever
         # native tree the target folder happened to hold; in a clean one it died at startup until SP-0119, and
         # still plays nothing there.
-        $localOutputPath = Join-Path $PSScriptRoot "artifacts\local\$Runtime"
+        $localOutputPath = Join-Path $PSScriptRoot "dist\local\$Runtime"
         $deployTargets = @($localDeployRoots | ForEach-Object { Join-Path $_ $localDeployFolderName })
         $legacyExePaths = @($localDeployRoots | ForEach-Object { Join-Path $_ 'StreamsPlayer.exe' })
 
@@ -215,7 +216,7 @@ try {
         }
 
         # Emptied first, so nothing an earlier publish left behind can be mirrored out.
-        if (Test-Path -LiteralPath $localOutputPath) { Remove-Item -LiteralPath $localOutputPath -Recurse -Force }
+        if (Test-Path -LiteralPath $localOutputPath) { Remove-FileDoItem -Path $localOutputPath -Permanent }
         # The release.yml publish, with this invocation's local-clock stamp in place of the tag's version.
         Invoke-DotNet (@(
             'publish',
@@ -250,7 +251,7 @@ try {
         # the other tool's natives. Only that one file - nothing else in the shared root is ours.
         foreach ($legacy in $legacyExePaths) {
             if (Test-Path -LiteralPath $legacy -PathType Leaf) {
-                Remove-Item -LiteralPath $legacy -Force
+                Remove-FileDoItem -Path $legacy -Permanent
                 Write-Host "Removed the old single-file copy: $legacy (shortcuts to it must point into $localDeployFolderName\)" -ForegroundColor Yellow
             }
         }

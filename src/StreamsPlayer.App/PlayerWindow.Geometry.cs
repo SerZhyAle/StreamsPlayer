@@ -1,5 +1,7 @@
 using System.ComponentModel;
+using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Interop;
 using System.Windows.Media;
 using StreamsPlayer.Core;
 
@@ -19,6 +21,17 @@ public partial class PlayerWindow
     // Set only when a remembered rectangle was applied. It gates the second pass: a window placed by
     // WindowStartupLocation must not be dragged around by a correction meant for a restored one.
     private bool _placedFromMemory;
+
+    // STRWIN-0404: LibVLCSharp.WPF's VideoHwndHost creates a Win32 "static" child window
+    // (WS_EX_TRANSPARENT, WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN, style SS_LEFT). When LibVLC
+    // attaches and sizes its video output child HWND, StaticWndProc paints the uncovered host
+    // area via WM_CTLCOLORSTATIC; without a handler here DefWindowProc returns COLOR_BTNFACE
+    // (#F0F0F0), flashing the player window white before VLC's child covers it. Returning the
+    // GDI stock BLACK_BRUSH keeps the host surface aligned with PlayerWindow's black video
+    // backdrop (Out of theme (APP-STYLE 5: content-coloured video window)).
+    private const int WmCtlColorStatic = 0x0138;
+    private const int BlackBrush = 4; // GDI stock object BLACK_BRUSH; process-lifetime, never deleted
+    private HwndSource? _hwndSource;
 
     /// <summary>
     /// Places the window on this channel's remembered rectangle, if there is one, before it is shown.
@@ -63,12 +76,29 @@ public partial class PlayerWindow
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
+        if (PresentationSource.FromVisual(this) is HwndSource source)
+        {
+            _hwndSource = source;
+            source.AddHook(StaticHostBackgroundHook);
+        }
+
         if (!_placedFromMemory)
         {
             return;
         }
 
         Apply(Fit(new ScreenRect(Left, Top, Width, Height), this));
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        if (_hwndSource is { } source)
+        {
+            source.RemoveHook(StaticHostBackgroundHook);
+            _hwndSource = null;
+        }
+
+        base.OnClosed(e);
     }
 
     /// <summary>
@@ -146,4 +176,26 @@ public partial class PlayerWindow
         Width = rectangle.Width;
         Height = rectangle.Height;
     }
+
+    private static IntPtr StaticHostBackgroundHook(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (message == WmCtlColorStatic)
+        {
+            var brush = GetStockObject(BlackBrush);
+            if (brush != IntPtr.Zero)
+            {
+                _ = SetBkColor(wParam, 0);
+                handled = true;
+                return brush;
+            }
+        }
+
+        return IntPtr.Zero;
+    }
+
+    [DllImport("gdi32.dll")]
+    private static extern IntPtr GetStockObject(int fnObject);
+
+    [DllImport("gdi32.dll")]
+    private static extern uint SetBkColor(IntPtr hdc, uint crColor);
 }

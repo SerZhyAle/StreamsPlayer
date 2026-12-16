@@ -649,6 +649,9 @@ Browser media sorter
 @@type-windows-sorter
 Windows media and file manager
 
+@@type-windows-suite
+Windows app catalog and installer
+
 @@to-top
 Back to top
 

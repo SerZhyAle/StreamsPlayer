@@ -20,7 +20,7 @@ Every language file holds exactly the same field set:
 in the same three languages the notes use on every other surface. The builder above never touches the
 `ReleaseNotes` row - the decks it fills outlive a release, and dated prose does not belong in them.
 `tools/store/write-release-notes.ps1` writes that one row and nothing else, into
-`msix/dist/store-listing-import.csv`:
+`publishing/msix/dist/store-listing-import.csv`:
 
 ```powershell
 # Partner Center -> Store listings -> Export listing, then:
@@ -30,16 +30,16 @@ pwsh -NoProfile -File tools/store/write-release-notes.ps1 `
 
 The two tools run in this order, because the notes writer matches the raw export's own row (an unquoted
 `ReleaseNotes,3,Text,` line) and the builder quotes every field on the way out. Copy the export into
-`msix/dist/store-listing-export.csv` first, then:
+`publishing/msix/dist/store-listing-export.csv` first, then:
 
 ```powershell
-pwsh -NoProfile -File tools/store/write-release-notes.ps1 -Export msix/dist/store-listing-export.csv `
-  -Version <version> -Out msix/dist/store-listing-with-notes.csv
-pwsh -NoProfile -File tools/store/build-store-listing-csv.ps1 -Export msix/dist/store-listing-with-notes.csv `
-  -Out msix/dist/store-listing-import.csv        # add -ReplaceCopy when a claim has changed
+pwsh -NoProfile -File tools/store/write-release-notes.ps1 -Export publishing/msix/dist/store-listing-export.csv `
+  -Version <version> -Out publishing/msix/dist/store-listing-with-notes.csv
+pwsh -NoProfile -File tools/store/build-store-listing-csv.ps1 -Export publishing/msix/dist/store-listing-with-notes.csv `
+  -Out publishing/msix/dist/store-listing-import.csv        # add -ReplaceCopy when a claim has changed
 ```
 
-Everything a submission needs is assembled in `msix/dist`: the MSIX, this CSV, and the screenshot
+Everything a submission needs is assembled in `publishing/msix/dist`: the MSIX, this CSV, and the screenshot
 payload. Build from a fresh draft export and keep the complete file. New imports use UTF-8 without BOM;
 `-FillNothing` preserves the export's BOM for a no-change round trip. A BOM alone does not diagnose a refusal.
 

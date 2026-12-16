@@ -12,7 +12,7 @@
 # against forbidden-terms.txt, which now carries the non-Latin transliterations and the regional
 # competitor names that a Latin-only list could never catch.
 #
-# A language uses msix/listing/search-terms.<listing-code>.txt when that file exists, and this file
+# A language uses publishing/msix/listing/search-terms.<listing-code>.txt when that file exists, and this file
 # when it does not. A new language therefore ships English terms rather than none.
 #
 # Rules the builder enforces, per language:

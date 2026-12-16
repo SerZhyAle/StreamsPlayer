@@ -22,15 +22,15 @@
                            structure only, never text) (SP-0039)
       release-notes-test   tools/site/Test-ReleaseNotes.ps1 - the release-notes reader and the What's new renderer's own
                            fixture tests, and the repository's notes folder read through them (SP-0039)
-      msix-gate     msix/Test-AssertMsixPackage.ps1 - the Store package read-back refuses what it must (SP-0190)
-      msix-identity msix/Test-MsixIdentity.ps1 - msix/identity.json agrees with the read-back constants and the identity
+      msix-gate     publishing/msix/Test-AssertMsixPackage.ps1 - the Store package read-back refuses what it must (SP-0190)
+      msix-identity publishing/msix/Test-MsixIdentity.ps1 - publishing/msix/identity.json agrees with the read-back constants and the identity
                     tables, and the build stops without it (SP-0261; also in check-fast.ps1)
       store-preflight-call-test scripts/Test-StorePreflightCall.ps1 - the release flow's call of the shared read-only Store
                     preflight, against a stub: exit mapping, the manual line, the record, no msstore call of its own
                     (SP-0261 Part 2; also in check-fast.ps1)
       release-ledger-test scripts/Test-ReleaseLedger.ps1 - the release-ledger wrapper, -BestEffort resilience, -CheckRender
                     and channels.json coverage against .sza-canon.json (SP-0292; also in check-fast.ps1)
-      msix-manifest msix/Test-AppxManifest.ps1 - the committed manifest template packs under the Windows SDK's own
+      msix-manifest publishing/msix/Test-AppxManifest.ps1 - the committed manifest template packs under the Windows SDK's own
                     makeappx, from any tree state (build-msix.ps1 refuses a dirty tree, so it cannot be the
                     first to find a schema error) (SP-0238); COULD NOT VERIFY without the SDK
       existing-release-test scripts/Test-ExistingReleaseState.ps1 - complete publications skip rebuilding;
@@ -124,8 +124,8 @@ try {
     & $pwsh -NoProfile -File (Join-Path $root 'scripts/check-docs.ps1')
     # The local-only inputs may be absent on a runner and nowhere else: a maintainer's run without them has not judged
     # the candidate, so there it stays "could not verify" and never becomes a PASS with a skip.
-    if ($LASTEXITCODE -eq 2 -and $env:GITHUB_ACTIONS -eq 'true' -and -not (Test-Path -LiteralPath (Join-Path $root 'DOCUMENT_REGISTRY.jsonl') -PathType Leaf)) {
-        Write-Host 'check: docs-quality skipped - DOCUMENT_REGISTRY.jsonl is local-only'
+    if ($LASTEXITCODE -eq 2 -and $env:GITHUB_ACTIONS -eq 'true' -and -not (Test-Path -LiteralPath (Join-Path $root 'dev/DOCUMENT_REGISTRY.jsonl') -PathType Leaf)) {
+        Write-Host 'check: docs-quality skipped - dev/DOCUMENT_REGISTRY.jsonl is local-only'
         $skipped.Add('docs-quality')
     }
     else { $results['docs-quality'] = $LASTEXITCODE }
@@ -147,15 +147,15 @@ try {
     $results['site-discovery-test'] = $LASTEXITCODE
     & $pwsh -NoProfile -File (Join-Path $root 'tools/site/Test-ReleaseNotes.ps1')
     $results['release-notes-test'] = $LASTEXITCODE
-    & $pwsh -NoProfile -File (Join-Path $root 'msix/Test-AssertMsixPackage.ps1')
+    & $pwsh -NoProfile -File (Join-Path $root 'publishing/msix/Test-AssertMsixPackage.ps1')
     $results['msix-gate'] = $LASTEXITCODE
-    & $pwsh -NoProfile -File (Join-Path $root 'msix/Test-MsixIdentity.ps1')
+    & $pwsh -NoProfile -File (Join-Path $root 'publishing/msix/Test-MsixIdentity.ps1')
     $results['msix-identity'] = $LASTEXITCODE
     & $pwsh -NoProfile -File (Join-Path $root 'scripts/Test-StorePreflightCall.ps1')
     $results['store-preflight-call-test'] = $LASTEXITCODE
     & $pwsh -NoProfile -File (Join-Path $root 'scripts/Test-ReleaseLedger.ps1')
     $results['release-ledger-test'] = $LASTEXITCODE
-    & $pwsh -NoProfile -File (Join-Path $root 'msix/Test-AppxManifest.ps1') -Configuration $Configuration
+    & $pwsh -NoProfile -File (Join-Path $root 'publishing/msix/Test-AppxManifest.ps1') -Configuration $Configuration
     $results['msix-manifest'] = $LASTEXITCODE
     & $pwsh -NoProfile -File (Join-Path $root 'tools/store/Test-StoreListing.ps1')
     $results['store-listing-test'] = $LASTEXITCODE

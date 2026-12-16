@@ -648,6 +648,9 @@ Windows 托盘启动器
 @@type-windows-sorter
 Windows 媒体与文件管理器
 
+@@type-windows-suite
+Windows 应用目录与安装器
+
 @@to-top
 返回顶部
 

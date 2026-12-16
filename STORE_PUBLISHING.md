@@ -19,7 +19,7 @@ the step-by-step to build, submit, and update.
 | IARC Global Rating ID | `7fd02683-3ef9-8606-8fb0-3f68aa55f8fc` |
 | IARC rating date / storefront | `2026-07-23` · Microsoft |
 
-`msix/build-msix.ps1` reads the three identity values from `msix/identity.json` (and stops without it), so a plain build is correctly identified.
+`publishing/msix/build-msix.ps1` reads the three identity values from `publishing/msix/identity.json` (and stops without it), so a plain build is correctly identified.
 
 ## Why this path
 
@@ -43,23 +43,23 @@ individual developer account is free.
 # not the version being released, and you get a package whose name and Identity Version disagree with
 # the tag, the GitHub Release and the winget manifest (observed on 26.0819.0156, which first built as
 # 26.0819.0217). The argument takes the four-part form - the released YY.MMDD.HHmm plus ".0".
-./msix/build-msix.ps1 -Version <YY.MMDD.HHmm>.0
+./publishing/msix/build-msix.ps1 -Version <YY.MMDD.HHmm>.0
 
 # Ad-hoc local package, where a fresh clock stamp is exactly what you want:
-./msix/build-msix.ps1
+./publishing/msix/build-msix.ps1
 
 # Local sideload test only (never upload a self-signed package):
-./msix/build-msix.ps1 -SelfSign -Version <YY.MMDD.HHmm>.0
+./publishing/msix/build-msix.ps1 -SelfSign -Version <YY.MMDD.HHmm>.0
 ```
 
 The package declares one `Application`. The console companion's `Application` and its alias `StreamsPlayerCli.exe`
 are left out unless the build runs with `-Companion`, because Partner Center refuses a second `Application` hidden
 from the Start list from an account without the `HeadlessAppBypass` waiver (it rejected 26.1117.1838 for it; the
 waiver was requested on 2026-11-17, support request 2611170050005443). Pass `-Companion` only once the waiver is on
-the account - `msix/README.md`, "The console companion (SP-0275)".
+the account - `publishing/msix/README.md`, "The console companion (SP-0275)".
 
 
-Output: `msix/dist/StreamsPlayer-<version>-windows-x64.msix`.
+Output: `publishing/msix/dist/StreamsPlayer-<version>-windows-x64.msix`.
 The package bundles `LICENSE.txt` (MIT) **and** the repo-root `THIRD-PARTY-NOTICES.txt`
 (LibVLC/VLC LGPL+GPL, FFmpeg/Flyleaf) - required because the app redistributes
 LGPL/GPL native media libraries. Do not remove the notices file. The same file
@@ -71,7 +71,7 @@ Requires the Windows SDK (`makeappx.exe`, and `signtool.exe` for `-SelfSign`):
 
 ## Phase 3 - Verify locally
 
-`./msix/build-msix.ps1 -SelfSign` prints the `Import-Certificate` (run as admin)
+`./publishing/msix/build-msix.ps1 -SelfSign` prints the `Import-Certificate` (run as admin)
 and `Add-AppxPackage` commands. Install, launch from the Start menu, and confirm:
 catalog refresh, audio playback, Grid thumbnails, the video player (always-on-top,
 F11/Escape fullscreen), and language switching - including one right-to-left
@@ -81,8 +81,8 @@ language, where the whole layout mirrors.
 
 | Item | Source |
 | --- | --- |
-| Copy deck, one file per listing language | `msix/listing/<listing-code>.txt` - see `msix/listing/README.md` |
-| Shared rows, search terms, forbidden terms | `msix/listing/shared.txt`, `search-terms.txt`, `forbidden-terms.txt` |
+| Copy deck, one file per listing language | `publishing/msix/listing/<listing-code>.txt` - see `publishing/msix/listing/README.md` |
+| Shared rows, search terms, forbidden terms | `publishing/msix/listing/shared.txt`, `search-terms.txt`, `forbidden-terms.txt` |
 | Import-ready listing CSV (all thirteen columns) | built by `tools/store/build-store-listing-csv.ps1` - see "Listing import via CSV" below |
 | Real in-app screenshots, one per language - the lead image, the video-channel grid | `assets/store/app-<listing-code>.png` - regenerate with `tools/store/capture-store-screenshots.ps1`; the site's copy follows with `tools/site/export-site-screenshots.ps1` |
 | Screenshots | `assets/store/app-<code>.png` - captured from the real build by `tools/store/capture-store-screenshots.ps1` |
@@ -102,7 +102,7 @@ lead image.
 
 ### Listing import via CSV
 
-The copy lives in `msix/listing/` as one plain-text deck per listing language. The CSV is **built**,
+The copy lives in `publishing/msix/listing/` as one plain-text deck per listing language. The CSV is **built**,
 never hand-edited: Partner Center requires the `Field`, `ID` and `Type` columns to match the file it
 generated for the current submission, and the `ID` numbers are account-specific and undocumented, so
 the export is the column contract.
@@ -120,7 +120,7 @@ the export is the column contract.
    ```
    Add `-ReplaceCopy` when a claim has changed - by default the builder fills only empty cells, so a
    listing that already reads "English and Russian interface" would keep saying it. Add
-   `-ImportFolder msix/dist/store-listing-import` to stage the CSV beside the screenshots instead.
+   `-ImportFolder publishing/msix/dist/store-listing-import` to stage the CSV beside the screenshots instead.
 4. **Import listings → Upload .csv** (or **Upload folder** for the staged variant).
 
 Recorded Partner Center behaviour - all of it learned the hard way, and all of it now enforced by the
@@ -150,10 +150,10 @@ builder rather than remembered:
   It holds the listing Incomplete with nothing shown on the page - it stranded ten listings once. The
   builder forces it to `False` for any language without its own logos.
 - `Title` and `CopyrightTrademarkInformation` are identifiers, not prose: they come from
-  `msix/listing/shared.txt` and are written identically into every column.
-- Search terms are **written per listing language** in `msix/listing/search-terms.<code>.txt`, falling
+  `publishing/msix/listing/shared.txt` and are written identically into every column.
+- Search terms are **written per listing language** in `publishing/msix/listing/search-terms.<code>.txt`, falling
   back to the English `search-terms.txt` for any language without one. At most seven per language, no
-  duplicates within a set, and nothing matching `msix/listing/forbidden-terms.txt` - the builder exits
+  duplicates within a set, and nothing matching `publishing/msix/listing/forbidden-terms.txt` - the builder exits
   non-zero rather than warning, and checks every set, not just one.
   This reverses the original SP-0034 decision to keep one English set in all thirteen columns. That
   decision bought reviewability and cost discoverability: Store search matches terms literally, and
@@ -168,7 +168,7 @@ builder rather than remembered:
 - The Russian and Ukrainian bodies call the app "Трансляции" / "Трансляції". The Store *title* is
   "Streams Player" in every language regardless.
 
-`msix/store-listing-export.sample.csv` is a committed fixture: a real 453-row export with the copy
+`publishing/msix/store-listing-export.sample.csv` is a committed fixture: a real 453-row export with the copy
 cells emptied and all thirteen language columns present. It exists so the round trip is checkable
 without a Partner Center session:
 
@@ -201,16 +201,16 @@ infringing-content policy. Pre-empt it:
 - Frame the app as an **internet-radio / live-stream catalog player** (it is), not a
   piracy tool. The listing already leads with the curated catalog.
 - The search term `IPTV player` was the most likely trigger. It is **gone**: it now sits in
-  `msix/listing/forbidden-terms.txt`, and the builder fails the run rather than warning if anyone
+  `publishing/msix/listing/forbidden-terms.txt`, and the builder fails the run rather than warning if anyone
   puts it back. Do not re-add it to please a keyword tool.
-- Paste the runFullTrust justification from `msix/store-listing.md` verbatim (it
+- Paste the runFullTrust justification from `publishing/msix/store-listing.md` verbatim (it
   explains the LibVLC media components, the explicit-refresh network model, and the
   absence of accounts/ads/telemetry, with the source link).
 
 ## Phase 7 - Submit / update in Partner Center
 
 1. Partner Center → **Apps and games → Streams Player** (Store ID `9NBTD5SXB8TB`).
-2. **Packages** → upload `msix/dist/StreamsPlayer-<version>-windows-x64.msix`.
+2. **Packages** → upload `publishing/msix/dist/StreamsPlayer-<version>-windows-x64.msix`.
 3. **Store listings** → add every language in *Manage additional languages* **first**, then export,
    build and import as described in "Listing import via CSV". Upload screenshots.
 4. **Properties** → category Entertainment; **Age ratings** → complete IARC.
@@ -236,13 +236,13 @@ infringing-content policy. Pre-empt it:
 >
 > Before the tag, item 4b of the release checklist (`scripts/release.ps1`) runs
 > `scripts/Invoke-StorePreflight.ps1`. It calls the shared read-only preflight of the `sza` plugin with the
-> Store ID from `msix/identity.json` and the package version in its MSIX form, and holds no `msstore`
+> Store ID from `publishing/msix/identity.json` and the package version in its MSIX form, and holds no `msstore`
 > call of its own. The release stops there (exit 1, do not tag) when a submission is pending, the version
 > is not greater than every live package, the price is not `Free`, or the product has no live
 > submission. When the channel is unconfigured, the credential is missing or expired, or the token is
 > refused, it prints one line that the Store step is manual and exits 0: the release goes on as it does
 > without the channel, and the channel never fails a release after the tag. It does not test the package
-> signature (the package is built after the tag and read back by `msix/Assert-MsixPackage.ps1`),
+> signature (the package is built after the tag and read back by `publishing/msix/Assert-MsixPackage.ps1`),
 > Store-managed consumables, a console edit of a submission, the credential's expiry unless
 > `-CredentialExpiry` is passed, or that a write would succeed; it writes nothing, and the upload, the
 > listing and the commit stay manual. Each run appends one line - the Store ID, the package version, the
@@ -256,8 +256,8 @@ infringing-content policy. Pre-empt it:
 Identifier `SerZhyAle.StreamsPlayer`. Gated on a public GitHub Release (setup EXE + SHA256),
 so it can only be updated **after** an approved release. The single procedure - templates,
 substitution, validation and the pull request to `microsoft/winget-pkgs` - is in
-[`winget/README.md`](winget/README.md); follow it there and nowhere else.
+[`publishing/winget/README.md`](publishing/winget/README.md); follow it there and nowhere else.
 
 `wingetcreate update` is not that procedure: it rebuilds the manifest from the one already
-published, so a `Tags`, `Description` or address edit made in `winget/templates/` never reaches
+published, so a `Tags`, `Description` or address edit made in `publishing/winget/templates/` never reaches
 the catalog.

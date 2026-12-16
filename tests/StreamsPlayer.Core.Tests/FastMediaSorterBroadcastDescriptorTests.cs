@@ -482,7 +482,7 @@ public sealed class FastMediaSorterBroadcastDescriptorTests
 
     // A test used to read a copy of the LIVE-BROADCAST document out of this repository and assert it
     // carried the wire shapes above. The copy is gone: the contract has one home, the shared store that
-    // CLAUDE.md names and docs/contracts/LIVE-BROADCAST.md points at, and a repository that keeps its own
+    // CLAUDE.md names and dev/contracts/LIVE-BROADCAST.md points at, and a repository that keeps its own
     // copy is how two readings of one contract start to disagree. Everything the copy was asked to prove
     // - the FMSBCAST1 prefix, the schemaVersion refusal, one connection per listener - is asserted here
     // against the code that implements it instead of against a document nobody executes.

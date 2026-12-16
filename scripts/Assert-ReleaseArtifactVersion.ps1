@@ -14,7 +14,7 @@
     zip-entry   the archive holds StreamsPlayer.exe at its root
     setup       ProductVersion is the version. Inno writes AppVersion ({#Version}) there, padded with spaces, which
                 are trimmed. The setup's FileVersion is the deliberate constant VersionInfoVersion of
-                installer/StreamsPlayer.iss and is not the stamp, so it is not judged.
+                publishing/installer/StreamsPlayer.iss and is not the stamp, so it is not judged.
 
   One verdict line per assertion, then one summary line. The first line is the subject banner (BUILD-EVIDENCE
   rules 1 and 8): it names the version the gate judges and the artifacts it was given, so a workflow log shows
@@ -39,6 +39,7 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'FileDoCli.ps1')
 
 $verdicts = [System.Collections.Generic.List[bool]]::new()
 $subjects = @(if ($ExePath) { 'exe' }; if ($ZipPath) { 'zip' }; if ($SetupPath) { 'setup' })
@@ -120,7 +121,7 @@ catch {
     Write-Host "release-version: the run stopped early: $reason"
 }
 finally {
-    if ($work -and (Test-Path -LiteralPath $work)) { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue }
+    if ($work -and (Test-Path -LiteralPath $work)) { Remove-FileDoItem -Path $work -Permanent -IgnoreErrors }
 }
 
 $failed = @($verdicts | Where-Object { -not $_ }).Count

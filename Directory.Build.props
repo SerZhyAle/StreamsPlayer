@@ -15,7 +15,7 @@
     <Deterministic>true</Deterministic>
     <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
   </PropertyGroup>
-  <!-- STRWIN-0342, REMOTE-CONTROL rule 28: the Microsoft Store build. msix/build-msix.ps1 alone passes StoreBuild=true.
+  <!-- STRWIN-0342, REMOTE-CONTROL rule 28: the Microsoft Store build. publishing/msix/build-msix.ps1 alone passes StoreBuild=true.
        The terminal verb and its risk class are then not compiled, and the embedded command manifest is the variant that
        does not name them (StreamsPlayer.Core.csproj). No setting, file or argument of a built program turns them on. -->
   <PropertyGroup Condition="'$(StoreBuild)' == 'true'">

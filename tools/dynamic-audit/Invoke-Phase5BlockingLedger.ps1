@@ -43,6 +43,7 @@ function Resolve-TargetBinary {
         return $null
     }
     $resolved = if ([System.IO.Path]::IsPathRooted($PathArg)) { $PathArg } else { Join-Path $root $PathArg }
+    if (Test-Path -LiteralPath $resolved -PathType Container) { $resolved = Join-Path $resolved 'StreamsPlayer.exe' }
     if (Test-Path -LiteralPath $resolved -PathType Leaf) { return $resolved }
     return $null
 }

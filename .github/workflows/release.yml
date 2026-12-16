@@ -160,8 +160,8 @@ jobs:
         if: steps.existing.outputs.complete != 'true'
         run: |
           pwsh -NoProfile -File scripts/check-docs.ps1
-          if ($LASTEXITCODE -eq 2 -and -not (Test-Path -LiteralPath 'DOCUMENT_REGISTRY.jsonl' -PathType Leaf)) {
-            Write-Warning 'DOCUMENT_REGISTRY.jsonl is local-only (REPO-LAYOUT 0.12) and absent from this clean checkout; documentation gate skipped.'
+          if ($LASTEXITCODE -eq 2 -and -not (Test-Path -LiteralPath 'dev/DOCUMENT_REGISTRY.jsonl' -PathType Leaf)) {
+            Write-Warning 'dev/DOCUMENT_REGISTRY.jsonl is local-only (REPO-LAYOUT 0.13) and absent from this clean checkout; documentation gate skipped.'
             # The runner ends a pwsh step with $LASTEXITCODE: without this the skip itself fails the step.
             exit 0
           } elseif ($LASTEXITCODE -ne 0) {
@@ -199,7 +199,7 @@ jobs:
       - name: Test
         # BUILD-EVIDENCE rule 8, binding 1 - tests in the publishing job: this job builds the artifacts and runs
         # the suite on the same tree, and reads the version back from what it built. The binding is stated in
-        # docs/contracts/CHECK-VERDICT.md.
+        # dev/contracts/CHECK-VERDICT.md.
         if: steps.existing.outputs.complete != 'true' && steps.waiver.outputs.tests != 'waived'
         run: |
           pwsh -NoProfile -File scripts/test.ps1 -Configuration Release -NoBuild
@@ -287,7 +287,7 @@ jobs:
           if (-not (Test-Path $iscc)) { throw "ISCC.exe not found at $iscc" }
           $stageAbs = (Resolve-Path stage/StreamsPlayer).Path
           $distAbs = (Resolve-Path dist).Path
-          & $iscc "/DVersion=$v" "/DSourceDir=$stageAbs" "/O$distAbs" installer\StreamsPlayer.iss
+          & $iscc "/DVersion=$v" "/DSourceDir=$stageAbs" "/O$distAbs" publishing\installer\StreamsPlayer.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed (exit $LASTEXITCODE)" }
           $name = "StreamsPlayer-$v-windows-x64-setup.exe"
           if (-not (Test-Path "dist/$name")) { throw "Installer not produced at dist/$name" }

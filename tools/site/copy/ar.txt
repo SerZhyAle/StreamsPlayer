@@ -648,6 +648,9 @@ Serhii Zhyhunenko
 @@type-windows-sorter
 مدير الوسائط والملفات لنظام Windows
 
+@@type-windows-suite
+دليل ومثبّت تطبيقات Windows
+
 @@to-top
 عودة إلى الأعلى
 

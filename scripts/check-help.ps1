@@ -46,6 +46,7 @@ $ErrorActionPreference = 'Stop'
 $global:LASTEXITCODE = 0
 if (-not $Root) { $Root = Split-Path $PSScriptRoot -Parent }
 if (-not $Help) { $Help = Join-Path $Root 'docs/help' }
+. (Join-Path $PSScriptRoot 'FileDoCli.ps1')
 
 function Stop-Unverified([string] $Why) {
     Write-Host "help: COULD NOT VERIFY ($Why)"
@@ -62,9 +63,10 @@ if (-not (Test-Path -LiteralPath $Help)) { Stop-Unverified "no $Help - run tools
 # The sources the generated copies beside the pages are compared with: without one there is nothing to compare against.
 $kit = Join-Path $Root 'docs/assets/sza-kit.css'
 $layer = Join-Path $Root 'help/templates/help.css'
+$productLayer = Join-Path $Root 'help/templates/help-product.css'
 $uikitRuntimeFiles = @('tokens.css', 'glyphs.css', 'sza-uikit.css', 'sza-uikit.js')
 $uikitSources = @($uikitRuntimeFiles | ForEach-Object { Join-Path $Root "docs/assets/uikit/$_" })
-foreach ($source in @($kit, $layer) + $uikitSources) {
+foreach ($source in @($kit, $layer, $productLayer) + $uikitSources) {
     if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { Stop-Unverified "no $source - the source of a generated copy" }
 }
 try { $map =Get-Content -LiteralPath $mapFile -Raw -Encoding utf8 | ConvertFrom-Json -Depth 30 }
@@ -121,15 +123,26 @@ if ($locales -notcontains $map.sourceLocale) { Fail "pages: the source locale $(
 $rightToLeft = @('ar', 'ur')
 
 # ------------------------------------------------------------------------------------------- assets
-if (-not (Test-Path -LiteralPath (Join-Path $Help 'sza-kit.css'))) { Fail 'assets: sza-kit.css is not beside the pages' }
-elseif ((Get-FileHash -LiteralPath $kit).Hash -ne (Get-FileHash -LiteralPath (Join-Path $Help 'sza-kit.css')).Hash) { Fail 'assets: sza-kit.css differs from docs/assets/sza-kit.css' }
-if (-not (Test-Path -LiteralPath (Join-Path $Help 'help.css'))) { Fail 'assets: help.css is not beside the pages' }
-elseif ((Get-FileHash -LiteralPath $layer).Hash -ne (Get-FileHash -LiteralPath (Join-Path $Help 'help.css')).Hash) { Fail 'assets: help.css differs from help/templates/help.css' }
+$helpKitFile = Join-Path $Help 'sza-kit.css'
+$helpLayerFile = Join-Path $Help 'help.css'
+$helpProductLayerFile = Join-Path $Help 'help-product.css'
+if (-not (Test-Path -LiteralPath $helpKitFile)) { Fail 'assets: sza-kit.css is not beside the pages' }
+elseif ((Get-FileDoSha256 -Path $kit -Upper) -ne (Get-FileDoSha256 -Path $helpKitFile -Upper)) { Fail 'assets: sza-kit.css differs from docs/assets/sza-kit.css' }
+if (-not (Test-Path -LiteralPath $helpLayerFile)) { Fail 'assets: help.css is not beside the pages' }
+elseif ((Get-FileDoSha256 -Path $layer -Upper) -ne (Get-FileDoSha256 -Path $helpLayerFile -Upper)) { Fail 'assets: help.css differs from help/templates/help.css' }
+if (-not (Test-Path -LiteralPath $helpProductLayerFile)) { Fail 'assets: help-product.css is not beside the pages' }
+elseif ((Get-FileDoSha256 -Path $productLayer -Upper) -ne (Get-FileDoSha256 -Path $helpProductLayerFile -Upper)) { Fail 'assets: help-product.css differs from help/templates/help-product.css' }
+$srcUikitMap = Get-FileDoDirSha256Map -Path (Join-Path $Root 'docs/assets/uikit') -Upper
+$dstUikitMap = Get-FileDoDirSha256Map -Path (Join-Path $Help 'uikit') -Upper
 foreach ($uFile in $uikitRuntimeFiles) {
     $srcUikit = Join-Path $Root "docs/assets/uikit/$uFile"
     $dstUikit = Join-Path $Help "uikit/$uFile"
     if (-not (Test-Path -LiteralPath $dstUikit -PathType Leaf)) { Fail "assets: uikit/$uFile is not beside the pages" }
-    elseif ((Get-FileHash -LiteralPath $srcUikit).Hash -ne (Get-FileHash -LiteralPath $dstUikit).Hash) { Fail "assets: uikit/$uFile differs from docs/assets/uikit/$uFile" }
+    else {
+        $srcHash = if ($srcUikitMap.ContainsKey($uFile)) { $srcUikitMap[$uFile] } else { Get-FileDoSha256 -Path $srcUikit -Upper }
+        $dstHash = if ($dstUikitMap.ContainsKey($uFile)) { $dstUikitMap[$uFile] } else { Get-FileDoSha256 -Path $dstUikit -Upper }
+        if ($srcHash -ne $dstHash) { Fail "assets: uikit/$uFile differs from docs/assets/uikit/$uFile" }
+    }
 }
 
 # ------------------------------------------------------------------------------------------- pages

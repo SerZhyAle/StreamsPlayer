@@ -28,7 +28,7 @@
 
     The deck reader and parity check, the structured data, sitemap, robots.txt and verification tags, the
     not-found page and the release-notes reader live in SiteDecks.ps1, SiteDiscovery.ps1, SiteNotFound.ps1 and
-    ReleaseNotes.ps1 (SP-0039). What's new is rendered from msix/listing/release-notes, so a notes file added there
+    ReleaseNotes.ps1 (SP-0039). What's new is rendered from publishing/msix/listing/release-notes, so a notes file added there
     changes docs/ and the site check goes stale until this script is re-run.
 
     The release the landing's download buttons link - version, date, versioned assets and their .sha256 sidecars - is
@@ -69,6 +69,7 @@ trap {
 . "$PSScriptRoot/ReleaseManifest.ps1"
 
 $root = Get-RepositoryRoot
+. (Join-Path $root 'scripts/FileDoCli.ps1')
 $copyDirectory = Join-Path $root 'tools/site/copy'
 $templateDirectory = Join-Path $root 'tools/site/templates'
 $outputDirectory = Join-Path $root 'docs'
@@ -81,7 +82,7 @@ $pages = @(
     # and what the app never does. A page of its own rather than a home-page section, because it is the
     # URL a warned user is sent to from the README and the Distribution section.
     [pscustomobject]@{ Name = 'trust';   Template = 'trust.html';   File = 'trust.html' }
-    # SP-0039 (SITE-STRUCTURE section 2): the release notes, rendered from msix/listing/release-notes, and the
+    # SP-0039 (SITE-STRUCTURE section 2): the release notes, rendered from publishing/msix/listing/release-notes, and the
     # support page. Addresses permanent from first publish (rule 8).
     [pscustomobject]@{ Name = 'whatsnew'; Template = 'whats-new.html'; File = 'whats-new.html' }
     [pscustomobject]@{ Name = 'support';  Template = 'support.html';   File = 'support.html' }
@@ -118,11 +119,12 @@ $vendoredFiles = @(
     'uikit/gallery.html', 'uikit/glyphs.css', 'uikit/sza-uikit.css', 'uikit/sza-uikit.js',
     'uikit/sza-uikit.mjs', 'uikit/tokens.css'
 )
+$vendoredAssetsMap = Get-FileDoDirSha256Map -Path (Join-Path $root 'docs/assets') -Upper
 foreach ($vendored in $vendoredFiles) {
     if (-not $vendoredPins.ContainsKey($vendored)) { throw "tools/site/kit-provenance.txt has no $vendored pin." }
     $vendoredPath = Join-Path $root "docs/assets/$vendored"
     if (-not (Test-Path -LiteralPath $vendoredPath)) { throw "docs/assets/$vendored is missing (vendor it: tools/site/kit-provenance.txt)." }
-    $vendoredHash = (Get-FileHash -LiteralPath $vendoredPath -Algorithm SHA256).Hash
+    $vendoredHash = if ($vendoredAssetsMap.ContainsKey($vendored)) { $vendoredAssetsMap[$vendored] } else { Get-FileDoSha256 -Path $vendoredPath -Upper }
     if ($vendoredHash -ne $vendoredPins[$vendored]) {
         Stop-SiteSync "docs/assets/$vendored is not the pinned file (SHA-256 $vendoredHash, pinned $($vendoredPins[$vendored])). Vendored files are never edited in this repository."
     }
@@ -339,7 +341,7 @@ function Save-Generated {
     )
 
     # Every generated file lands either directly in docs/ or in docs/<code>/. docs/agent,
-    # docs/assets, docs/contracts and docs/localization are hand-written and
+    # docs/assets and docs/localization are hand-written and
     # must never be touched, so the target is checked rather than trusted.
     $relative = [System.IO.Path]::GetRelativePath($outputDirectory, $Path).Replace('\', '/')
     $depth = $relative.Split('/').Length
@@ -512,7 +514,7 @@ Save-Generated -Path (Join-Path $outputDirectory 'sitemap.xml') -Content (New-Si
 Save-Generated -Path (Join-Path $outputDirectory 'robots.txt') -Content (New-RobotsTxt -BaseUrl $BaseUrl)
 
 # A language dropped from the registry leaves its folder behind. Only two-letter folders are
-# considered, which is why docs/agent, docs/assets, docs/contracts and docs/localization
+# considered, which is why docs/agent, docs/assets and docs/localization
 # cannot be caught by this, and only the files this generator writes may be present.
 foreach ($directory in Get-ChildItem -LiteralPath $outputDirectory -Directory) {
     if ($directory.Name -notmatch '^[a-z]{2}$') { continue }
@@ -525,7 +527,7 @@ foreach ($directory in Get-ChildItem -LiteralPath $outputDirectory -Directory) {
     if ($Check) {
         $stale.Add("docs/$($directory.Name)/ (stale language folder)")
     } else {
-        Remove-Item -LiteralPath $directory.FullName -Recurse -Force
+        Remove-FileDoItem -Path $directory.FullName -Permanent
         Write-Host "Removed stale language folder docs/$($directory.Name)/" -ForegroundColor Yellow
     }
 }

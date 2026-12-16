@@ -9,10 +9,10 @@
   (Partner Center reorders them between exports), rewrites the single ReleaseNotes line with correct
   CSV quoting, and writes the result in the accepted no-BOM import dialect.
 
-  The ten machine-translated languages take the English block, matching msix/store-listing.md: a
+  The ten machine-translated languages take the English block, matching publishing/msix/store-listing.md: a
   release note is dated prose nobody proofreads twice.
 
-  Output goes to msix/dist beside the packages and the other generated listing files, which is where
+  Output goes to publishing/msix/dist beside the packages and the other generated listing files, which is where
   this repo assembles everything a submission needs.
 
 .EXAMPLE
@@ -20,13 +20,13 @@
   pwsh -NoProfile -File tools/store/write-release-notes.ps1 `
     -Export ~/Downloads/listingData-9NBTD5SXB8TB-<id>.csv -Version 26.0806.2225
 
-  Reads msix/listing/release-notes/<version>.<en-us|ru|uk>.txt and writes
-  msix/dist/store-listing-import.csv.
+  Reads publishing/msix/listing/release-notes/<version>.<en-us|ru|uk>.txt and writes
+  publishing/msix/dist/store-listing-import.csv.
 #>
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)] [string] $Export,
-    # Picks up msix/listing/release-notes/<Version>.<code>.txt for the three authored languages.
+    # Picks up publishing/msix/listing/release-notes/<Version>.<code>.txt for the three authored languages.
     [string] $Version,
     [string] $Out,
     [string] $NotesEn,
@@ -38,10 +38,10 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
-if (-not $Out) { $Out = Join-Path $root 'msix/dist/store-listing-import.csv' }
+if (-not $Out) { $Out = Join-Path $root 'publishing/msix/dist/store-listing-import.csv' }
 
 if ($Version) {
-    $deck = Join-Path $root 'msix/listing/release-notes'
+    $deck = Join-Path $root 'publishing/msix/listing/release-notes'
     foreach ($pair in @(@('en-us', 'NotesEn'), @('ru', 'NotesRu'), @('uk', 'NotesUk'))) {
         $file = Join-Path $deck "$Version.$($pair[0]).txt"
         if (-not (Test-Path $file)) { throw "No release note for $($pair[0]) at $file." }

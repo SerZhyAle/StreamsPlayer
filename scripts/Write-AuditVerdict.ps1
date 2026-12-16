@@ -47,6 +47,7 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'FileDoCli.ps1')
 if (-not $Root) { $Root = Split-Path $PSScriptRoot -Parent }
 $Root = (Resolve-Path -LiteralPath $Root).Path
 
@@ -102,7 +103,7 @@ try {
 }
 catch { $refusal = $_.Exception.Message }
 if ($refusal) {
-    Remove-Item -LiteralPath $path -Force
+    Remove-FileDoItem -Path $path -Permanent
     throw "No verdict written - $refusal"
 }
 Write-Host "Audit verdict written: $path (commit $commit). Commit it, then run the smoke gate and tag that commit." -ForegroundColor Green

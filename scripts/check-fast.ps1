@@ -22,11 +22,12 @@
       release-scripts  scripts/Test-TestResultSummary.ps1                     0.45     direct call, 2026-10-30
       release-scripts  scripts/Test-ExistingReleaseState.ps1                  0.40     direct call, 2026-10-30
       release-scripts  scripts/Test-ReleaseVersion.ps1                        1.31     direct call, mean of 3, 2026-11-15
-      release-scripts  msix/Test-MsixIdentity.ps1                             0.72     direct call, 2026-11-12
+      release-scripts  publishing/msix/Test-MsixIdentity.ps1                  0.72     direct call, 2026-11-12
       release-scripts  scripts/Test-StorePreflightCall.ps1                    1.17     direct call, mean of 3, 2026-11-15
       release-scripts  scripts/Test-ReleaseLedger.ps1                         1.16     direct call, 2026-11-18
       release-scripts  scripts/Test-CheckPlacement.ps1                       0.56     direct call, mean of 3, 2026-11-23 (STRWIN-0239 P6)
       release-scripts  scripts/Test-UiKitConsumption.ps1                     0.88     direct call, mean of 3, 2026-12-11 (STRWIN-0353)
+      release-scripts  scripts/Test-FileDoCli.ps1                            2.90     direct call, mean of 3, 2026-12-15 (STRWIN-0413)
       snapshot         tools/build-catalog-snapshot.ps1 -Check -Offline       1.28     direct call, 2026-10-30
 
     Whole calls, wall time around the script. 2026-11-23 (STRWIN-0239 P6, placement-registry added as the 17th
@@ -79,13 +80,14 @@ $checks = @(
     [pscustomobject]@{ Area = 'release-scripts'; Name = 'test-results-test'; File = 'scripts/Test-TestResultSummary.ps1'; Arguments = @() }
     [pscustomobject]@{ Area = 'release-scripts'; Name = 'existing-release-test'; File = 'scripts/Test-ExistingReleaseState.ps1'; Arguments = @() }
     [pscustomobject]@{ Area = 'release-scripts'; Name = 'release-version-test'; File = 'scripts/Test-ReleaseVersion.ps1'; Arguments = @() }
-    [pscustomobject]@{ Area = 'release-scripts'; Name = 'msix-identity-test'; File = 'msix/Test-MsixIdentity.ps1'; Arguments = @() }
+    [pscustomobject]@{ Area = 'release-scripts'; Name = 'msix-identity-test'; File = 'publishing/msix/Test-MsixIdentity.ps1'; Arguments = @() }
     [pscustomobject]@{ Area = 'release-scripts'; Name = 'store-preflight-call-test'; File = 'scripts/Test-StorePreflightCall.ps1'; Arguments = @() }
     [pscustomobject]@{ Area = 'release-scripts'; Name = 'release-ledger-test'; File = 'scripts/Test-ReleaseLedger.ps1'; Arguments = @() }
     # CHECK-PLACEMENT (STRWIN-0239): the two-way check of scripts/check-placement.jsonl, which places every
     # check of this tier, of the release workflow and of the release checklist.
     [pscustomobject]@{ Area = 'release-scripts'; Name = 'placement-registry'; File = 'scripts/Test-CheckPlacement.ps1'; Arguments = @() }
     [pscustomobject]@{ Area = 'release-scripts'; Name = 'uikit-consumption'; File = 'scripts/Test-UiKitConsumption.ps1'; Arguments = @() }
+    [pscustomobject]@{ Area = 'release-scripts'; Name = 'filedo-cli-test'; File = 'scripts/Test-FileDoCli.ps1'; Arguments = @() }
     # NeedsBuiltCore: the snapshot ceilings are read from the built StreamsPlayer.Core.dll (SP-0133), and the fast tier
     # builds nothing - push CI has no build at all. Without a build the check is skipped by name on the verdict line
     # (release.yml runs the same check after its own build); a checkout that was built still runs it.
@@ -93,13 +95,13 @@ $checks = @(
 )
 $coreBuilt = (Test-Path -LiteralPath (Join-Path $root 'src/StreamsPlayer.Core/bin/Release/net10.0/StreamsPlayer.Core.dll')) -or
              (Test-Path -LiteralPath (Join-Path $root 'src/StreamsPlayer.Core/bin/Debug/net10.0/StreamsPlayer.Core.dll'))
-$hasRegistry = Test-Path -LiteralPath (Join-Path $root 'DOCUMENT_REGISTRY.jsonl') -PathType Leaf
+$hasRegistry = Test-Path -LiteralPath (Join-Path $root 'dev/DOCUMENT_REGISTRY.jsonl') -PathType Leaf
 function Get-SkipReason($Check) {
     if ($Check.PSObject.Properties['NeedsBuiltCore'] -and $Check.NeedsBuiltCore -and -not $coreBuilt) {
         return 'no built StreamsPlayer.Core.dll; the release build runs it'
     }
     if ($Check.PSObject.Properties['NeedsDocumentRegistry'] -and $Check.NeedsDocumentRegistry -and -not $hasRegistry) {
-        return 'no DOCUMENT_REGISTRY.jsonl (local-only per REPO-LAYOUT 0.12); run locally'
+        return 'no dev/DOCUMENT_REGISTRY.jsonl (local-only per REPO-LAYOUT 0.13); run locally'
     }
     return $null
 }

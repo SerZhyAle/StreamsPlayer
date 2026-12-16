@@ -1,8 +1,8 @@
 #requires -Version 7.0
 <#
 .SYNOPSIS
-  Fill msix/AppxManifest.xml into the manifest a package carries - one function, dot-sourced by msix/build-msix.ps1 and
-  msix/Test-AppxManifest.ps1, so the gate packs exactly what the build packs.
+  Fill publishing/msix/AppxManifest.xml into the manifest a package carries - one function, dot-sourced by publishing/msix/build-msix.ps1 and
+  publishing/msix/Test-AppxManifest.ps1, so the gate packs exactly what the build packs.
 
 .DESCRIPTION
   Get-MsixManifestText reads the template, keeps or removes the console companion's block and replaces the

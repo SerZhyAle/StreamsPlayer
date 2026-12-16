@@ -8,7 +8,7 @@
   check of scripts/check-fast.ps1 (which ci.yml runs on every push), a release record must be invoked by a
   step of .github/workflows/release.yml, a build record must be invoked by every build runner it names.
   Backward: every child scripts/check.ps1 invokes, every check in check-fast.ps1's list, and every PowerShell
-  script under scripts/, tools/ and msix/ that emits a `<subject>: <closed word>` verdict line must carry a
+  script under scripts/, tools/ and publishing/msix/ that emits a `<subject>: <closed word>` verdict line must carry a
   record. The detector is textual, so a check that builds its verdict without a literal closed word, or that
   lives outside those roots, is a blind spot of this check and is named in the registry row, not hidden.
 
@@ -108,10 +108,10 @@ try {
         Check ($byFile.ContainsKey($fastFile)) 'a check-fast.ps1 check carries a record' "$fastFile"
     }
 
-    # A verdict line emitted anywhere under scripts/, tools/ or msix/ needs a record. The subject may hold spaces
+    # A verdict line emitted anywhere under scripts/, tools/ or publishing/msix/ needs a record. The subject may hold spaces
     # ("Smoke verdict for 26.1117.1838 (commit ab12cd34): PASS, .."), so the subject is any prefix before the colon.
     $verdictScriptCount = 0
-    foreach ($file in (Get-ChildItem -LiteralPath (Join-Path $root 'scripts'), (Join-Path $root 'tools'), (Join-Path $root 'msix') -Recurse -Filter '*.ps1' -File)) {
+    foreach ($file in (Get-ChildItem -LiteralPath (Join-Path $root 'scripts'), (Join-Path $root 'tools'), (Join-Path $root 'publishing/msix') -Recurse -Filter '*.ps1' -File)) {
         $relative = [System.IO.Path]::GetRelativePath($root, $file.FullName) -replace '\\', '/'
         $text = [System.IO.File]::ReadAllText($file.FullName)
         if ($text -notmatch '[A-Za-z][A-Za-z0-9 ._-]{0,60}:\s*(PASS WITH ADVISORIES|COULD NOT VERIFY|NOT APPLICABLE|PASS|FAIL)\b') { continue }

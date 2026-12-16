@@ -19,8 +19,8 @@ try {
 1. Confirm all intended changes are committed on main and CI is green.
 2. Prepare the release tree, then commit it:
    - Set a new local-time (Europe/Malta) ``YY.MMDD.HHmm`` value in every version field in
-     Directory.Build.props, then write the What's new blocks into msix/store-listing.md and
-     msix/listing/release-notes/<version>.{en-us,ru,uk}.txt. Confirm the stamp is greater than every
+     Directory.Build.props, then write the What's new blocks into publishing/msix/store-listing.md and
+     publishing/msix/listing/release-notes/<version>.{en-us,ru,uk}.txt. Confirm the stamp is greater than every
      published version, on every channel - stamps at or below 26.0806.2131 were UTC and read 1-2 h early,
      and the Store has shipped a stamp of its own (26.0806.2225) that GitHub and winget never carried.
      Check it: ./scripts/assert-release-version.ps1 -Version <version>  (release.yml runs the same gate).
@@ -45,7 +45,7 @@ try {
      and hand-editing it is reverted by the next run. Every surface a user-visible change must reach - its source, its generator and
      its languages - is listed once in DOCS_SURFACES.md; walk it before committing.
 3. Use a CLEAN CLONE of the candidate commit (git clone --no-hardlinks . <scratch folder>). Copy the
-   maintainer's ignored DOCUMENT_REGISTRY.jsonl, docs/agent/, and tools/audit/*.ps1 into the same
+   maintainer's ignored dev/DOCUMENT_REGISTRY.jsonl, docs/agent/, and tools/audit/*.ps1 into the same
    relative paths in the clone for the documentation check and audit campaign.
    Run ./scripts/check.ps1 in that clone, not only
    in the working tree. The working tree hid four release blockers on 2026-11-12 (a CRLF checkout of a generated page, a
@@ -71,7 +71,7 @@ try {
    A build that plays is the only evidence that it plays. A PASS on a clean tree writes
    release-verdicts/<version>.json (SP-0156); a red run writes nothing.
 4b. Read the Store's live state before the tag, read-only: ./scripts/Invoke-StorePreflight.ps1
-   It calls the shared preflight of the sza plugin with the Store ID from msix/identity.json and the MSIX
+   It calls the shared preflight of the sza plugin with the Store ID from publishing/msix/identity.json and the MSIX
    form of this version, and stops here (exit 1, do not tag) when a submission is pending, the version is
    not greater than every live package, the price is not Free, or the product has no live submission.
    When the channel is unconfigured, the credential is missing or expired, or the token is refused, it prints
@@ -88,7 +88,7 @@ try {
    git tag v<version>
    The verdict must sit inside the tagged tree - release.yml refuses to build without it, and it must
    name exactly the tagged version. Do not push the tag yet.
-6. Build and locally test the package: ./msix/build-msix.ps1 -SelfSign
+6. Build and locally test the package: ./publishing/msix/build-msix.ps1 -SelfSign
    The script takes the version from the tag at HEAD and refuses a dirty tree or a HEAD off the tag
    (SP-0156). Trust its test certificate, install the package, launch it.
 7. Push the tag only after explicit release approval. release.yml then requires a green CI run for the
@@ -105,17 +105,17 @@ try {
    installer nobody has executed is an unverified one, and it is the only
    asset that can leave a broken install behind.
 9. The Pages publish of item 11 must be live BEFORE the winget (9) and Store (10) submissions: the
-   winget templates and msix/store-listing.md now point their support address at the site's support
+   winget templates and publishing/msix/store-listing.md now point their support address at the site's support
    page (support.html, ru/, uk/), so confirm those addresses answer 200 on the host first.
    Render the release's manifests from the tag - never type the version:
-   ./winget/New-WingetManifests.ps1 -Tag v<version> -OutputDirectory temp/winget/<version> -InstallerSha256 <hash> ..
-   (winget/README.md), copy them to winget-pkgs, validate them, and submit its pull request.
+   ./publishing/winget/New-WingetManifests.ps1 -Tag v<version> -OutputDirectory temp/winget/<version> -InstallerSha256 <hash> ..
+   (publishing/winget/README.md), copy them to winget-pkgs, validate them, and submit its pull request.
    Record the winget pull request in the release ledger:
    ./scripts/Invoke-ReleaseLedger.ps1 -Verb publish -Key winget -Version <version> -State submitted -Ref PR#<number> -Url <pr-url>
-10. Build the unsigned Store package at the tag: ./msix/build-msix.ps1 (no -SelfSign), upload it,
+10. Build the unsigned Store package at the tag: ./publishing/msix/build-msix.ps1 (no -SelfSign), upload it,
     update Store listing text/screenshots, then submit for certification.
     The same submission also updates the Partner Center Properties support URL and support e-mail
-    from the Support and Support email lines of msix/store-listing.md - the package alone does not
+    from the Support and Support email lines of publishing/msix/store-listing.md - the package alone does not
     carry them.
     The upload itself stays manual. The read-only preflight of item 4b has already read the live state;
     msstore submission status 9NBTD5SXB8TB shows it again (a pending submission and the live package).
@@ -130,9 +130,9 @@ try {
     this deploy to be live.
 12. Gather the release: ./scripts/New-ReleaseDossier.ps1  (once release.yml has succeeded, and again after the winget pull
     request merges or the Store certifies). It re-hashes the four assets, builds the unsigned Store package from the tag
-    in a scratch clone (and copies it to msix/dist), renders and validates the winget manifests, copies the verdicts and
+    in a scratch clone (and copies it to publishing/msix/dist), renders and validates the winget manifests, copies the verdicts and
     the What's new texts, reads the winget pull request, the site and the Store submission status, and writes
-    artifacts/release-<version>/README.md with the state of every channel and the steps left by hand. Look there first;
+    dist/release-<version>/README.md with the state of every channel and the steps left by hand. Look there first;
     nothing of a release should have to be searched for.
     Probe and review the release ledger: ./scripts/Invoke-ReleaseLedger.ps1 -Verb probe  and  -Verb show
 

@@ -648,6 +648,9 @@ Medien-Sortierer im Browser
 @@type-windows-sorter
 Medien- und Dateimanager für Windows
 
+@@type-windows-suite
+Windows-App-Katalog und Installer
+
 @@to-top
 Nach oben
 

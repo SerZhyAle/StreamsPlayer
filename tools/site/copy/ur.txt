@@ -648,6 +648,9 @@ Windows ٹرے لانچر
 @@type-windows-sorter
 Windows میڈیا اور فائل مینیجر
 
+@@type-windows-suite
+Windows ایپ کیٹلاگ اور انسٹالر
+
 @@to-top
 اوپر واپس
 

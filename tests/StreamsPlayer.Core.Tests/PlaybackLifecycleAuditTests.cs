@@ -118,4 +118,27 @@ public sealed class PlaybackLifecycleAuditTests
         Assert.Contains("lock (_commandWatchesGate)", settleMasked, StringComparison.Ordinal);
         Assert.Contains("watch.Settled.TrySetResult(settlement);", settleMasked, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void STRWIN_0404_PlayerWindowPaintsStaticVideoHostBlackOnCtlColorStatic()
+    {
+        var geometry = AppSource("PlayerWindow.Geometry.cs");
+        Assert.Contains("private const int WmCtlColorStatic = 0x0138;", geometry.Masked, StringComparison.Ordinal);
+        Assert.Contains("private const int BlackBrush = 4;", geometry.Masked, StringComparison.Ordinal);
+
+        var (initMasked, _) = Body(geometry, @"protected\s+override\s+void\s+OnSourceInitialized\s*\(");
+        var addHookAt = initMasked.IndexOf("source.AddHook(StaticHostBackgroundHook);", StringComparison.Ordinal);
+        var memoryGuardAt = initMasked.IndexOf("if (!_placedFromMemory)", StringComparison.Ordinal);
+        Assert.True(addHookAt >= 0, "OnSourceInitialized must attach StaticHostBackgroundHook.");
+        Assert.True(memoryGuardAt > addHookAt, "StaticHostBackgroundHook must attach before the _placedFromMemory early return.");
+
+        var (closedMasked, _) = Body(geometry, @"protected\s+override\s+void\s+OnClosed\s*\(");
+        Assert.Contains("source.RemoveHook(StaticHostBackgroundHook);", closedMasked, StringComparison.Ordinal);
+
+        var (hookMasked, _) = Body(geometry, @"private\s+static\s+IntPtr\s+StaticHostBackgroundHook\s*\(");
+        Assert.Contains("message == WmCtlColorStatic", hookMasked, StringComparison.Ordinal);
+        Assert.Contains("GetStockObject(BlackBrush)", hookMasked, StringComparison.Ordinal);
+        Assert.Contains("SetBkColor(wParam, 0)", hookMasked, StringComparison.Ordinal);
+        Assert.Contains("handled = true;", hookMasked, StringComparison.Ordinal);
+    }
 }

@@ -1,6 +1,6 @@
 {
   "about": "SP-0113. This product's map to the portfolio icon vocabulary (ICON-SET, ICON-RENDER, ICON-EXTERNAL, consumer). Every glyph the application, its READMEs and its site draw is listed here once: a vocabulary meaning, a meaning asked for by proposal and pending, product chrome or illustration, or an external picture. Glyphs.xaml is generated from this file and assets/glyphs/ by tools/Sync-IconGlyphs.ps1; IconographyConformanceTests hold the three against each other.",
-  "contracts": { "ICON-SET": "0.47", "ICON-RENDER": "0.28", "ICON-EXTERNAL": "0.12" },
+  "contracts": { "ICON-SET": "0.51", "ICON-RENDER": "0.29", "ICON-EXTERNAL": "0.12" },
   "meanings": [
     { "id": "view.list", "name": "List view", "surfaces": [ "style:ListGlyphButton", "style:SegmentedListButton" ] },
     { "id": "view.grid", "name": "Grid view", "surfaces": [ "style:GridGlyphButton", "style:SegmentedGridButton", "KitSettingsShell page Library" ] },

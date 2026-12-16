@@ -481,7 +481,7 @@ Run the release-style local check - a Release build, the whole test suite and ev
 Run the live-bank harness:
 
 ```powershell
-dotnet run --project tools/StreamsPlayer.CatalogHarness -- artifacts/favicon-sample.png
+dotnet run --project tools/StreamsPlayer.CatalogHarness -- dist/favicon-sample.png
 ```
 
 `build.ps1` is a local Windows-app build flow: it creates a self-contained EXE

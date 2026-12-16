@@ -157,7 +157,7 @@
     {
       "id": "CAP-PLAYLIST-SHARE-CLIPBOARD",
       "name": "Extended M3U8 playlist import/export and share/clipboard actions",
-      "file": "docs/contracts/README.md",
+      "file": "dev/contracts/README.md",
       "section": "| File | Contract ID |",
       "anchor": "| [USER-PLAYLIST.md](USER-PLAYLIST.md) | `USER-PLAYLIST` | User Stream Playlists & Extended M3U8 Interchange |",
       "scenes": ["B7", "C6", "D2", "E6"],
@@ -166,7 +166,7 @@
     {
       "id": "CAP-SINGLE-INSTANCE-ACTIVATION",
       "name": "Deep-link URI handling and single-instance launch",
-      "file": "docs/contracts/README.md",
+      "file": "dev/contracts/README.md",
       "section": "| File | Contract ID |",
       "anchor": "| [APP-ACTIVATION.md](APP-ACTIVATION.md) | `APP-ACTIVATION` | Deep-Link URI Handling & Single-Instance Launch |",
       "scenes": ["A3"],
@@ -175,7 +175,7 @@
     {
       "id": "CAP-ABOUT-AND-SETTINGS-UI",
       "name": "Settings navigation, UI sizing profile, theme, and About page",
-      "file": "docs/contracts/README.md",
+      "file": "dev/contracts/README.md",
       "section": "| File | Contract ID |",
       "anchor": "| [ABOUT-PAGE.md](ABOUT-PAGE.md) | `ABOUT-PAGE` |",
       "scenes": ["B6", "B11", "C5"],
@@ -204,7 +204,7 @@
       "name": "Existing release parity and playback smoke gates",
       "file": "AGENTS.md",
       "section": "## Fast checks and the release tier",
-      "anchor": "`scripts/check.ps1` (the release-parity gate), `scripts/smoke-playback.ps1` and `msix/build-msix.ps1 -SelfSign`.",
+      "anchor": "`scripts/check.ps1` (the release-parity gate), `scripts/smoke-playback.ps1` and `publishing/msix/build-msix.ps1 -SelfSign`.",
       "scenes": [],
       "naReason": "Existing release gates remain separate and unchanged per What we do NOT do #6 and Quiz decision #4."
     }

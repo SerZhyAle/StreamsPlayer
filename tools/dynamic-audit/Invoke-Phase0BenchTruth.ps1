@@ -9,6 +9,7 @@
     3. Control run noise band measurement (clipboard, sample jitter, ping jitter)
     4. Isolated real-binary profile redirect proof (STREAMSPLAYER_DATA_DIRECTORY -> DATA DIRECTORY | relocated=true,
        zero registry delta, owner %LOCALAPPDATA%\StreamsPlayer witness intact)
+  For stage runs (without full repo), pass -SkipCapabilityManifest and -AppPath pointing to the pushed build.
   Exit codes (CHECK-VERDICT): 0 pass, 1 fail, 2 could not verify.
 #>
 [CmdletBinding()]
@@ -16,6 +17,7 @@ param(
     [string] $AppPath = 'src\StreamsPlayer.App\bin\Release\net10.0-windows10.0.19041.0\win-x64\StreamsPlayer.exe',
     [switch] $Fast,
     [switch] $SkipRealBinary,
+    [switch] $SkipCapabilityManifest,
     [switch] $AllowHeadlessProbe
 )
 
@@ -29,11 +31,13 @@ $swPhase0 = [System.Diagnostics.Stopwatch]::StartNew()
 $phase0Dir = Join-Path $root 'temp\STRWIN-0219\phase0'
 New-Item -ItemType Directory -Path $phase0Dir -Force | Out-Null
 
-# 1. Capability manifest gate.
-& (Join-Path $PSScriptRoot 'Test-CapabilityManifest.ps1')
-if ($LASTEXITCODE -ne 0) {
-    Write-Host "dynamic-audit-phase0: COULD NOT VERIFY (capability manifest exited $LASTEXITCODE)"
-    exit 2
+# 1. Capability manifest gate (skipped when running pushed subset on stage machine).
+if (-not $SkipCapabilityManifest) {
+    & (Join-Path $PSScriptRoot 'Test-CapabilityManifest.ps1')
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "dynamic-audit-phase0: COULD NOT VERIFY (capability manifest exited $LASTEXITCODE)"
+        exit 2
+    }
 }
 
 # 2. Bench self-test gate.
@@ -104,8 +108,10 @@ $f.Add_Shown({ [System.IO.File]::WriteAllText($ReadyFile, "$PID"); $t.Start() })
 
 $ctrlProc = $null
 $pingResult = $null
+$pwshExe = (Get-Process -Id $PID).Path
+if (-not $pwshExe) { $pwshExe = 'pwsh' }
 try {
-    $ctrlProc = Start-Process -FilePath 'pwsh' -ArgumentList @(
+    $ctrlProc = Start-Process -FilePath $pwshExe -ArgumentList @(
         '-NoProfile', '-STA', '-File', $ctrlWinScript,
         '-ReadyFile', $ctrlReady, '-QuitFile', $ctrlQuit
     ) -WindowStyle Normal -PassThru
@@ -149,6 +155,9 @@ $controlBand | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $controlBandPa
 $redirectReport = $null
 if (-not $SkipRealBinary) {
     $resolvedExe = if ([System.IO.Path]::IsPathRooted($AppPath)) { $AppPath } else { Join-Path $root $AppPath }
+    if (Test-Path -LiteralPath $resolvedExe -PathType Container) {
+        $resolvedExe = Join-Path $resolvedExe 'StreamsPlayer.exe'
+    }
     if (-not (Test-Path -LiteralPath $resolvedExe -PathType Leaf)) {
         Write-Host "dynamic-audit-phase0: COULD NOT VERIFY (binary not found: $resolvedExe)"
         exit 2
@@ -156,8 +165,11 @@ if (-not $SkipRealBinary) {
 
     $exeItem = Get-Item -LiteralPath $resolvedExe
     $vi = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($resolvedExe)
-    $newestSrc = Get-ChildItem -LiteralPath (Join-Path $root 'src') -Recurse -File -Filter '*.cs' |
-        Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
+    $srcDir = Join-Path $root 'src'
+    $newestSrc = if (Test-Path -LiteralPath $srcDir -PathType Container) {
+        Get-ChildItem -LiteralPath $srcDir -Recurse -File -Filter '*.cs' |
+            Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
+    } else { $null }
     $binaryStaleAgainstSrc = ($null -ne $newestSrc -and $newestSrc.LastWriteTimeUtc -gt $exeItem.LastWriteTimeUtc)
 
     $ctx = New-AuditRunContext -RepoRoot $root -RunId 'phase0-redirect' -TargetKind 'portable'

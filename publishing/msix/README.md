@@ -14,11 +14,11 @@ It requires the Windows SDK tools `makeappx.exe` and (for `-SelfSign`)
 
 The product is reserved in Partner Center. These values are permanent for this
 product and must be supplied on every update. They are pinned in one machine-readable
-file, `msix/identity.json` (`IdentityName`, `Publisher`, `PublisherDisplayName`, `StoreId`,
+file, `publishing/msix/identity.json` (`IdentityName`, `Publisher`, `PublisherDisplayName`, `StoreId`,
 `PackageFamilyName`, `IarcRatingId`), which `build-msix.ps1` reads through `MsixIdentity.ps1`, so a
-plain `./msix/build-msix.ps1` produces a correctly-identified Store package. A run that finds no
+plain `./publishing/msix/build-msix.ps1` produces a correctly-identified Store package. A run that finds no
 `identity.json` stops before it builds. The file holds no account identifier and no credential.
-`msix/Test-MsixIdentity.ps1` (fast, in `scripts/check-fast.ps1`) proves the file agrees with the table below and
+`publishing/msix/Test-MsixIdentity.ps1` (fast, in `scripts/check-fast.ps1`) proves the file agrees with the table below and
 with the read-back's own constants. The release flow's read-only Store preflight
 (`scripts/Invoke-StorePreflight.ps1`, release checklist item 4b) reads the Store ID from the same file and stops
 before it talks to the Store when the file or its `StoreId` is missing.
@@ -37,7 +37,7 @@ before it talks to the Store when the file or its `StoreId` is missing.
 A one-off package under another identity needs `-TestIdentity` together with the three values (they override the file's values for that run); the read-back then judges against them, and the package is reported as not Store-valid:
 
 ```powershell
-.\msix\build-msix.ps1 -TestIdentity `
+.\publishing\msix\build-msix.ps1 -TestIdentity `
   -IdentityName 'Test.StreamsPlayer' `
   -Publisher 'CN=Test' `
   -PublisherDisplayName 'Test'
@@ -58,12 +58,12 @@ application and shown in Settings.
 
 The Store package must remain unsigned because Microsoft signs it during
 certification. For local sideload testing only, use
-`./msix/build-msix.ps1 -SelfSign`, trust the generated certificate, then install
+`./publishing/msix/build-msix.ps1 -SelfSign`, trust the generated certificate, then install
 the generated package. Never upload a self-signed test package to Partner Center.
 
 ## The package is checked, not trusted
 
-Every build ends in `msix/Assert-MsixPackage.ps1` (SP-0190, `WINDOWS-STORE` rules 1-4), which reads the *packed*
+Every build ends in `publishing/msix/Assert-MsixPackage.ps1` (SP-0190, `WINDOWS-STORE` rules 1-4), which reads the *packed*
 archive - not the values that were substituted into the manifest - and prints one `msix-package: PASS|FAIL <assertion>`
 line each for: the output name, the archive, `AppxManifest.xml`, Identity `Name` and `Publisher`,
 `PublisherDisplayName`, the version (equal to the tag's remap, four parts, revision 0, no leading zeros, parts at
@@ -76,20 +76,20 @@ The two builds write different files, so neither can overwrite or pass for the o
 
 | Build | Output | Signature |
 | --- | --- | --- |
-| `./msix/build-msix.ps1` | `dist/StreamsPlayer-<version>-windows-x64.msix` | none - this is the upload |
-| `./msix/build-msix.ps1 -SelfSign` | `dist/StreamsPlayer-<version>-windows-x64-selfsigned.msix` | self-signed - local test only |
+| `./publishing/msix/build-msix.ps1` | `dist/StreamsPlayer-<version>-windows-x64.msix` | none - this is the upload |
+| `./publishing/msix/build-msix.ps1 -SelfSign` | `dist/StreamsPlayer-<version>-windows-x64-selfsigned.msix` | self-signed - local test only |
 
 To run the read-back alone on a package already built:
 
 ```powershell
-pwsh -NoProfile -File ./msix/Assert-MsixPackage.ps1 -PackagePath <file.msix> -ExpectedVersion 26.1003.30.0
+pwsh -NoProfile -File ./publishing/msix/Assert-MsixPackage.ps1 -PackagePath <file.msix> -ExpectedVersion 26.1003.30.0
 ```
 
-`msix/Test-AssertMsixPackage.ps1` pins every refusal on throwaway archives (no Windows SDK needed) and runs inside
+`publishing/msix/Test-AssertMsixPackage.ps1` pins every refusal on throwaway archives (no Windows SDK needed) and runs inside
 `scripts/check.ps1` as `msix-gate`.
 
 The build script refuses a dirty tree and a HEAD off a tag, so it is the last place a manifest schema error could be
-found, not the first. `msix/Test-AppxManifest.ps1` (SP-0238) closes that gap from any tree state: it fills the template,
+found, not the first. `publishing/msix/Test-AppxManifest.ps1` (SP-0238) closes that gap from any tree state: it fills the template,
 stages it with a placeholder executable and the product logos, and runs the Windows SDK's own `makeappx pack` over it,
 then repeats the pack with an attribute no schema defines to prove the gate refuses one. It runs inside
 `scripts/check.ps1` as `msix-manifest` and answers `COULD NOT VERIFY` (exit 2) when the SDK is not installed.
@@ -104,7 +104,7 @@ copies whole, and `scripts/Assert-ConsoleCompanion.ps1` judges that folder befor
 **The Store package does not declare it.** The template holds the companion's `Application` (`StreamsPlayerCli`, hidden
 from the Start list with `AppListEntry="none"`) and its execution alias between the lines `<!-- companion:begin -->` and
 `<!-- companion:end -->`, and `build-msix.ps1` leaves that block out unless it runs with `-Companion`
-(`msix/MsixManifest.ps1` does the fill for the build and for the gate alike). Partner Center treats a hidden second
+(`publishing/msix/MsixManifest.ps1` does the fill for the build and for the gate alike). Partner Center treats a hidden second
 `Application` as a headless app and refuses the package from an account without the `HeadlessAppBypass` waiver: it
 rejected the package of 26.1117.1838 with "specifies a headless app. You don't have permission to create a headless
 app", and the 26.1117.1838 Store submission went out without the block. The waiver was requested on 2026-11-17 (support
@@ -114,7 +114,7 @@ account; it adds the second `Application` and the alias `StreamsPlayerCli.exe`, 
 `Application` cannot carry the companion's alias instead: the schema allows one `windows.appExecutionAlias` extension per
 `Application`, and `makeappx` refuses a second one ("must only be declared once").
 
-`msix/Test-AppxManifest.ps1` packs both manifests: the default one must declare one `Application`, none hidden from the
+`publishing/msix/Test-AppxManifest.ps1` packs both manifests: the default one must declare one `Application`, none hidden from the
 Start list, and no alias `StreamsPlayerCli.exe`; the `-Companion` one must declare two, each alias once, for the
 executable of the same name.
 

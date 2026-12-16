@@ -46,6 +46,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $repository = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+. (Join-Path $repository 'scripts/FileDoCli.ps1')
 $mapPath = Join-Path $repository 'src/StreamsPlayer.App/Glyphs.map.json'
 $assets = Join-Path $repository 'assets/glyphs'
 $xamlPath = Join-Path $repository 'src/StreamsPlayer.App/Glyphs.xaml'
@@ -58,8 +59,10 @@ $utf8 = New-Object System.Text.UTF8Encoding($false)
 $map = Get-Content -LiteralPath $mapPath -Raw -Encoding utf8 | ConvertFrom-Json
 $drift = [System.Collections.Generic.List[string]]::new()
 
-function Get-Sha256([string] $Path) {
-    return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash
+$assetHashes = Get-FileDoDirSha256Map -Path $assets -Upper
+function Get-Sha256([string] $Path, [hashtable] $Cache = $null, [string] $RelKey = '') {
+    if ($Cache -and $RelKey -and $Cache.ContainsKey($RelKey)) { return $Cache[$RelKey] }
+    return (Get-FileDoSha256 -Path $Path -Upper)
 }
 
 function Test-SiteOnly($Meaning) {
@@ -93,14 +96,17 @@ if (-not $Offline) {
         }
     }
 
+    $catalogGlyphHashes = Get-FileDoDirSha256Map -Path $catalogGlyphs -Upper
     foreach ($meaning in $map.meanings) {
-        $source = Join-Path $catalogGlyphs "$($meaning.id).svg"
+        $fileName = "$($meaning.id).svg"
+        $source = Join-Path $catalogGlyphs $fileName
         if (-not (Test-Path -LiteralPath $source)) { throw "The catalog has no glyph for $($meaning.id)." }
-        $target = Join-Path $assets "$($meaning.id).svg"
-        $same = (Test-Path -LiteralPath $target) -and ((Get-Sha256 $source) -eq (Get-Sha256 $target))
+        $target = Join-Path $assets $fileName
+        $same = (Test-Path -LiteralPath $target) -and ((Get-Sha256 $source $catalogGlyphHashes $fileName) -eq (Get-Sha256 $target $assetHashes $fileName))
         if ($same) { continue }
-        if ($Check) { $drift.Add("assets/glyphs/$($meaning.id).svg differs from the catalog"); continue }
-        Copy-Item -LiteralPath $source -Destination $target -Force
+        if ($Check) { $drift.Add("assets/glyphs/$fileName differs from the catalog"); continue }
+        Copy-FileDoItem -Source $source -Destination $target -Replace -Permanent
+        $assetHashes[$fileName] = Get-Sha256 $source $catalogGlyphHashes $fileName
         Write-Host "imported $($meaning.id)" -ForegroundColor Cyan
     }
 }
@@ -233,7 +239,8 @@ $provenance.Add('# Vendored ICON-SET glyphs - copies of Contracts/iconography/gl
 $provenance.Add('# Written by tools/Sync-IconGlyphs.ps1; own/, pending/ and private/ are this product''s drawings and are not listed.')
 $provenance.Add(('# ICON-SET {0}, ICON-RENDER {1}, ICON-EXTERNAL {2}' -f $map.contracts.'ICON-SET', $map.contracts.'ICON-RENDER', $map.contracts.'ICON-EXTERNAL'))
 foreach ($meaning in $map.meanings | Sort-Object id) {
-    $provenance.Add(('{0}.svg  {1}' -f $meaning.id, (Get-Sha256 (Join-Path $assets "$($meaning.id).svg"))))
+    $fileName = "$($meaning.id).svg"
+    $provenance.Add(('{0}  {1}' -f $fileName, (Get-Sha256 (Join-Path $assets $fileName) $assetHashes $fileName)))
 }
 $provenanceText = ($provenance -join "`n") + "`n"
 
@@ -255,7 +262,7 @@ foreach ($name in $readmeFiles.Keys) { Save-Derived -Path (Join-Path $readmeGlyp
 $expected = @($readmeFiles.Keys)
 if (Test-Path -LiteralPath $readmeGlyphs) {
     foreach ($stray in Get-ChildItem -LiteralPath $readmeGlyphs -Filter *.svg | Where-Object { $expected -notcontains $_.Name }) {
-        if ($Check) { $drift.Add("docs/assets/glyphs/$($stray.Name) is not in the map") } else { Remove-Item -LiteralPath $stray.FullName }
+        if ($Check) { $drift.Add("docs/assets/glyphs/$($stray.Name) is not in the map") } else { Remove-FileDoItem -Path $stray.FullName -Permanent }
     }
 }
 
