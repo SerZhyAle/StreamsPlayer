@@ -13,12 +13,18 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+$fileDoHelper = Join-Path $root 'scripts\FileDoCli.ps1'
+if (Test-Path -LiteralPath $fileDoHelper -PathType Leaf) { . $fileDoHelper }
 Import-Module (Join-Path $PSScriptRoot 'DynamicAuditBench.psm1') -Force
 
 $swTotal = [System.Diagnostics.Stopwatch]::StartNew()
 $selftestDir = Join-Path $root 'temp\STRWIN-0219\selftest'
 if (Test-Path -LiteralPath $selftestDir) {
-    Remove-Item -LiteralPath $selftestDir -Recurse -Force -ErrorAction SilentlyContinue
+    if (Get-Command Remove-FileDoItem -ErrorAction SilentlyContinue) {
+        Remove-FileDoItem -Path $selftestDir -Permanent -IgnoreErrors
+    } else {
+        Remove-Item -LiteralPath $selftestDir -Recurse -Force -ErrorAction SilentlyContinue
+    }
 }
 New-Item -ItemType Directory -Path $selftestDir -Force | Out-Null
 
@@ -134,7 +140,13 @@ $checkStates = [ordered]@{
 
 function Send-StubCommand {
     param([string] $Command, [string] $ExpectedPrefix, [int] $TimeoutMs = 2000)
-    if (Test-Path -LiteralPath $ackFile) { Remove-Item -LiteralPath $ackFile -Force -ErrorAction SilentlyContinue }
+    if (Test-Path -LiteralPath $ackFile) {
+        if (Get-Command Remove-FileDoItem -ErrorAction SilentlyContinue) {
+            Remove-FileDoItem -Path $ackFile -Permanent -IgnoreErrors
+        } else {
+            Remove-Item -LiteralPath $ackFile -Force -ErrorAction SilentlyContinue
+        }
+    }
     [System.IO.File]::WriteAllText($cmdFile, $Command)
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
     while ($sw.ElapsedMilliseconds -lt $TimeoutMs) {
@@ -161,7 +173,11 @@ try {
     }
 
     # Start stub WinForms target process.
-    $pwshExe = (Get-Process -Id $PID).Path
+    $pwshExe = if (Get-Command Get-FileDoProcessPath -ErrorAction SilentlyContinue) {
+        Get-FileDoProcessPath -ProcessId $PID
+    } else {
+        (Get-Process -Id $PID).Path
+    }
     if (-not $pwshExe) { $pwshExe = 'pwsh' }
     $stubProc = Start-Process -FilePath $pwshExe -ArgumentList @(
         '-NoProfile', '-STA', '-File', $stubScriptPath,
@@ -289,7 +305,11 @@ finally {
         } catch { }
     }
     if (Test-Path -LiteralPath $selftestDir) {
-        Remove-Item -LiteralPath $selftestDir -Recurse -Force -ErrorAction SilentlyContinue
+        if (Get-Command Remove-FileDoItem -ErrorAction SilentlyContinue) {
+            Remove-FileDoItem -Path $selftestDir -Permanent -IgnoreErrors
+        } else {
+            Remove-Item -LiteralPath $selftestDir -Recurse -Force -ErrorAction SilentlyContinue
+        }
     }
     $swTotal.Stop()
 }

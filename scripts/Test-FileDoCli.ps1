@@ -78,9 +78,12 @@ try {
     if ($null -ne $cli) {
         $liveTested = $true
         Check 'Resolve-FileDoCli returns existing executable' (Test-Path -LiteralPath $cli.Exe -PathType Leaf)
-        foreach ($op in @('hash', 'copy', 'move', 'delete', 'backup', 'query processes', 'wait', 'text-info', 'replace-text')) {
+        foreach ($op in @('hash', 'copy', 'move', 'delete', 'backup', 'mirror', 'archive list', 'archive extract', 'list', 'query processes', 'wait', 'text-info', 'replace-text')) {
             Check "Capability '$op' discovered" (Test-FileDoCliOperation $op)
         }
+        Check "Option 'backup'/'--include-root' discovered" (Test-FileDoCliOption -Operation 'backup' -Option '--include-root')
+        Check "Option 'list'/'--dirs' discovered" (Test-FileDoCliOption -Operation 'list' -Option '--dirs')
+        Check "Option 'move'/'--no-undo' discovered" (Test-FileDoCliOption -Operation 'move' -Option '--no-undo')
 
         $gotLower = Get-FileDoSha256 -Path $f1
         $gotUpper = Get-FileDoSha256 -Path $f1 -Upper
@@ -135,6 +138,38 @@ try {
         $zr.Dispose()
         Check 'New-FileDoZip -IncludeRoot prefixes src/' (@($rootEntries | Where-Object { $_ -like 'src/*' }).Count -ge 2) ($rootEntries -join ', ')
 
+        $listed = @(Get-FileDoZipEntry -Path $rootZip)
+        Check 'Get-FileDoZipEntry lists src/nested/beta.txt' (@($listed | Where-Object { $_.Name -eq 'src/nested/beta.txt' }).Count -eq 1)
+        $entryText = Get-FileDoZipEntryText -Path $rootZip -Entry 'src/nested/beta.txt' -Listed $listed
+        Check 'Get-FileDoZipEntryText reads entry' ($entryText -eq "beta-content`n")
+        Check 'Get-FileDoZipEntryText missing returns null' ($null -eq (Get-FileDoZipEntryText -Path $rootZip -Entry 'no-such.txt' -Listed $listed))
+        $extTarget = Join-Path $scratch 'ext\beta.txt'
+        Check 'Expand-FileDoZipEntry extracts entry' (Expand-FileDoZipEntry -Path $rootZip -Entry 'src/nested/beta.txt' -Destination $extTarget -Replace -Listed $listed)
+        Check 'Expand-FileDoZipEntry content matches' ([IO.File]::ReadAllText($extTarget) -eq "beta-content`n")
+        Check 'Expand-FileDoZipEntry missing returns false' (-not (Expand-FileDoZipEntry -Path $rootZip -Entry 'no-such.txt' -Destination $extTarget -Replace -Listed $listed))
+
+        $msixZip = Join-Path $scratch 'pkg.msix'
+        [IO.Compression.ZipFile]::CreateFromDirectory($srcDir, $msixZip)
+        Check 'Get-FileDoZipEntryText reads .msix entry' ((Get-FileDoZipEntryText -Path $msixZip -Entry 'nested/beta.txt') -eq "beta-content`n")
+        $badZip = Join-Path $scratch 'corrupt.msix'
+        [IO.File]::WriteAllText($badZip, 'not-a-zip', [Text.UTF8Encoding]::new($false))
+        $badThrew = $false
+        try { $null = Get-FileDoZipEntry -Path $badZip } catch { $badThrew = $true }
+        Check 'Get-FileDoZipEntry throws on corrupt archive' $badThrew
+
+        $mirrorDst = Join-Path $scratch 'mirror-dst'
+        [void][IO.Directory]::CreateDirectory($mirrorDst)
+        [IO.File]::WriteAllText((Join-Path $mirrorDst 'stale.txt'), 'stale', [Text.UTF8Encoding]::new($false))
+        Sync-FileDoMirror -Source $srcDir -Destination $mirrorDst -Permanent
+        Check 'Sync-FileDoMirror copies nested and prunes stale' ((Test-Path -LiteralPath (Join-Path $mirrorDst 'nested\beta.txt') -PathType Leaf) -and -not (Test-Path -LiteralPath (Join-Path $mirrorDst 'stale.txt')))
+
+        $dirTree = Join-Path $scratch 'dirs-root'
+        [void][IO.Directory]::CreateDirectory((Join-Path $dirTree 'child-a\grandchild'))
+        [void][IO.Directory]::CreateDirectory((Join-Path $dirTree 'child-b'))
+        [IO.File]::WriteAllText((Join-Path $dirTree 'root.txt'), 'x', [Text.UTF8Encoding]::new($false))
+        $subs = @(Get-FileDoSubdirectories -Path $dirTree | ForEach-Object { $_.Name } | Sort-Object)
+        Check 'Get-FileDoSubdirectories returns direct dirs only' (($subs -join ',') -eq 'child-a,child-b') ($subs -join ',')
+
         $ti = Get-FileDoTextInfo -Path $f2
         Check 'Get-FileDoTextInfo returns data' ($null -ne $ti)
         $null = Invoke-FileDoReplaceText -Path @($f2) -OldFile $oldTxt -NewFile $newTxt -Expect '1' -DryRun
@@ -144,7 +179,10 @@ try {
 
         $procProbe = Invoke-FileDoJson -Operation 'query processes' -Arguments @('query', 'processes', '--name', 'pwsh.exe')
         Check 'Invoke-FileDoJson query processes clean' ($procProbe.Ok -and -not $procProbe.Friction -and @($procProbe.Json.data.processes).Count -gt 0)
-        Check 'Get-FileDoProcesses detects pwsh' (@(Get-FileDoProcesses -Name 'pwsh').Count -gt 0)
+        $pwshList = @(Get-FileDoProcesses -Name 'pwsh')
+        Check 'Get-FileDoProcesses detects pwsh with path' ($pwshList.Count -gt 0 -and -not [string]::IsNullOrWhiteSpace([string]$pwshList[0].path))
+        $selfPath = Get-FileDoProcessPath -ProcessId $PID
+        Check 'Get-FileDoProcessPath returns existing exe' (-not [string]::IsNullOrWhiteSpace($selfPath) -and (Test-Path -LiteralPath $selfPath -PathType Leaf))
         Check 'Test-FileDoProcessRunning detects pwsh' (Test-FileDoProcessRunning -Name 'pwsh')
         Check 'Test-FileDoProcessRunning absent exe is false' (-not (Test-FileDoProcessRunning -Name 'definitely-not-running-0413.exe'))
         Check 'Wait-FileDoPath --exists on file' (Wait-FileDoPath -Path $f1 -Condition exists -Timeout '2s')
@@ -185,11 +223,31 @@ try {
     $fbZip = Join-Path $scratch 'fb.zip'
     New-FileDoZip -Source $srcDir -Destination $fbZip -IncludeRoot
     Check 'Fallback New-FileDoZip creates zip' (Test-Path -LiteralPath $fbZip -PathType Leaf)
+    $fbListed = @(Get-FileDoZipEntry -Path $fbZip)
+    Check 'Fallback Get-FileDoZipEntry lists src/alpha.txt' (@($fbListed | Where-Object { $_.Name -eq 'src/alpha.txt' }).Count -eq 1)
+    Check 'Fallback Get-FileDoZipEntryText reads entry' ((Get-FileDoZipEntryText -Path $fbZip -Entry 'src/nested/beta.txt' -Listed $fbListed) -eq "beta-updated`n")
+    $fbExt = Join-Path $scratch 'fb-ext\beta.txt'
+    Check 'Fallback Expand-FileDoZipEntry extracts entry' (Expand-FileDoZipEntry -Path $fbZip -Entry 'src/nested/beta.txt' -Destination $fbExt -Replace -Listed $fbListed)
+    $fbMirror = Join-Path $scratch 'fb-mirror'
+    [void][IO.Directory]::CreateDirectory($fbMirror)
+    [IO.File]::WriteAllText((Join-Path $fbMirror 'stale.txt'), 'stale', [Text.UTF8Encoding]::new($false))
+    Sync-FileDoMirror -Source $srcDir -Destination $fbMirror -Permanent
+    Check 'Fallback Sync-FileDoMirror mirrors and prunes' ((Test-Path -LiteralPath (Join-Path $fbMirror 'nested\beta.txt') -PathType Leaf) -and -not (Test-Path -LiteralPath (Join-Path $fbMirror 'stale.txt')))
+    $dirTree = Join-Path $scratch 'dirs-root'
+    if (-not $liveTested) {
+        [void][IO.Directory]::CreateDirectory((Join-Path $dirTree 'child-a\grandchild'))
+        [void][IO.Directory]::CreateDirectory((Join-Path $dirTree 'child-b'))
+    }
+    $fbSubs = @(Get-FileDoSubdirectories -Path $dirTree | ForEach-Object { $_.Name } | Sort-Object)
+    Check 'Fallback Get-FileDoSubdirectories returns direct dirs' (($fbSubs -join ',') -eq 'child-a,child-b')
+    $fbProcs = @(Get-FileDoProcesses -Name 'pwsh')
+    Check 'Fallback Get-FileDoProcesses detects pwsh with path' ($fbProcs.Count -gt 0 -and -not [string]::IsNullOrWhiteSpace([string]$fbProcs[0].path))
+    $fbSelf = Get-FileDoProcessPath -ProcessId $PID
+    Check 'Fallback Get-FileDoProcessPath returns existing exe' (-not [string]::IsNullOrWhiteSpace($fbSelf) -and (Test-Path -LiteralPath $fbSelf -PathType Leaf))
     $fbTi = Get-FileDoTextInfo -Path $f2
     Check 'Fallback Get-FileDoTextInfo returns files' (@($fbTi.files).Count -eq 1)
     $null = Invoke-FileDoReplaceText -Path @($f2) -OldFile $newTxt -NewFile $oldTxt -Expect '1'
     Check 'Fallback Invoke-FileDoReplaceText restores file' ([IO.File]::ReadAllText($f2) -eq "beta-content`n")
-    Check 'Fallback Get-FileDoProcesses detects pwsh' (@(Get-FileDoProcesses -Name 'pwsh').Count -gt 0)
     Check 'Fallback Test-FileDoProcessRunning detects pwsh' (Test-FileDoProcessRunning -Name 'pwsh')
     Check 'Fallback Wait-FileDoPath exists on file' (Wait-FileDoPath -Path $f1 -Condition exists -Timeout '1s')
     Remove-FileDoItem -Path $fbMove -Permanent

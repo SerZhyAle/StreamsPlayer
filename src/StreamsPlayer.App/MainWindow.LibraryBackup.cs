@@ -3,6 +3,7 @@ using System.Windows;
 using Microsoft.Win32;
 using StreamsPlayer.Core;
 using Sza.UiKit.Model;
+using Sza.UiKit.Shell;
 
 namespace StreamsPlayer.App;
 

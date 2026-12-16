@@ -28,6 +28,10 @@
       release-scripts  scripts/Test-CheckPlacement.ps1                       0.56     direct call, mean of 3, 2026-11-23 (STRWIN-0239 P6)
       release-scripts  scripts/Test-UiKitConsumption.ps1                     0.88     direct call, mean of 3, 2026-12-11 (STRWIN-0353)
       release-scripts  scripts/Test-FileDoCli.ps1                            2.90     direct call, mean of 3, 2026-12-15 (STRWIN-0413)
+      release-scripts  scripts/Test-NightlyCheck.ps1                         1.47     direct call, mean of 3, 2026-12-16 (STRWIN-0421)
+      release-scripts  scripts/Test-ReleaseGate.ps1                          3.44     direct call, mean of 3, 2026-12-16 (STRWIN-0423)
+      release-scripts  tools/stage-walk/Test-StageWalk.ps1                   2.21     direct call, mean of 3, 2026-12-16 (STRWIN-0424)
+      release-scripts  scripts/Test-ReleaseTiming.ps1                        3.09     direct call, mean of 3, 2026-12-17 (STRWIN-0426)
       snapshot         tools/build-catalog-snapshot.ps1 -Check -Offline       1.28     direct call, 2026-10-30
 
     Whole calls, wall time around the script. 2026-11-23 (STRWIN-0239 P6, placement-registry added as the 17th
@@ -88,6 +92,10 @@ $checks = @(
     [pscustomobject]@{ Area = 'release-scripts'; Name = 'placement-registry'; File = 'scripts/Test-CheckPlacement.ps1'; Arguments = @() }
     [pscustomobject]@{ Area = 'release-scripts'; Name = 'uikit-consumption'; File = 'scripts/Test-UiKitConsumption.ps1'; Arguments = @() }
     [pscustomobject]@{ Area = 'release-scripts'; Name = 'filedo-cli-test'; File = 'scripts/Test-FileDoCli.ps1'; Arguments = @() }
+    [pscustomobject]@{ Area = 'release-scripts'; Name = 'nightly-check-test'; File = 'scripts/Test-NightlyCheck.ps1'; Arguments = @() }
+    [pscustomobject]@{ Area = 'release-scripts'; Name = 'release-gate-test'; File = 'scripts/Test-ReleaseGate.ps1'; Arguments = @() }
+    [pscustomobject]@{ Area = 'release-scripts'; Name = 'stage-walk-test'; File = 'tools/stage-walk/Test-StageWalk.ps1'; Arguments = @() }
+    [pscustomobject]@{ Area = 'release-scripts'; Name = 'release-timing-test'; File = 'scripts/Test-ReleaseTiming.ps1'; Arguments = @() }
     # NeedsBuiltCore: the snapshot ceilings are read from the built StreamsPlayer.Core.dll (SP-0133), and the fast tier
     # builds nothing - push CI has no build at all. Without a build the check is skipped by name on the verdict line
     # (release.yml runs the same check after its own build); a checkout that was built still runs it.

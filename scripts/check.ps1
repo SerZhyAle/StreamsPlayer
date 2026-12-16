@@ -76,7 +76,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
-$pwsh = (Get-Process -Id $PID).Path
+. (Join-Path $PSScriptRoot 'FileDoCli.ps1')
+$pwsh = Get-FileDoProcessPath -ProcessId $PID
 Push-Location $root
 try {
     $results = [ordered]@{}

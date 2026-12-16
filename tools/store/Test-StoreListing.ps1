@@ -125,6 +125,77 @@ $result = Invoke-Builder @('-Export', $lfExport, '-Out', $lfOut, '-FillNothing')
 Check ($result.ExitCode -ne 0 -and $result.Output -match 'a bare line feed in record 2') 'a round trip of an export with a bare LF is refused and names the record'
 Check (-not (Test-Path -LiteralPath $lfOut)) 'a refused round trip writes nothing'
 
+# STRWIN-0425: 13-language ReleaseNotes ("What's new") generation, per-language override, en-us fallback,
+# 1500-char CRLF-normalised limit, missing-language refusal, dialect enforcement, and write-release-notes.ps1 delegation.
+. (Join-Path $PSScriptRoot '..\InterfaceLanguages.ps1')
+$shippedCodes = @((Get-InterfaceLanguages -NoEndonyms).ListingCode)
+Check ($shippedCodes.Count -eq 13) "ReleaseNotes: InterfaceLanguages reports 13 shipped languages (got $($shippedCodes.Count))"
+
+$rnDir = Join-Path $fixture 'release-notes'
+New-Item -ItemType Directory -Force -Path $rnDir | Out-Null
+$rnVersion = '26.1216.1200'
+$extraLang = ($shippedCodes | Where-Object { $_ -notin @('en-us', 'ru', 'uk') } | Select-Object -First 1)
+[System.IO.File]::WriteAllText((Join-Path $rnDir "$rnVersion.en-us.txt"), "English $rnVersion`n- Line two`n", $utf8)
+[System.IO.File]::WriteAllText((Join-Path $rnDir "$rnVersion.ru.txt"), "Russian $rnVersion`n- Second line`n", $utf8)
+[System.IO.File]::WriteAllText((Join-Path $rnDir "$rnVersion.uk.txt"), "Ukrainian $rnVersion`n- Second line`n", $utf8)
+[System.IO.File]::WriteAllText((Join-Path $rnDir "$rnVersion.$extraLang.txt"), "Custom $extraLang $rnVersion`n- Local line`n", $utf8)
+
+$allLangExport = Join-Path $fixture 'all-13-langs.csv'
+$allHeader = (@('"Field","ID","Type (Type)","default"') + ($shippedCodes | ForEach-Object { '"' + $_ + '"' })) -join ','
+$emptyCells = ($shippedCodes | ForEach-Object { '""' }) -join ','
+$staleCells = ($shippedCodes | ForEach-Object { '"Old 26.0101.0000"' }) -join ','
+$allLines = @(
+    $allHeader,
+    ('"Description","1","Text","",' + $emptyCells),
+    ('"ShortDescription","2","Text","",' + $emptyCells),
+    ('"ReleaseNotes","3","Text","",' + $staleCells)
+)
+[System.IO.File]::WriteAllText($allLangExport, ($allLines -join $crlf), $utf8)
+
+$rnOut = Join-Path $fixture 'release-notes-import.csv'
+$result = Invoke-Builder @('-Export', $allLangExport, '-Out', $rnOut, '-ReleaseNotesVersion', $rnVersion, '-ReleaseNotesDirectory', $rnDir, '-ReleaseNotesOnly')
+Check ($result.ExitCode -eq 0) 'ReleaseNotes: 13-language builder run succeeds'
+if (Test-Path -LiteralPath $rnOut) {
+    $rnBytes = [System.IO.File]::ReadAllBytes($rnOut)
+    Check (-not ($rnBytes.Length -ge 3 -and $rnBytes[0] -eq 239 -and $rnBytes[1] -eq 187 -and $rnBytes[2] -eq 191)) 'ReleaseNotes: output has no BOM'
+    $rnText = [System.IO.File]::ReadAllText($rnOut)
+    Check ($null -eq (Get-Refusal $rnText)) 'ReleaseNotes: output passes Assert-ListingCsvDialect'
+    $parsedRn = Import-Csv -LiteralPath $rnOut | Where-Object { $_.Field -eq 'ReleaseNotes' }
+    Check ($parsedRn.'en-us' -eq "English $rnVersion`r`n- Line two") 'ReleaseNotes: en-us cell has CRLF-normalised authored note'
+    Check ($parsedRn.'ru' -eq "Russian $rnVersion`r`n- Second line") 'ReleaseNotes: ru cell has CRLF-normalised authored note'
+    Check ($parsedRn.'uk' -eq "Ukrainian $rnVersion`r`n- Second line") 'ReleaseNotes: uk cell has CRLF-normalised authored note'
+    Check ($parsedRn.$extraLang -eq "Custom $extraLang $rnVersion`r`n- Local line") "ReleaseNotes: $extraLang cell uses its per-language note file"
+    $fallbackCodes = @($shippedCodes | Where-Object { $_ -notin @('en-us', 'ru', 'uk', $extraLang) })
+    $allFallbacksMatch = @($fallbackCodes | Where-Object { $parsedRn.$_ -ne "English $rnVersion`r`n- Line two" }).Count -eq 0
+    Check $allFallbacksMatch "ReleaseNotes: remaining $($fallbackCodes.Count) languages fall back to en-us"
+}
+
+$missingLangExport = Join-Path $fixture 'missing-langs.csv'
+[System.IO.File]::WriteAllText($missingLangExport, ('"Field","ID","Type (Type)","default","en-us"' + $crlf + '"ReleaseNotes","3","Text","",""'), $utf8)
+$missingOut = Join-Path $fixture 'missing-langs-out.csv'
+$result = Invoke-Builder @('-Export', $missingLangExport, '-Out', $missingOut, '-ReleaseNotesVersion', $rnVersion, '-ReleaseNotesDirectory', $rnDir, '-ReleaseNotesOnly')
+Check ($result.ExitCode -ne 0 -and $result.Output -match 'The export has no column for:') 'ReleaseNotes: missing shipped languages are refused'
+Check (-not (Test-Path -LiteralPath $missingOut)) 'ReleaseNotes: missing shipped languages refusal writes nothing'
+
+# 1495 chars with 10 LF newlines = 1505 chars after CRLF normalisation -> must be refused.
+$longRnVersion = '26.1216.1201'
+$longNote = (('a' * 148) + "`n") * 10 + ('b' * 5)
+[System.IO.File]::WriteAllText((Join-Path $rnDir "$longRnVersion.en-us.txt"), $longNote, $utf8)
+[System.IO.File]::WriteAllText((Join-Path $rnDir "$longRnVersion.ru.txt"), 'Short ru', $utf8)
+[System.IO.File]::WriteAllText((Join-Path $rnDir "$longRnVersion.uk.txt"), 'Short uk', $utf8)
+$longOut = Join-Path $fixture 'long-rn-out.csv'
+$result = Invoke-Builder @('-Export', $allLangExport, '-Out', $longOut, '-ReleaseNotesVersion', $longRnVersion, '-ReleaseNotesDirectory', $rnDir, '-ReleaseNotesOnly')
+Check ($result.ExitCode -ne 0 -and $result.Output -match 'en-us: ReleaseNotes is 1505 characters once CRLF-normalised; Partner Center allows 1500') 'ReleaseNotes: 1500-char CRLF-normalised limit is enforced'
+Check (-not (Test-Path -LiteralPath $longOut)) 'ReleaseNotes: 1500-char overflow writes nothing'
+
+$writerScript = Join-Path $PSScriptRoot 'write-release-notes.ps1'
+$writerOut = Join-Path $fixture 'writer-import.csv'
+$writerOutput = & pwsh -NoProfile -File $writerScript -Export $allLangExport -Version $rnVersion -ReleaseNotesDirectory $rnDir -Out $writerOut 2>&1 | Out-String
+Check ($LASTEXITCODE -eq 0) 'write-release-notes.ps1 delegates to builder and succeeds'
+if (Test-Path -LiteralPath $writerOut) {
+    Check ($null -eq (Get-Refusal ([System.IO.File]::ReadAllText($writerOut)))) 'write-release-notes.ps1 output passes Assert-ListingCsvDialect'
+}
+
 if ($failures.Count) { Write-Host "store-listing: FAIL run=$run skipped=0"; exit 1 }
 Write-Host "store-listing: PASS run=$run skipped=0"
 exit 0

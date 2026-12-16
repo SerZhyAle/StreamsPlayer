@@ -57,6 +57,7 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+. (Join-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) 'scripts/FileDoCli.ps1')
 
 # The permanent Partner Center identity for Store ID 9NBTD5SXB8TB (publishing/msix/README.md). Changing Name or Publisher
 # orphans every installed copy.
@@ -148,26 +149,28 @@ try {
     }
     else { Write-Verdict $true 'name' "'$fileName' is the upload name" }
 
+    $entries = @()
+    $archiveOk = $false
     try {
         if (-not (Test-Path -LiteralPath $PackagePath -PathType Leaf)) { throw "no such file: $PackagePath" }
-        $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $PackagePath).Path)
-        Write-Verdict $true 'archive' "$($archive.Entries.Count) entries"
+        $entries = @(Get-FileDoZipEntry -Path $PackagePath)
+        $archiveOk = $true
+        Write-Verdict $true 'archive' "$($entries.Count) entries"
     }
     catch {
         Write-Verdict $false 'archive' "cannot open the packed archive: $($_.Exception.Message)"
-        $archive = $null
+        $archiveOk = $false
     }
 
-    if ($archive) {
-        $entryNames = @($archive.Entries | ForEach-Object { $_.FullName })
+    if ($archiveOk) {
+        $entryNames = @($entries | ForEach-Object { $_.Name })
 
         $manifestXml = $null
-        $manifestEntry = $archive.GetEntry('AppxManifest.xml')
-        if (-not $manifestEntry) { Write-Verdict $false 'manifest' 'no AppxManifest.xml in the packed archive' }
+        $manifestText = Get-FileDoZipEntryText -Path $PackagePath -Entry 'AppxManifest.xml' -Listed $entries
+        if ($null -eq $manifestText) { Write-Verdict $false 'manifest' 'no AppxManifest.xml in the packed archive' }
         else {
             try {
-                $reader = [System.IO.StreamReader]::new($manifestEntry.Open(), [System.Text.Encoding]::UTF8)
-                try { $manifestXml = [xml] $reader.ReadToEnd() } finally { $reader.Dispose() }
+                $manifestXml = [xml] $manifestText
                 Write-Verdict $true 'manifest' 'AppxManifest.xml read from the archive'
             }
             catch {
@@ -214,7 +217,15 @@ try {
         if ($entryNames -ccontains $noticesEntry) { Write-Verdict $true 'notices' "$noticesEntry is a member of the packed archive" }
         else { Write-Verdict $false 'notices' "$noticesEntry is not in the packed archive (WINDOWS-STORE rule 4)" }
 
-        $found = Find-ForbiddenWord $archive
+        # In-memory raw-byte scan across all entries without unpacking ~150 MB of native DLLs to temp disk.
+        $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $PackagePath).Path)
+        try {
+            $found = Find-ForbiddenWord $archive
+        }
+        finally {
+            $archive.Dispose()
+            $archive = $null
+        }
         if ($found) { Write-Verdict $false 'reduced-build' "$found - the Store package is built with -p:StoreBuild=true (REMOTE-CONTROL rule 28)" }
         else { Write-Verdict $true 'reduced-build' "none of $($entryNames.Count) members names the terminal verb or its class" }
     }

@@ -67,6 +67,7 @@ $identity = Read-MsixIdentity -Path (Join-Path $msix 'identity.json')
 foreach ($field in 'IdentityName', 'Publisher', 'PublisherDisplayName') {
     if (-not $PSBoundParameters.ContainsKey($field)) { Set-Variable -Name $field -Value $identity.$field }
 }
+. (Join-Path $root 'scripts/FileDoCli.ps1')
 $stage = Join-Path $msix 'stage'
 $dist = Join-Path $msix 'dist'
 # SP-0133: the package is built from a publish folder of its own, emptied first. It used to publish into the
@@ -80,9 +81,9 @@ function Find-SdkTool([string] $Name) {
     # Get-ChildItem '...\bin\*\x64' -Filter matches nothing (mid-path wildcard + -Filter),
     # so resolve the version directories explicitly, newest first.
     $roots = @("${env:ProgramFiles(x86)}\Windows Kits\10\bin", "$env:ProgramFiles\Windows Kits\10\bin")
-    foreach ($root in $roots) {
-        if (-not (Test-Path $root)) { continue }
-        $tool = Get-ChildItem $root -Directory -ErrorAction SilentlyContinue |
+    foreach ($sdkRoot in $roots) {
+        if (-not (Test-Path $sdkRoot)) { continue }
+        $tool = Get-FileDoSubdirectories -Path $sdkRoot |
             Where-Object { $_.Name -match '^\d+\.\d+' } |
             Sort-Object Name -Descending |
             ForEach-Object { Join-Path $_.FullName "x64\$Name" } |
@@ -130,7 +131,6 @@ $msixVersion = ConvertTo-MsixVersion -Version $appVersion
 $makeappx = Find-SdkTool 'makeappx.exe'
 if ($SelfSign) { $signtool = Find-SdkTool 'signtool.exe' }
 
-. (Join-Path $root 'scripts/FileDoCli.ps1')
 if (Test-Path -LiteralPath $publish) { Remove-FileDoItem -Path $publish -Permanent }
 # S1-3: the Google Drive OAuth client reaches the assembly only through these two process variables (the project
 # embeds them as AssemblyMetadata), and only build.ps1 and release.yml used to supply them - so a Store package built

@@ -23,6 +23,8 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+$fileDoHelper = Join-Path $root 'scripts\FileDoCli.ps1'
+if (Test-Path -LiteralPath $fileDoHelper -PathType Leaf) { . $fileDoHelper }
 Import-Module (Join-Path $PSScriptRoot 'DynamicAuditBench.psm1') -Force
 
 if ($DryRunManifestGuard) {
@@ -105,7 +107,11 @@ foreach ($scene in $Scenes) {
     $series = $null
 
     try {
-        $pwshExe = (Get-Process -Id $PID).Path
+        $pwshExe = if (Get-Command Get-FileDoProcessPath -ErrorAction SilentlyContinue) {
+            Get-FileDoProcessPath -ProcessId $PID
+        } else {
+            (Get-Process -Id $PID).Path
+        }
         if (-not $pwshExe) { $pwshExe = 'pwsh' }
         $standInProc = Start-Process -FilePath $pwshExe -ArgumentList @(
             '-NoProfile', '-File', (Join-Path $PSScriptRoot 'LoopbackStandIn.ps1'),

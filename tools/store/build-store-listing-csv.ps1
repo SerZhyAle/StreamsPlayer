@@ -60,7 +60,17 @@ param(
     # submission whose copy is already correct and whose terms are not - re-importing the whole deck
     # to change seven cells per language is a needless risk, because the import is all-or-nothing per
     # language and every untouched field is another chance to reject one.
-    [switch] $TermsOnly
+    [switch] $TermsOnly,
+    # Fill the ReleaseNotes ("What's new") row from publishing/msix/listing/release-notes/<version>.<code>.txt.
+    # Authored en-us, ru, and uk files are required; any other shipped language uses its own file if present
+    # and falls back to en-us otherwise.
+    [string] $ReleaseNotesVersion,
+    [string] $ReleaseNotesDirectory,
+    # Write only the ReleaseNotes row and leave every other field exactly as the export has it.
+    [switch] $ReleaseNotesOnly,
+    [string] $NotesEn,
+    [string] $NotesRu,
+    [string] $NotesUk
 )
 
 Set-StrictMode -Version Latest
@@ -74,8 +84,14 @@ $root = Get-RepositoryRoot
 if (-not $Export) { $Export = Join-Path $root 'publishing/msix/store-listing-export.sample.csv' }
 if (-not $Out) { $Out = Join-Path $root 'publishing/msix/dist/store-listing-import.csv' }
 if (-not $DeckDirectory) { $DeckDirectory = Join-Path $root 'publishing/msix/listing' }
+if (-not $ReleaseNotesDirectory) { $ReleaseNotesDirectory = Join-Path $DeckDirectory 'release-notes' }
 if (-not $SearchTermsFile) { $SearchTermsFile = Join-Path $DeckDirectory 'search-terms.txt' }
 if (-not $ScreenshotDirectory) { $ScreenshotDirectory = Join-Path $root 'assets/store' }
+
+if ($ReleaseNotesOnly -and $TermsOnly) {
+    throw 'Pass either -ReleaseNotesOnly or -TermsOnly, not both.'
+}
+$wantsReleaseNotes = [bool] ($ReleaseNotesOnly -or $ReleaseNotesVersion -or $NotesEn -or $NotesRu -or $NotesUk)
 
 $failures = [System.Collections.Generic.List[string]]::new()
 
@@ -287,6 +303,15 @@ foreach ($column in $languageColumns) {
         continue
     }
     $language = $byListingCode[$key]
+    if ($ReleaseNotesOnly) {
+        $targets.Add([pscustomobject]@{
+            Column   = $column
+            Index    = [array]::IndexOf($header, $column)
+            Language = $language
+            Deck     = $null
+        })
+        continue
+    }
     $deckPath = Join-Path $DeckDirectory "$($language.ListingCode).txt"
     if (-not (Test-Path -LiteralPath $deckPath)) {
         $failures.Add("${column}: no copy deck at publishing/msix/listing/$($language.ListingCode).txt, so this column would be left empty.")
@@ -323,19 +348,7 @@ if ($missing.Count) {
 
 # ------------------------------------------------------------------------------ shared rows and terms
 
-$sharedPath = Join-Path $DeckDirectory 'shared.txt'
-$shared = if (Test-Path -LiteralPath $sharedPath) { Read-Deck -Path $sharedPath } else { [ordered]@{} }
-
-$forbidden = Read-TermList -Path (Join-Path $DeckDirectory 'forbidden-terms.txt')
-
-# Search terms are per language. A language with no file of its own falls back to the shared English
-# set, so adding a language never silently ships it with no terms at all - it ships the English seven,
-# which is what every language used before this became per-language.
-#
-# The checks below run per language rather than once, because that is where the risk moved: thirteen
-# sets mean thirteen chances to trip policy 10.1.3 or the piracy-signal rule, and only two of the
-# thirteen have a reader who can spot it by eye. The forbidden-substring match is the guard, so it has
-# to see every set.
+$shared = [ordered]@{}
 $searchTermsByLanguage = @{}
 function Test-SearchTermWordLimit([string] $Language, [string[]] $Terms) {
     # WINDOWS-STORE amendment 2026-10-17: count non-whitespace runs across all seven cells.
@@ -344,27 +357,91 @@ function Test-SearchTermWordLimit([string] $Language, [string[]] $Terms) {
         $script:failures.Add("${Language}: search terms contain $wordCount words; the limit is 21.")
     }
 }
-foreach ($target in $targets) {
-    $perLanguage = Join-Path $DeckDirectory "search-terms.$($target.Language.ListingCode).txt"
-    $path = if (Test-Path -LiteralPath $perLanguage) { $perLanguage } else { $SearchTermsFile }
-    $terms = @((Read-TermList -Path $path).Term)
-    $searchTermsByLanguage[$target.Language.ListingCode] = $terms
-    $name = Split-Path $path -Leaf
-    Test-SearchTermWordLimit -Language $target.Column -Terms $terms
 
-    if ($terms.Count -gt 7) {
-        $failures.Add("$name holds $($terms.Count) terms; Partner Center accepts at most 7. Extra: $((@($terms) | Select-Object -Skip 7) -join ', ')")
-    }
-    $duplicates = @($terms | Group-Object { $_.ToLowerInvariant() } | Where-Object Count -gt 1 | ForEach-Object { $_.Name })
-    if ($duplicates.Count) {
-        $failures.Add("$name repeats: $($duplicates -join ', ')")
-    }
-    foreach ($term in $terms) {
-        foreach ($entry in $forbidden) {
-            if ($term.ToLowerInvariant().Contains($entry.Term.ToLowerInvariant())) {
-                $failures.Add("$name search term '$term' contains the forbidden term '$($entry.Term)' - $($entry.Reason)")
+if (-not $ReleaseNotesOnly) {
+    $sharedPath = Join-Path $DeckDirectory 'shared.txt'
+    if (Test-Path -LiteralPath $sharedPath) { $shared = Read-Deck -Path $sharedPath }
+
+    $forbidden = Read-TermList -Path (Join-Path $DeckDirectory 'forbidden-terms.txt')
+
+    # Search terms are per language. A language with no file of its own falls back to the shared English
+    # set, so adding a language never silently ships it with no terms at all - it ships the English seven,
+    # which is what every language used before this became per-language.
+    #
+    # The checks below run per language rather than once, because that is where the risk moved: thirteen
+    # sets mean thirteen chances to trip policy 10.1.3 or the piracy-signal rule, and only two of the
+    # thirteen have a reader who can spot it by eye. The forbidden-substring match is the guard, so it has
+    # to see every set.
+    foreach ($target in $targets) {
+        $perLanguage = Join-Path $DeckDirectory "search-terms.$($target.Language.ListingCode).txt"
+        $path = if (Test-Path -LiteralPath $perLanguage) { $perLanguage } else { $SearchTermsFile }
+        $terms = @((Read-TermList -Path $path).Term)
+        $searchTermsByLanguage[$target.Language.ListingCode] = $terms
+        $name = Split-Path $path -Leaf
+        Test-SearchTermWordLimit -Language $target.Column -Terms $terms
+
+        if ($terms.Count -gt 7) {
+            $failures.Add("$name holds $($terms.Count) terms; Partner Center accepts at most 7. Extra: $((@($terms) | Select-Object -Skip 7) -join ', ')")
+        }
+        $duplicates = @($terms | Group-Object { $_.ToLowerInvariant() } | Where-Object Count -gt 1 | ForEach-Object { $_.Name })
+        if ($duplicates.Count) {
+            $failures.Add("$name repeats: $($duplicates -join ', ')")
+        }
+        foreach ($term in $terms) {
+            foreach ($entry in $forbidden) {
+                if ($term.ToLowerInvariant().Contains($entry.Term.ToLowerInvariant())) {
+                    $failures.Add("$name search term '$term' contains the forbidden term '$($entry.Term)' - $($entry.Reason)")
+                }
             }
         }
+    }
+}
+
+# ------------------------------------------------------------------------------------ release notes
+
+$releaseNotesByLanguage = @{}
+if ($wantsReleaseNotes) {
+    $rawNotes = @{}
+    if ($ReleaseNotesVersion) {
+        foreach ($authored in 'en-us', 'ru', 'uk') {
+            $noteFile = Join-Path $ReleaseNotesDirectory "$ReleaseNotesVersion.$authored.txt"
+            if (-not (Test-Path -LiteralPath $noteFile)) {
+                $failures.Add("ReleaseNotes: no release note for $authored at $noteFile.")
+            } else {
+                $rawNotes[$authored] = ([System.IO.File]::ReadAllText($noteFile) -replace '\s+$', '')
+            }
+        }
+        if ($rawNotes.ContainsKey('en-us')) {
+            foreach ($target in $targets) {
+                $code = $target.Language.ListingCode
+                if ($rawNotes.ContainsKey($code)) { continue }
+                $perLangNote = Join-Path $ReleaseNotesDirectory "$ReleaseNotesVersion.$code.txt"
+                if (Test-Path -LiteralPath $perLangNote) {
+                    $rawNotes[$code] = ([System.IO.File]::ReadAllText($perLangNote) -replace '\s+$', '')
+                } else {
+                    $rawNotes[$code] = $rawNotes['en-us']
+                }
+            }
+        }
+    } else {
+        if (-not $NotesEn -or -not $NotesRu -or -not $NotesUk) {
+            $failures.Add('ReleaseNotes: pass -ReleaseNotesVersion, or all three of -NotesEn, -NotesRu and -NotesUk.')
+        } else {
+            $authoredMap = @{ 'en-us' = $NotesEn; 'ru' = $NotesRu; 'uk' = $NotesUk }
+            foreach ($target in $targets) {
+                $code = $target.Language.ListingCode
+                $rawNotes[$code] = if ($authoredMap.ContainsKey($code)) { $authoredMap[$code] } else { $authoredMap['en-us'] }
+            }
+        }
+    }
+
+    # Measure after CRLF normalisation, because that is the text Partner Center counts (limit 1500).
+    foreach ($code in @($rawNotes.Keys)) {
+        $normalized = ($rawNotes[$code] -replace "`r`n", "`n") -replace "`n", "`r`n"
+        if ($normalized.Length -gt 1500) {
+            $failures.Add("${code}: ReleaseNotes is $($normalized.Length) characters once CRLF-normalised; Partner Center allows 1500.")
+        }
+        $releaseNotesByLanguage[$code] = $normalized
     }
 }
 
@@ -383,9 +460,14 @@ for ($i = 0; $i -lt $rows.Count; $i += 1) {
     if ($field) { $fieldIndex[$field] = $i }
 }
 
-foreach ($required in 'Description', 'ShortDescription') {
-    if (-not $fieldIndex.ContainsKey($required)) {
-        throw "$Export has no '$required' row. That is not a Partner Center listing export - re-export and pass that file."
+if ($wantsReleaseNotes -and -not $fieldIndex.ContainsKey('ReleaseNotes')) {
+    throw "$Export has no 'ReleaseNotes' row. That is not a Partner Center listing export - re-export and pass that file."
+}
+if (-not $ReleaseNotesOnly) {
+    foreach ($required in 'Description', 'ShortDescription') {
+        if (-not $fieldIndex.ContainsKey($required)) {
+            throw "$Export has no '$required' row. That is not a Partner Center listing export - re-export and pass that file."
+        }
     }
 }
 
@@ -423,52 +505,64 @@ function Set-ListingCell {
     return $true
 }
 
-foreach ($target in $targets) {
-    $values = [ordered]@{}
-    if (-not $TermsOnly) {
-        foreach ($key in $target.Deck.Keys) { $values[$key] = $target.Deck[$key] }
-        foreach ($key in $shared.Keys) { $values[$key] = $shared[$key] }
-    }
-    $searchTerms = $searchTermsByLanguage[$target.Language.ListingCode]
-    for ($n = 1; $n -le $searchTerms.Count; $n += 1) { $values["SearchTerm$n"] = $searchTerms[$n - 1] }
-    # A shorter set than the export already holds would otherwise leave the tail behind: seven English
-    # terms replaced by five local ones must clear slots six and seven, not keep two English strays.
-    for ($n = $searchTerms.Count + 1; $n -le 7; $n += 1) { $values["SearchTerm$n"] = '' }
-
-    foreach ($key in $values.Keys) {
-        if (-not $fieldIndex.ContainsKey($key)) {
-            $skipped.Add("${key}: the export has no such row, so it cannot be imported")
-            continue
+if (-not $ReleaseNotesOnly) {
+    foreach ($target in $targets) {
+        $values = [ordered]@{}
+        if (-not $TermsOnly) {
+            foreach ($key in $target.Deck.Keys) { $values[$key] = $target.Deck[$key] }
+            foreach ($key in $shared.Keys) { $values[$key] = $shared[$key] }
         }
-        # Partner Center keeps CRLF inside a quoted field; the decks are LF files.
-        $value = ([string] $values[$key]).Replace("`r`n", "`n").Replace("`n", "`r`n")
-        if (Set-ListingCell -Row $fieldIndex[$key] -Column $target.Index -Value $value -Copy) { $filled += 1 }
+        $searchTerms = $searchTermsByLanguage[$target.Language.ListingCode]
+        for ($n = 1; $n -le $searchTerms.Count; $n += 1) { $values["SearchTerm$n"] = $searchTerms[$n - 1] }
+        # A shorter set than the export already holds would otherwise leave the tail behind: seven English
+        # terms replaced by five local ones must clear slots six and seven, not keep two English strays.
+        for ($n = $searchTerms.Count + 1; $n -le 7; $n += 1) { $values["SearchTerm$n"] = '' }
+
+        foreach ($key in $values.Keys) {
+            if (-not $fieldIndex.ContainsKey($key)) {
+                $skipped.Add("${key}: the export has no such row, so it cannot be imported")
+                continue
+            }
+            # Partner Center keeps CRLF inside a quoted field; the decks are LF files.
+            $value = ([string] $values[$key]).Replace("`r`n", "`n").Replace("`n", "`r`n")
+            if (Set-ListingCell -Row $fieldIndex[$key] -Column $target.Index -Value $value -Copy) { $filled += 1 }
+        }
+
+        # OverrideLogosForWin10 belongs to a language only if that language uploaded its own logos.
+        $ownLogos = @($fieldIndex.Keys | Where-Object { $_ -like 'StoreLogo*' } |
+            Where-Object { $rows[$fieldIndex[$_]][$target.Index] })
+        if (-not $ownLogos.Count -and $fieldIndex.ContainsKey('OverrideLogosForWin10')) {
+            $row = $fieldIndex['OverrideLogosForWin10']
+            if ($rows[$row][$target.Index] -ne 'False') {
+                $was = $rows[$row][$target.Index]
+                [void] (Set-ListingCell -Row $row -Column $target.Index -Value 'False' -Force)
+                Write-Host ("  {0}: OverrideLogosForWin10 forced False (was '{1}') - it has no StoreLogo rows of its own." -f $target.Column, $was) -ForegroundColor Yellow
+            }
+        }
     }
 
-    # OverrideLogosForWin10 belongs to a language only if that language uploaded its own logos.
-    $ownLogos = @($fieldIndex.Keys | Where-Object { $_ -like 'StoreLogo*' } |
-        Where-Object { $rows[$fieldIndex[$_]][$target.Index] })
-    if (-not $ownLogos.Count -and $fieldIndex.ContainsKey('OverrideLogosForWin10')) {
-        $row = $fieldIndex['OverrideLogosForWin10']
-        if ($rows[$row][$target.Index] -ne 'False') {
-            $was = $rows[$row][$target.Index]
-            [void] (Set-ListingCell -Row $row -Column $target.Index -Value 'False' -Force)
-            Write-Host ("  {0}: OverrideLogosForWin10 forced False (was '{1}') - it has no StoreLogo rows of its own." -f $target.Column, $was) -ForegroundColor Yellow
-        }
+    # Fill-only-empty can retain old search terms, so validate the actual merged cells before any output.
+    foreach ($column in $languageColumns) {
+        $columnIndex = [array]::IndexOf($header, $column)
+        $mergedTerms = @(foreach ($n in 1..7) {
+            if ($fieldIndex.ContainsKey("SearchTerm$n")) { $rows[$fieldIndex["SearchTerm$n"]][$columnIndex] }
+        })
+        Test-SearchTermWordLimit -Language $column -Terms $mergedTerms
+    }
+    if ($failures.Count) {
+        $failures | ForEach-Object { Write-Host "  $_" -ForegroundColor Red }
+        throw "The listing cannot be built ($($failures.Count) problem(s))."
     }
 }
 
-# Fill-only-empty can retain old search terms, so validate the actual merged cells before any output.
-foreach ($column in $languageColumns) {
-    $columnIndex = [array]::IndexOf($header, $column)
-    $mergedTerms = @(foreach ($n in 1..7) {
-        if ($fieldIndex.ContainsKey("SearchTerm$n")) { $rows[$fieldIndex["SearchTerm$n"]][$columnIndex] }
-    })
-    Test-SearchTermWordLimit -Language $column -Terms $mergedTerms
-}
-if ($failures.Count) {
-    $failures | ForEach-Object { Write-Host "  $_" -ForegroundColor Red }
-    throw "The listing cannot be built ($($failures.Count) problem(s))."
+if ($wantsReleaseNotes) {
+    $releaseNotesRow = $fieldIndex['ReleaseNotes']
+    foreach ($target in $targets) {
+        $code = $target.Language.ListingCode
+        if (Set-ListingCell -Row $releaseNotesRow -Column $target.Index -Value $releaseNotesByLanguage[$code] -Force) {
+            $filled += 1
+        }
+    }
 }
 
 # ------------------------------------------------------------------------------------------ output
@@ -510,6 +604,12 @@ if ($ImportFolder) {
 }
 
 # ------------------------------------------------------------------------------ completeness report
+
+if ($ReleaseNotesOnly) {
+    Write-Host ""
+    Write-Host ("ReleaseNotes filled across {0} shipped language(s) ({1} cell(s) updated)." -f $targets.Count, $filled) -ForegroundColor Cyan
+    exit 0
+}
 
 Write-Host ""
 Write-Host "Listing completeness:" -ForegroundColor Cyan

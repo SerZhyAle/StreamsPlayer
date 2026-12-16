@@ -164,7 +164,12 @@ builder rather than remembered:
 - `-TermsOnly` writes the SearchTerm rows and nothing else. Use it when the submission's copy is
   already right and only the terms are wrong: the import is all-or-nothing per language, so every
   field you re-send is another chance to have a language rejected.
-- `ReleaseNotes` is left alone by the builder; fill it per submission.
+- `ReleaseNotes` ("What's new") is left alone by default; pass `-ReleaseNotesVersion <version>` (with
+  `-ReleaseNotesOnly` to leave every other row untouched, or run `tools/store/write-release-notes.ps1 -Export <exported.csv> -Version <version>`)
+  to fill `ReleaseNotes` for all thirteen shipped languages from `publishing/msix/listing/release-notes/<version>.<code>.txt`
+  (authored `en-us`, `ru`, and `uk` plus any per-language note files, falling back to `en-us` for the rest).
+  The builder enforces the 1500-character CRLF-normalised limit, verifies every shipped language column is present,
+  and validates the finished CSV with `Assert-ListingCsvDialect` (UTF-8 without BOM, CRLF everywhere, no trailing newline).
 - The Russian and Ukrainian bodies call the app "Трансляции" / "Трансляції". The Store *title* is
   "Streams Player" in every language regardless.
 
@@ -218,10 +223,13 @@ infringing-content policy. Pre-empt it:
 6. Submit for certification (a few business days). For an update, *Create new
    submission*, replace the package (same identity, higher version), refresh copy, submit.
    **What's new in this version is copied forward from the last submission, in every language, and nothing
-   replaces it but a person.** The submission of 26.1117.1838 went out with the text of 26.1010.0106 in all
-   thirteen listings. Paste the version's three texts (the ten machine-translated languages take the English one)
-   before submitting; `scripts/New-ReleaseDossier.ps1` reads the pending or live submission and names every
-   language whose text does not start with the released version.
+   replaces it unless you update it.** The submission of 26.1117.1838 went out with the text of 26.1010.0106 in all
+   thirteen listings. Export the listing CSV (*Store listings* → *Export listing*), run
+   `pwsh -NoProfile -File tools/store/build-store-listing-csv.ps1 -Export <exported.csv> -ReleaseNotesVersion <version> -ReleaseNotesOnly`
+   (or `tools/store/write-release-notes.ps1 -Export <exported.csv> -Version <version>`), and import
+   `publishing/msix/dist/store-listing-import.csv` once (*Store listings* → *Import listing*) before submitting;
+   `scripts/New-ReleaseDossier.ps1` reads the pending or live submission and names every language whose text does
+   not start with the released version.
 
 > The upload, the listing and the submit stay in the Partner Center web UI. The Microsoft Store
 > Developer CLI (`msstore`) answers read-only calls for this account once the owner has configured it in

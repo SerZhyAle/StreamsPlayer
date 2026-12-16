@@ -194,16 +194,17 @@ try {
         # Only the copies this deploy replaces are closed: one running from the publish folder, from a target
         # folder, or from a pre-SP-0133 root executable this deploy removes. Any other StreamsPlayer is left alone.
         $replacedFolders = @($localOutputPath) + $deployTargets
-        foreach ($process in @(Get-Process -Name 'StreamsPlayer' -ErrorAction SilentlyContinue)) {
-            $processPath = try { $process.Path } catch { $null }
+        foreach ($process in @(Get-FileDoProcesses -Name 'StreamsPlayer')) {
+            $processPath = if ($process.PSObject.Properties['path']) { [string]$process.path } else { $null }
             if (-not $processPath) { continue }
             $insideReplaced = @($replacedFolders | Where-Object {
                 $processPath.StartsWith($_.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)
             }).Count -gt 0
             if ($insideReplaced -or $legacyExePaths -contains $processPath) {
+                $procId = [int]$process.pid
                 Write-Host "Stopping local StreamsPlayer: $processPath" -ForegroundColor Cyan
-                Stop-Process -Id $process.Id -Force
-                $process.WaitForExit(5000) | Out-Null
+                Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue
+                Wait-FileDoPid -ProcessId $procId -Timeout '5s' | Out-Null
             }
         }
 
@@ -236,12 +237,9 @@ try {
         Assert-ConsoleCompanion -Folder $localOutputPath
 
         foreach ($target in $deployTargets) {
-            # /MIR deletes whatever the source lacks, so it is only ever pointed at a folder of our own name.
+            # /MIR / mirror --prune deletes whatever the source lacks, so it is only ever pointed at a folder of our own name.
             if ((Split-Path $target -Leaf) -ne $localDeployFolderName) { throw "Refusing to mirror into $target." }
-            New-Item -ItemType Directory -Path $target -Force | Out-Null
-            & robocopy $localOutputPath $target /MIR /R:2 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
-            if ($LASTEXITCODE -ge 8) { throw "robocopy failed (exit $LASTEXITCODE) mirroring into $target." }
-            $global:LASTEXITCODE = 0 # robocopy's 1-7 are success codes; do not let one become this script's exit code
+            Sync-FileDoMirror -Source $localOutputPath -Destination $target -Permanent
             Assert-PinnedNatives -Folder $target -ProjectPath $appProjectPath
             Assert-ConsoleCompanion -Folder $target
             Write-Host "Local build deployed: $(Join-Path $target 'StreamsPlayer.exe')" -ForegroundColor Green

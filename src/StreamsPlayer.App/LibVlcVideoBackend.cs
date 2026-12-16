@@ -820,8 +820,8 @@ internal sealed class LibVlcVideoBackend : IVideoBackend
 
         var transmission = StreamTransmissionProbe.Read(media);
         var rendition = ReadRendition(media);
-        var width = rendition is { Width: > 0 } ? rendition.Width : transmission.Width;
-        var height = rendition is { Height: > 0 } ? rendition.Height : transmission.Height;
+        var width = rendition is { Width: > 0 } wide ? wide.Width : transmission.Width;
+        var height = rendition is { Height: > 0 } tall ? tall.Height : transmission.Height;
         double? fps = _lastDispFps is > 0
             ? _lastDispFps
             : transmission.FrameRate is > 0

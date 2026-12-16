@@ -20,6 +20,8 @@ $ErrorActionPreference = 'Stop'
 
 $root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 . (Join-Path $root 'tools\InterfaceLanguages.ps1')
+$fileDoHelper = Join-Path $root 'scripts\FileDoCli.ps1'
+if (Test-Path -LiteralPath $fileDoHelper -PathType Leaf) { . $fileDoHelper }
 
 $swTotal = [System.Diagnostics.Stopwatch]::StartNew()
 
@@ -62,7 +64,11 @@ try {
     $maxXmltvDecompBytes = [int64](& $readConst 'StreamsPlayer.Core.TvScheduleLimits' 'MaximumDecompressedBytes')
 
     if (Test-Path -LiteralPath $resolvedOut) {
-        Remove-Item -LiteralPath $resolvedOut -Recurse -Force -ErrorAction Stop
+        if (Get-Command Remove-FileDoItem -ErrorAction SilentlyContinue) {
+            Remove-FileDoItem -Path $resolvedOut -Permanent
+        } else {
+            Remove-Item -LiteralPath $resolvedOut -Recurse -Force -ErrorAction Stop
+        }
     }
     New-Item -ItemType Directory -Path $resolvedOut -Force | Out-Null
 
@@ -231,6 +237,10 @@ catch {
 }
 finally {
     if ($CleanupAfter -and (Test-Path -LiteralPath $resolvedOut)) {
-        Remove-Item -LiteralPath $resolvedOut -Recurse -Force -ErrorAction SilentlyContinue
+        if (Get-Command Remove-FileDoItem -ErrorAction SilentlyContinue) {
+            Remove-FileDoItem -Path $resolvedOut -Permanent -IgnoreErrors
+        } else {
+            Remove-Item -LiteralPath $resolvedOut -Recurse -Force -ErrorAction SilentlyContinue
+        }
     }
 }

@@ -103,6 +103,8 @@ function Get-CapturedWindowBitmap {
 }
 
 $Root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+$fileDoHelper = Join-Path $Root 'scripts/FileDoCli.ps1'
+if (Test-Path -LiteralPath $fileDoHelper -PathType Leaf) { . $fileDoHelper }
 $OutDir = if ([string]::IsNullOrWhiteSpace($OutputDirectory)) {
     Join-Path $Root 'assets\store'
 } elseif ([System.IO.Path]::IsPathRooted($OutputDirectory)) {
@@ -182,7 +184,11 @@ if (-not [string]::IsNullOrWhiteSpace($AppPath)) {
             }
         }
         if ($createdTempProfile -and (Test-Path -LiteralPath $profileDir)) {
-            Remove-Item -LiteralPath $profileDir -Recurse -Force -ErrorAction SilentlyContinue
+            if (Get-Command Remove-FileDoItem -ErrorAction SilentlyContinue) {
+                Remove-FileDoItem -Path $profileDir -Permanent -IgnoreErrors
+            } else {
+                Remove-Item -LiteralPath $profileDir -Recurse -Force -ErrorAction SilentlyContinue
+            }
         }
     }
     Write-Host ("Wrote {0} ({1} x {2})" -f $saved.Path, $saved.Width, $saved.Height) -ForegroundColor Green

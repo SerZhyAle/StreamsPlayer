@@ -23,6 +23,8 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+$fileDoHelper = Join-Path $root 'scripts\FileDoCli.ps1'
+if (Test-Path -LiteralPath $fileDoHelper -PathType Leaf) { . $fileDoHelper }
 $swTotal = [System.Diagnostics.Stopwatch]::StartNew()
 
 if ([string]::IsNullOrWhiteSpace($WorkDir)) {
@@ -262,7 +264,13 @@ $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopba
 
 if ($SelfCheck) {
     $stopMarker = Join-Path $resolvedWork 'selfcheck.stop'
-    if (Test-Path -LiteralPath $stopMarker) { Remove-Item -LiteralPath $stopMarker -Force -ErrorAction SilentlyContinue }
+    if (Test-Path -LiteralPath $stopMarker) {
+        if (Get-Command Remove-FileDoItem -ErrorAction SilentlyContinue) {
+            Remove-FileDoItem -Path $stopMarker -Permanent -IgnoreErrors
+        } else {
+            Remove-Item -LiteralPath $stopMarker -Force -ErrorAction SilentlyContinue
+        }
+    }
 
     $ps = $null
     $asyncResult = $null
@@ -356,7 +364,11 @@ if ($SelfCheck) {
         if ($null -ne $ps) { $ps.Dispose() }
         try { $listener.Stop() } catch { }
         if (Test-Path -LiteralPath $resolvedWork) {
-            Remove-Item -LiteralPath $resolvedWork -Recurse -Force -ErrorAction SilentlyContinue
+            if (Get-Command Remove-FileDoItem -ErrorAction SilentlyContinue) {
+                Remove-FileDoItem -Path $resolvedWork -Permanent -IgnoreErrors
+            } else {
+                Remove-Item -LiteralPath $resolvedWork -Recurse -Force -ErrorAction SilentlyContinue
+            }
         }
     }
 }

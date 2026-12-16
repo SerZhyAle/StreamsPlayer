@@ -25,6 +25,8 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+$fileDoHelper = Join-Path $root 'scripts\FileDoCli.ps1'
+if (Test-Path -LiteralPath $fileDoHelper -PathType Leaf) { . $fileDoHelper }
 Import-Module (Join-Path $PSScriptRoot 'DynamicAuditBench.psm1') -Force
 
 $swPhase0 = [System.Diagnostics.Stopwatch]::StartNew()
@@ -89,8 +91,15 @@ for ($i = 0; $i -lt $ctrlSamples; $i++) {
 $ctrlWinScript = Join-Path $phase0Dir 'ctrl-idle.ps1'
 $ctrlReady = Join-Path $phase0Dir 'ctrl.ready'
 $ctrlQuit = Join-Path $phase0Dir 'ctrl.quit'
-if (Test-Path -LiteralPath $ctrlReady) { Remove-Item -LiteralPath $ctrlReady -Force -ErrorAction SilentlyContinue }
-if (Test-Path -LiteralPath $ctrlQuit) { Remove-Item -LiteralPath $ctrlQuit -Force -ErrorAction SilentlyContinue }
+foreach ($marker in @($ctrlReady, $ctrlQuit)) {
+    if (Test-Path -LiteralPath $marker) {
+        if (Get-Command Remove-FileDoItem -ErrorAction SilentlyContinue) {
+            Remove-FileDoItem -Path $marker -Permanent -IgnoreErrors
+        } else {
+            Remove-Item -LiteralPath $marker -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
 
 Set-Content -LiteralPath $ctrlWinScript -Encoding utf8NoBOM -Value @'
 param([string] $ReadyFile, [string] $QuitFile)
@@ -108,7 +117,11 @@ $f.Add_Shown({ [System.IO.File]::WriteAllText($ReadyFile, "$PID"); $t.Start() })
 
 $ctrlProc = $null
 $pingResult = $null
-$pwshExe = (Get-Process -Id $PID).Path
+$pwshExe = if (Get-Command Get-FileDoProcessPath -ErrorAction SilentlyContinue) {
+    Get-FileDoProcessPath -ProcessId $PID
+} else {
+    (Get-Process -Id $PID).Path
+}
 if (-not $pwshExe) { $pwshExe = 'pwsh' }
 try {
     $ctrlProc = Start-Process -FilePath $pwshExe -ArgumentList @(
@@ -133,7 +146,13 @@ finally {
             if (-not $ctrlProc.WaitForExit(1000)) { $ctrlProc.Kill($true); $ctrlProc.WaitForExit(1000) | Out-Null }
         } catch { }
     }
-    Remove-Item -LiteralPath $ctrlWinScript, $ctrlReady, $ctrlQuit -Force -ErrorAction SilentlyContinue
+    if (Get-Command Remove-FileDoItem -ErrorAction SilentlyContinue) {
+        foreach ($p in @($ctrlWinScript, $ctrlReady, $ctrlQuit)) {
+            Remove-FileDoItem -Path $p -Permanent -IgnoreErrors
+        }
+    } else {
+        Remove-Item -LiteralPath $ctrlWinScript, $ctrlReady, $ctrlQuit -Force -ErrorAction SilentlyContinue
+    }
 }
 
 $intervalStats = Get-AuditPercentiles -Values $ctrlIntervals.ToArray()

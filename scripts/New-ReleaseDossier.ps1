@@ -243,7 +243,7 @@ foreach ($i in $items) { [void]$sb.AppendLine("| $($i.Channel) | $($i.Item) | **
 [void]$sb.AppendLine('')
 [void]$sb.AppendLine("1. Open https://partner.microsoft.com/en-us/dashboard/products/$storeId/overview and press Start update (or continue the draft).")
 [void]$sb.AppendLine("2. Packages: upload ``$(Show-Path $storePackage)`` (the unsigned one; its .sha256 is beside it). Never upload a file with -selfsigned in its name.")
-[void]$sb.AppendLine('3. Store listings: replace What''s new with store/whats-new.en-us.txt, .ru.txt and .uk.txt for those languages; the other languages take the English text.')
+[void]$sb.AppendLine("3. Store listings: export the listing CSV in Partner Center (Store listings -> Export listing), run ``pwsh -NoProfile -File tools/store/build-store-listing-csv.ps1 -Export <exported.csv> -ReleaseNotesVersion $Version -ReleaseNotesOnly`` (or ``tools/store/write-release-notes.ps1 -Export <exported.csv> -Version $Version``), and import ``publishing/msix/dist/store-listing-import.csv`` once (Store listings -> Import listing). That fills What's new for all 13 shipped languages (authored en-us, ru, uk plus any per-language note files, falling back to en-us for the rest).")
 [void]$sb.AppendLine('4. Submit for certification. Certification takes days; the status shows in the console and in this script''s Store line.')
 [void]$sb.AppendLine('')
 [void]$sb.AppendLine('**winget** - nothing by hand while the pull request is open. A moderator or the bots act; do not push to it or re-run the submission.')

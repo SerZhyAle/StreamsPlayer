@@ -617,6 +617,7 @@ try {
         $tree = Join-Path $work $Name
         New-Item -ItemType Directory -Path (Join-Path $tree 'scripts') -Force | Out-Null
         Copy-Item -LiteralPath (Join-Path $script:repo 'scripts/check.ps1') -Destination (Join-Path $tree 'scripts/check.ps1')
+        Copy-Item -LiteralPath (Join-Path $script:repo 'scripts/FileDoCli.ps1') -Destination (Join-Path $tree 'scripts/FileDoCli.ps1')
         foreach ($child in $script:children) { Write-File (Join-Path $tree $child) "exit $(if ($Exits.ContainsKey($child)) { $Exits[$child] } else { 0 })`n" }
         if ($WithDemo) { Write-File (Join-Path $tree 'docs/assets/demo/streamsplayer-demo.mp4') 'stub' }
         Write-File (Join-Path $tree 'shim/dotnet.cmd') ($DotnetBody.Replace("`n", "`r`n") + "`r`n")

@@ -87,16 +87,10 @@ try {
     if ($ZipPath) {
         if (-not (Test-Path -LiteralPath $ZipPath -PathType Leaf)) { Write-Verdict $false 'zip' "no such file: $ZipPath" }
         else {
-            Add-Type -AssemblyName System.IO.Compression.FileSystem
             $work = Join-Path ([System.IO.Path]::GetTempPath()) ('sp0247-readback-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
             New-Item -ItemType Directory -Path $work -Force | Out-Null
             $extracted = Join-Path $work 'StreamsPlayer.exe'
-            $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $ZipPath).Path)
-            try {
-                $entry = $archive.Entries | Where-Object { $_.FullName.Replace('\', '/') -ceq 'StreamsPlayer.exe' } | Select-Object -First 1
-                if ($entry) { [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $extracted) }
-            }
-            finally { $archive.Dispose() }
+            $null = Expand-FileDoZipEntry -Path $ZipPath -Entry 'StreamsPlayer.exe' -Destination $extracted -Replace
             if (Test-Path -LiteralPath $extracted -PathType Leaf) {
                 Write-Verdict $true 'zip-entry' "StreamsPlayer.exe extracted from $ZipPath"
                 Test-AppVersion 'zip' $extracted "StreamsPlayer.exe inside $ZipPath"

@@ -444,7 +444,7 @@ try {
         finally {
             if (-not $process.HasExited) {
                 [void] $process.CloseMainWindow()
-                Start-Sleep -Seconds 2
+                $null = Wait-FileDoPid -ProcessId $process.Id -Timeout '2s'
                 if (-not $process.HasExited) { $process.Kill() }
             }
             Start-Sleep -Seconds 1

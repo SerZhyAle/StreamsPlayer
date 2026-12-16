@@ -86,6 +86,29 @@ function Get-FileDoFrictionFixHint {
     return "Inspect 'filedo $Operation' failure (exit $ExitCode) and log a FileDO fix ticket if unexpected."
 }
 
+function Invoke-FileDoExe {
+    # FileDO writes UTF-8, while PowerShell decodes a native program with the console encoding: an OEM console
+    # (cp866) would damage every non-ASCII path in the answer.
+    param(
+        [Parameter(Mandatory)][string]$Exe,
+        [Parameter(Mandatory)][string[]]$Arguments
+    )
+    $saved = $null
+    try {
+        $saved = [Console]::OutputEncoding
+        [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+    } catch {
+        $saved = $null
+    }
+    try {
+        & $Exe @Arguments 2>&1
+    } finally {
+        if ($null -ne $saved) {
+            try { [Console]::OutputEncoding = $saved } catch { }
+        }
+    }
+}
+
 function Resolve-FileDoCli {
     if ($env:FILEDO_CLI_DISABLE -eq '1') {
         return $null
@@ -121,8 +144,9 @@ function Resolve-FileDoCli {
 
     $ops = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
     $noHistOps = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+    $options = @{}
     try {
-        $raw = & $exe commands --json 2>&1
+        $raw = Invoke-FileDoExe -Exe $exe -Arguments @('commands', '--json')
         $code = $LASTEXITCODE
         $text = ($raw | Out-String).Trim()
         if ($code -ne 0 -or -not $text) {
@@ -140,8 +164,11 @@ function Resolve-FileDoCli {
                     if ($op -and $op.PSObject.Properties['name'] -and $op.name) {
                         $opName = [string]$op.name
                         [void]$ops.Add($opName)
-                        if ($op.PSObject.Properties['options'] -and (@($op.options) -contains 'nohist')) {
-                            [void]$noHistOps.Add($opName)
+                        if ($op.PSObject.Properties['options']) {
+                            $options[$opName] = [string[]]@($op.options)
+                            if (@($op.options) -contains 'nohist') {
+                                [void]$noHistOps.Add($opName)
+                            }
                         }
                     }
                 }
@@ -167,8 +194,20 @@ function Resolve-FileDoCli {
         Exe       = $exe
         Ops       = $ops
         NoHistOps = $noHistOps
+        Options   = $options
     }
     return $script:FileDoCliCache
+}
+
+function Test-FileDoCliOption {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Operation,
+        [Parameter(Mandatory)][string]$Option
+    )
+    $cli = Resolve-FileDoCli
+    if ($null -eq $cli -or -not $cli.Options.ContainsKey($Operation)) { return $false }
+    return ($cli.Options[$Operation] -contains $Option)
 }
 
 function Test-FileDoCliOperation {
@@ -212,7 +251,7 @@ function Invoke-FileDoJson {
         [void]$argv.Add('--json')
     }
 
-    $rawLines = @(& $cli.Exe @($argv.ToArray()) 2>&1)
+    $rawLines = @(Invoke-FileDoExe -Exe $cli.Exe -Arguments $argv.ToArray())
     $exitCode = $LASTEXITCODE
     $rawText = ($rawLines | ForEach-Object { [string]$_ }) -join "`n"
     $lastLine = @($rawLines | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_ }) | Select-Object -Last 1
@@ -409,7 +448,12 @@ function Move-FileDoItem {
         [void]$argsList.Add($dstFull)
         [void]$argsList.Add('--yes')
         if ($Replace) { [void]$argsList.Add('--replace') }
-        if ($Permanent) { [void]$argsList.Add('--permanent') }
+        if ($Permanent) {
+            [void]$argsList.Add('--permanent')
+            if (Test-FileDoCliOption -Operation 'move' -Option '--no-undo') {
+                [void]$argsList.Add('--no-undo')
+            }
+        }
         $res = Invoke-FileDoJson -Operation 'move' -Arguments $argsList.ToArray() -AllowExitCodes @(0)
         if (-not $res.Ok) {
             throw "filedo move failed '$Source' -> '$Destination' (exit $($res.ExitCode)): $($res.Friction)"
@@ -471,8 +515,71 @@ function Get-FileDoProcesses {
     }
     $short = [IO.Path]::GetFileNameWithoutExtension($Name)
     return @(Get-Process -Name $short -ErrorAction SilentlyContinue | ForEach-Object {
-        [pscustomobject]@{ pid = $_.Id; name = "$($_.ProcessName).exe" }
+        $pPath = try { $_.Path } catch { $null }
+        [pscustomobject]@{ pid = $_.Id; name = "$($_.ProcessName).exe"; path = $pPath }
     })
+}
+
+function Get-FileDoProcessPath {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][int]$ProcessId
+    )
+    # FileDO 2612161400 executes --pid cleanly despite omitting it from commands --json (FILEDO-0390/FILEDO-0392);
+    # allow exit 10 so older builds fall back smoothly to Get-Process.
+    $res = Invoke-FileDoJson -Operation 'query processes' -Arguments @('query', 'processes', '--pid', [string]$ProcessId) -AllowExitCodes @(0, 10)
+    if ($res.Available -and $res.Ok -and $res.ExitCode -eq 0 -and $res.Json.PSObject.Properties['data'] -and $res.Json.data -and $res.Json.data.PSObject.Properties['processes']) {
+        $first = @($res.Json.data.processes) | Select-Object -First 1
+        if ($first -and $first.PSObject.Properties['path'] -and -not [string]::IsNullOrWhiteSpace([string]$first.path)) {
+            return [string]$first.path
+        }
+    }
+    try {
+        $p = Get-Process -Id $ProcessId -ErrorAction SilentlyContinue
+        if ($p) { return $p.Path }
+    } catch { }
+    return $null
+}
+
+function Sync-FileDoMirror {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Source,
+        [Parameter(Mandatory)][string]$Destination,
+        [switch]$Permanent,
+        [switch]$Verify
+    )
+    $srcFull = ConvertTo-FileDoFullPath $Source
+    $dstFull = ConvertTo-FileDoFullPath $Destination
+    if (-not (Test-Path -LiteralPath $dstFull -PathType Container)) {
+        [void][IO.Directory]::CreateDirectory($dstFull)
+    }
+
+    if (Test-FileDoCliOperation 'mirror') {
+        $argsList = New-Object System.Collections.Generic.List[string]
+        [void]$argsList.Add('mirror')
+        [void]$argsList.Add($srcFull)
+        [void]$argsList.Add('to')
+        [void]$argsList.Add($dstFull)
+        [void]$argsList.Add('--prune')
+        [void]$argsList.Add('--yes')
+        if ($Permanent) { [void]$argsList.Add('--permanent') }
+        if ($Verify) { [void]$argsList.Add('--verify') }
+        $res = Invoke-FileDoJson -Operation 'mirror' -Arguments $argsList.ToArray() -AllowExitCodes @(0)
+        if ($res.Ok) {
+            return
+        }
+        if ($res.ExitCode -ne 12) {
+            throw "filedo mirror failed '$Source' -> '$Destination' (exit $($res.ExitCode)): $($res.Friction)"
+        }
+        # Exit 12 is protected-target refusal (e.g., FileDO's own install directory): fall back to native robocopy.
+    }
+
+    & robocopy $srcFull $dstFull /MIR /R:2 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
+    if ($LASTEXITCODE -ge 8) {
+        throw "robocopy failed (exit $LASTEXITCODE) mirroring '$Source' -> '$Destination'."
+    }
+    $global:LASTEXITCODE = 0
 }
 
 function Test-FileDoProcessRunning {
@@ -500,10 +607,16 @@ function New-FileDoZip {
         Remove-FileDoItem -Path $dstFull -Permanent
     }
 
-    # `filedo backup <dir> to <zip>` packs folder contents at archive root (`root` applies only to
-    # drive/share roots), so -IncludeRoot uses ZipFile::CreateFromDirectory until filedo:FILEDO-0339 ships.
-    if (-not $IncludeRoot -and (Test-Path -LiteralPath $srcFull -PathType Container) -and (Test-FileDoCliOperation 'backup')) {
-        $res = Invoke-FileDoJson -Operation 'backup' -Arguments @('backup', $srcFull, 'to', $dstFull, 'y')
+    $supportsIncludeRoot = Test-FileDoCliOption -Operation 'backup' -Option '--include-root'
+    if ((Test-Path -LiteralPath $srcFull -PathType Container) -and $dstFull.EndsWith('.zip', [System.StringComparison]::OrdinalIgnoreCase) -and (Test-FileDoCliOperation 'backup') -and (-not $IncludeRoot -or $supportsIncludeRoot)) {
+        $argsList = New-Object System.Collections.Generic.List[string]
+        [void]$argsList.Add('backup')
+        [void]$argsList.Add($srcFull)
+        [void]$argsList.Add('to')
+        [void]$argsList.Add($dstFull)
+        [void]$argsList.Add('y')
+        if ($IncludeRoot) { [void]$argsList.Add('--include-root') }
+        $res = Invoke-FileDoJson -Operation 'backup' -Arguments $argsList.ToArray()
         if ($res.Ok -and (Test-Path -LiteralPath $dstFull -PathType Leaf)) {
             return
         }
@@ -521,6 +634,169 @@ function New-FileDoZip {
     } else {
         Compress-Archive -LiteralPath $srcFull -DestinationPath $dstFull -Force
     }
+}
+
+function Get-FileDoZipEntry {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Path)
+    $full = ConvertTo-FileDoFullPath $Path
+    if (Test-FileDoCliOperation 'archive list') {
+        $res = Invoke-FileDoJson -Operation 'archive list' -Arguments @('archive', 'list', $full) -AllowExitCodes @(0, 11)
+        if (-not $res.Ok -or $res.ExitCode -ne 0) {
+            $why = if ($res.Json -and $res.Json.PSObject.Properties['message']) { [string]$res.Json.message } else { [string]$res.Friction }
+            throw "filedo archive list failed for '$Path' (exit $($res.ExitCode)): $why"
+        }
+        $entries = if ($res.Json.PSObject.Properties['data'] -and $res.Json.data -and $res.Json.data.PSObject.Properties['entries']) { @($res.Json.data.entries) } else { @() }
+        foreach ($e in $entries) {
+            if ($e) {
+                [pscustomobject]@{
+                    Name   = [string]$e.path
+                    Length = [long]$e.uncompressedSize
+                    IsDir  = [bool]($e.PSObject.Properties['dir'] -and $e.dir)
+                }
+            }
+        }
+        return
+    }
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $zip = [IO.Compression.ZipFile]::OpenRead($full)
+    try {
+        foreach ($e in $zip.Entries) {
+            [pscustomobject]@{
+                Name   = $e.FullName
+                Length = [long]$e.Length
+                IsDir  = $e.FullName.EndsWith('/')
+            }
+        }
+    } finally {
+        $zip.Dispose()
+    }
+}
+
+function Get-FileDoZipEntryText {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Path,
+        [Parameter(Mandatory)][string]$Entry,
+        [switch]$IgnoreCase,
+        [object[]]$Listed
+    )
+    $full = ConvertTo-FileDoFullPath $Path
+    $want = $Entry -replace '\\', '/'
+    $matching = {
+        param($name)
+        $norm = ([string]$name) -replace '\\', '/'
+        if ($IgnoreCase) { $norm -ieq $want } else { $norm -ceq $want }
+    }
+    if ((Test-FileDoCliOperation 'archive list') -and (Test-FileDoCliOperation 'archive extract')) {
+        # Listed first: `archive extract` exits 10 for both missing entry and bad argument (FILEDO-0391).
+        if (-not $PSBoundParameters.ContainsKey('Listed')) { $Listed = @(Get-FileDoZipEntry -Path $full) }
+        $stored = @($Listed | Where-Object { & $matching $_.Name } | ForEach-Object { $_.Name }) | Select-Object -First 1
+        if (-not $stored) { return $null }
+        $tmp = Join-Path ([IO.Path]::GetTempPath()) ('sp-zip-entry-' + [guid]::NewGuid().ToString('N'))
+        try {
+            $res = Invoke-FileDoJson -Operation 'archive extract' -Arguments @('archive', 'extract', $full, '--entry', $stored, '--out', $tmp)
+            if (-not $res.Ok) {
+                throw "filedo archive extract failed for '$Entry' in '$Path' (exit $($res.ExitCode)): $($res.Friction)"
+            }
+            return [IO.File]::ReadAllText($tmp)
+        } finally {
+            if ([IO.File]::Exists($tmp)) { [IO.File]::Delete($tmp) }
+        }
+    }
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $zip = [IO.Compression.ZipFile]::OpenRead($full)
+    try {
+        $found = @($zip.Entries | Where-Object { & $matching $_.FullName }) | Select-Object -First 1
+        if (-not $found) { return $null }
+        $reader = [IO.StreamReader]::new($found.Open(), [Text.Encoding]::UTF8, $true)
+        try { return $reader.ReadToEnd() } finally { $reader.Dispose() }
+    } finally {
+        $zip.Dispose()
+    }
+}
+
+function Expand-FileDoZipEntry {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Path,
+        [Parameter(Mandatory)][string]$Entry,
+        [Parameter(Mandatory)][string]$Destination,
+        [switch]$IgnoreCase,
+        [switch]$Replace,
+        [object[]]$Listed
+    )
+    $full = ConvertTo-FileDoFullPath $Path
+    $dstFull = ConvertTo-FileDoFullPath $Destination
+    $want = $Entry -replace '\\', '/'
+    $matching = {
+        param($name)
+        $norm = ([string]$name) -replace '\\', '/'
+        if ($IgnoreCase) { $norm -ieq $want } else { $norm -ceq $want }
+    }
+    $dstParent = Split-Path -Parent $dstFull
+    if ($dstParent -and -not (Test-Path -LiteralPath $dstParent -PathType Container)) {
+        [void][IO.Directory]::CreateDirectory($dstParent)
+    }
+
+    if ((Test-FileDoCliOperation 'archive list') -and (Test-FileDoCliOperation 'archive extract')) {
+        if (-not $PSBoundParameters.ContainsKey('Listed')) { $Listed = @(Get-FileDoZipEntry -Path $full) }
+        $stored = @($Listed | Where-Object { & $matching $_.Name } | ForEach-Object { $_.Name }) | Select-Object -First 1
+        if (-not $stored) { return $false }
+        $argsList = New-Object System.Collections.Generic.List[string]
+        [void]$argsList.Add('archive')
+        [void]$argsList.Add('extract')
+        [void]$argsList.Add($full)
+        [void]$argsList.Add('--entry')
+        [void]$argsList.Add($stored)
+        [void]$argsList.Add('--out')
+        [void]$argsList.Add($dstFull)
+        if ($Replace) { [void]$argsList.Add('--replace') }
+        $res = Invoke-FileDoJson -Operation 'archive extract' -Arguments $argsList.ToArray()
+        if (-not $res.Ok) {
+            throw "filedo archive extract failed for '$Entry' in '$Path' (exit $($res.ExitCode)): $($res.Friction)"
+        }
+        return $true
+    }
+
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $zip = [IO.Compression.ZipFile]::OpenRead($full)
+    try {
+        $found = @($zip.Entries | Where-Object { & $matching $_.FullName }) | Select-Object -First 1
+        if (-not $found) { return $false }
+        [IO.Compression.ZipFileExtensions]::ExtractToFile($found, $dstFull, [bool]$Replace)
+        return $true
+    } finally {
+        $zip.Dispose()
+    }
+}
+
+function Get-FileDoSubdirectories {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Path)
+    $full = ConvertTo-FileDoFullPath $Path
+    if (-not (Test-Path -LiteralPath $full -PathType Container)) {
+        return @()
+    }
+    if ((Test-FileDoCliOperation 'list') -and (Test-FileDoCliOption -Operation 'list' -Option '--dirs')) {
+        $res = Invoke-FileDoJson -Operation 'list' -Arguments @('list', $full, '--dirs', '--depth', '1')
+        if (-not $res.Ok) {
+            throw "filedo list --dirs failed for '$Path' (exit $($res.ExitCode)): $($res.Friction)"
+        }
+        $entries = if ($res.Json.PSObject.Properties['data'] -and $res.Json.data -and $res.Json.data.PSObject.Properties['entries']) { @($res.Json.data.entries) } else { @() }
+        return @($entries | Where-Object { $_ } | ForEach-Object {
+            [pscustomobject]@{
+                Name     = [string]$_.name
+                FullName = [IO.Path]::GetFullPath((Join-Path $full ([string]$_.path)))
+            }
+        })
+    }
+    return @(Get-ChildItem -LiteralPath $full -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+        [pscustomobject]@{
+            Name     = $_.Name
+            FullName = $_.FullName
+        }
+    })
 }
 
 function Wait-FileDoPid {

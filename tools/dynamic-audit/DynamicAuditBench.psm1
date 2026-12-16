@@ -11,6 +11,9 @@
 
 Set-StrictMode -Version Latest
 
+$fileDoHelper = Join-Path $PSScriptRoot '../../scripts/FileDoCli.ps1'
+if (Test-Path -LiteralPath $fileDoHelper -PathType Leaf) { . $fileDoHelper }
+
 function Initialize-AuditNative {
     <#
     .SYNOPSIS
@@ -790,7 +793,11 @@ function Get-OwnerProfileWitness {
     $catHash = $null
     $catBytes = $null
     if (Test-Path -LiteralPath $catPath -PathType Leaf) {
-        $catHash = (Get-FileHash -LiteralPath $catPath -Algorithm SHA256).Hash
+        $catHash = if (Get-Command Get-FileDoSha256 -ErrorAction SilentlyContinue) {
+            Get-FileDoSha256 -Path $catPath -Upper
+        } else {
+            (Get-FileHash -LiteralPath $catPath -Algorithm SHA256).Hash
+        }
         $catBytes = (Get-Item -LiteralPath $catPath).Length
     }
     $sLogs = @(Get-ChildItem -LiteralPath $folder -Filter 'Session-*.log' -File -ErrorAction SilentlyContinue |
@@ -819,7 +826,11 @@ function New-AuditRunContext {
 
     foreach ($dir in @($profileDir, $scratchDir, $runDir)) {
         if (Test-Path -LiteralPath $dir) {
-            Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction Stop
+            if (Get-Command Remove-FileDoItem -ErrorAction SilentlyContinue) {
+                Remove-FileDoItem -Path $dir -Permanent
+            } else {
+                Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction Stop
+            }
         }
         New-Item -ItemType Directory -Path $dir -Force | Out-Null
     }
@@ -964,7 +975,11 @@ function Close-AuditRunContext {
     if (-not $KeepArtifacts) {
         foreach ($dir in @($Context.profileDirectory, $Context.scratchDirectory)) {
             if (Test-Path -LiteralPath $dir) {
-                Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue
+                if (Get-Command Remove-FileDoItem -ErrorAction SilentlyContinue) {
+                    Remove-FileDoItem -Path $dir -Permanent -IgnoreErrors
+                } else {
+                    Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue
+                }
             }
         }
     }

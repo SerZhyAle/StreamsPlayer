@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 1,
+  "description": "Ordered unattended UI Automation stage walk covering StreamsPlayer user-visible features.",
+  "scenarios": [
+    {
+      "id": "01-onboarding-bundled",
+      "title": "Onboarding and bundled catalog",
+      "feature": "onboarding",
+      "script": "scenarios/01-onboarding-bundled.ps1",
+      "profile": "p1",
+      "requiresServer": false,
+      "expectedShots": [
+        "01-start",
+        "02-after-bundled",
+        "03-catalog",
+        "04-operations"
+      ],
+      "notes": "Starts on a clean isolated profile, applies the bundled catalog, dismisses preferences if shown, and opens the Operations menu."
+    },
+    {
+      "id": "02-tv-guide-download",
+      "title": "Settings tray toggle and TV guide download",
+      "feature": "tv-guide",
+      "script": "scenarios/02-tv-guide-download.ps1",
+      "profile": "p1",
+      "requiresServer": true,
+      "expectedShots": [
+        "05-settings-general",
+        "06-tv-downloaded"
+      ],
+      "notes": "Enables minimize-to-tray in General settings, enters the local XMLTV URL on Library, confirms the download prompt, and verifies HTTP 200 in the stand-in log."
+    },
+    {
+      "id": "03-playlist-import-headers",
+      "title": "Playlist import with custom request headers",
+      "feature": "playlist-import",
+      "script": "scenarios/03-playlist-import-headers.ps1",
+      "profile": "p1",
+      "requiresServer": true,
+      "expectedShots": [
+        "07-import-preview",
+        "08-search-stand"
+      ],
+      "notes": "Imports stand.m3u8 carrying #EXTVLCOPT User-Agent and Referer, applies preview, closes Settings, maximizes main window, and finds Stand TV via SearchBox."
+    },
+    {
+      "id": "04-video-stats-sleep-aspect",
+      "title": "Guarded video playback, stream stats, sleep timer, and aspect ratio",
+      "feature": "video-player",
+      "script": "scenarios/04-video-stats-sleep-aspect.ps1",
+      "profile": "p1",
+      "requiresServer": true,
+      "expectedShots": [
+        "09-video-playing",
+        "10-video-stats",
+        "11-video-sleep",
+        "12-video-aspect"
+      ],
+      "notes": "Plays Stand TV, verifies /guarded/video.ts returned HTTP 200 with playlist User-Agent and Referer, opens Stream stats, sets a 15-minute sleep timer, and switches aspect ratio to 4:3."
+    },
+    {
+      "id": "05-tv-guide-window-match",
+      "title": "TV guide window and channel programme match",
+      "feature": "tv-guide",
+      "script": "scenarios/05-tv-guide-window-match.ps1",
+      "profile": "p1",
+      "requiresServer": false,
+      "expectedShots": [
+        "13-tv-guide-window"
+      ],
+      "notes": "Opens TV guide for Stand TV and confirms matched XMLTV programmes render without errors."
+    },
+    {
+      "id": "06-tray-minimize-controls-restore",
+      "title": "Tray minimize, radio stop/resume controls, and catalog restore",
+      "feature": "tray",
+      "script": "scenarios/06-tray-minimize-controls-restore.ps1",
+      "profile": "p1",
+      "requiresServer": true,
+      "expectedShots": [
+        "14-tray-menu-playing",
+        "15-tray-menu-stopped",
+        "16-tray-restored"
+      ],
+      "notes": "Starts Stand Radio (HTTP 200 /radio.mp3), minimizes main window to the notification area, stops and resumes radio from the tray menu, and restores the catalog window."
+    },
+    {
+      "id": "07-library-backup-restore",
+      "title": "Library backup export and restore into clean profile",
+      "feature": "library-backup",
+      "script": "scenarios/07-library-backup-restore.ps1",
+      "profile": "p2",
+      "requiresServer": true,
+      "expectedShots": [
+        "17-backup-exported",
+        "18-restore-preview",
+        "19-restored-playback"
+      ],
+      "notes": "Exports backup from p1 with secrets warning confirmation, verifies JSON contents, restores via Merge into clean profile p2, and replays Stand TV proving custom headers survived."
+    },
+    {
+      "id": "08-external-control-window",
+      "title": "External control window via CLI handoff",
+      "feature": "external-control",
+      "script": "scenarios/08-external-control-window.ps1",
+      "profile": "p2",
+      "requiresServer": false,
+      "expectedShots": [
+        "20-external-control-tab1",
+        "21-external-control-tab2"
+      ],
+      "notes": "Opens External control via 'show --page external-control', verifies both tabs and command access table, and closes cleanly."
+    },
+    {
+      "id": "09-crash-and-logs",
+      "title": "Crash and application error log audit",
+      "feature": "stability",
+      "script": "scenarios/09-crash-and-logs.ps1",
+      "profile": "p2",
+      "requiresServer": false,
+      "expectedShots": [],
+      "notes": "Verifies zero Windows Application Event Log crashes (IDs 1000/1026) and zero unhandled exceptions in isolated profile logs."
+    }
+  ]
+}

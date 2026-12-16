@@ -25,6 +25,8 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+$fileDoHelper = Join-Path $root 'scripts\FileDoCli.ps1'
+if (Test-Path -LiteralPath $fileDoHelper -PathType Leaf) { . $fileDoHelper }
 Import-Module (Join-Path $PSScriptRoot 'DynamicAuditBench.psm1') -Force
 
 if ($DryRunManifestGuard) {
@@ -55,9 +57,17 @@ function Start-StandInChild {
     param([string] $RunDir)
     $readyFile = Join-Path $RunDir 'standin.ready'
     $stopFile = Join-Path $RunDir 'standin.stop'
-    Remove-Item -LiteralPath $readyFile, $stopFile -Force -ErrorAction SilentlyContinue
+    if (Get-Command Remove-FileDoItem -ErrorAction SilentlyContinue) {
+        foreach ($p in @($readyFile, $stopFile)) { Remove-FileDoItem -Path $p -Permanent -IgnoreErrors }
+    } else {
+        Remove-Item -LiteralPath $readyFile, $stopFile -Force -ErrorAction SilentlyContinue
+    }
     $standInScript = Join-Path $PSScriptRoot 'LoopbackStandIn.ps1'
-    $pwshExe = (Get-Process -Id $PID).Path
+    $pwshExe = if (Get-Command Get-FileDoProcessPath -ErrorAction SilentlyContinue) {
+        Get-FileDoProcessPath -ProcessId $PID
+    } else {
+        (Get-Process -Id $PID).Path
+    }
     if (-not $pwshExe) { $pwshExe = 'pwsh' }
     $proc = Start-Process -FilePath $pwshExe -ArgumentList @(
         '-NoProfile', '-File', $standInScript,
