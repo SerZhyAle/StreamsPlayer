@@ -287,7 +287,9 @@ jobs:
           if (-not (Test-Path $iscc)) { throw "ISCC.exe not found at $iscc" }
           $stageAbs = (Resolve-Path stage/StreamsPlayer).Path
           $distAbs = (Resolve-Path dist).Path
-          & $iscc "/DVersion=$v" "/DSourceDir=$stageAbs" "/O$distAbs" publishing\installer\StreamsPlayer.iss
+          $cli = (Get-Content -LiteralPath docs/cli-commands.json -Raw | ConvertFrom-Json).cliVersion
+          if (-not $cli) { throw "Could not read cliVersion from docs/cli-commands.json." }
+          & $iscc "/DVersion=$v" "/DCliVersion=$cli" "/DSourceDir=$stageAbs" "/O$distAbs" publishing\installer\StreamsPlayer.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed (exit $LASTEXITCODE)" }
           $name = "StreamsPlayer-$v-windows-x64-setup.exe"
           if (-not (Test-Path "dist/$name")) { throw "Installer not produced at dist/$name" }

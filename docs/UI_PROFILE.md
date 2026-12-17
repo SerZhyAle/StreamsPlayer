@@ -42,6 +42,7 @@ Recorded product decisions and permanent design variants for the unified UI cont
 
 ## 4. Surface Policies and Resolved Decisions
 
+- **Text-only command sets.** The five whole-table operations of the External control access table (Deny everything, Safe only, Ask about everything, Allow everything, Same for all devices) are text actions that name a level and draw no glyph, as one sibling set (`BUTTONS` 2.5 section 2 rule 1, `ICON-RENDER` 0.25 section 25). View tabs (External control, TV guide) are tabs, not commands, and are text only. `AnswerButtonConformanceTests` names both lists.
 - **External and folder markers.** `SettingsLinkButton` exposes `LocalizedControlType="link"` and a trailing `nav.open-external` marker; `OpenFolderGlyphButton` carries the same trailing external marker; kit command/link rows set `glyph: "nav.open-external"`.
 - **Player overlay.** Out-of-theme literal overlay colours over live video (`APP-STYLE` section 5) are retained and declared; `PlayerOverlayRecordGlyphButton` keeps >= 3:1 glyph contrast across normal, hover and pressed states.
 - **System message boxes.** Two-answer system `MessageBox.Show` prompts retained alongside `KitDialogs.Show` (`BUTTONS` section 1) pass an explicit safe default (`MessageBoxResult.No` or `MessageBoxResult.Cancel`).
@@ -53,5 +54,5 @@ Recorded product decisions and permanent design variants for the unified UI cont
 
 - **Component showcase:** launch `StreamsPlayer.exe --ui-showcase` with `STREAMSPLAYER_DATA_DIRECTORY` set to a throw-away directory (`UiShowcaseWindow`).
 - **Settings page timing log:** set `STREAMSPLAYER_SETTINGS_TIMING_LOG` (`KitSettingsShell.TimingLogVariable`) to a JSONL path to capture first-visit and warm page-switch timings recorded by `StreamsPlayerKitHost.TimingComplete`.
-- **UiKit consumption guard:** run `pwsh -NoProfile -File ./scripts/Test-UiKitConsumption.ps1` (`release-scripts` fast-tier area).
+- **UiKit consumption guard:** run `pwsh -NoProfile -File ./scripts/Test-UiKitConsumption.ps1` (`release-scripts-b` fast-tier area).
 - **Site UI gate:** run `pwsh -NoProfile -File ./tools/site/Test-SiteUi.ps1` (static) or `-Rendered` (headless browser).

@@ -48,6 +48,9 @@ internal sealed class FlyleafVideoBackend : IVideoBackend
 
     private readonly Player _player;
     private readonly Config _config;
+    // STRWIN-0417 (S14-1): the library's own browser identity, read before any leg writes over it. A channel with no
+    // User-Agent of its own opens with this one; removing the key would send FFmpeg's Lavf agent instead.
+    private readonly string? _defaultUserAgent;
     private readonly FlyleafHost _host;
     private readonly CurrentLog _log;
     private string _lastUrl = string.Empty;
@@ -91,6 +94,7 @@ internal sealed class FlyleafVideoBackend : IVideoBackend
         _log = log;
         EnsureEngineStarted(log); // throws if the FFmpeg natives are unavailable -> factory falls back to LibVLC
         _config = new Config();
+        _config.Demuxer.FormatOpt.TryGetValue("user_agent", out _defaultUserAgent);
         _config.Player.AutoPlay = true;
         // rtsp-over-tcp and HTTP auto-reconnect are FlyleafLib defaults; per-play tuning happens in Play.
         _player = new Player(_config);
@@ -385,10 +389,12 @@ internal sealed class FlyleafVideoBackend : IVideoBackend
         // STRWIN-0387 (S08-8): set both transport states explicitly per leg so false is not masked by
         // FlyleafLib's TCP default or a previous leg's setting on this backend.
         _config.Demuxer.FormatOpt["rtsp_transport"] = rtspOverTcp ? "tcp" : "udp";
-        ApplyHttpOption("user_agent", httpHeaders?.UserAgent);
+        ApplyHttpOption("user_agent", httpHeaders?.UserAgent ?? _defaultUserAgent);
         ApplyHttpOption("referer", httpHeaders?.Referrer);
 
-        _lastUrl = url.ToString();
+        // STRWIN-0417 (S14-4): the engine hands this string to FFmpeg unchanged, and ToString() un-escapes it -
+        // an encoded space or non-ASCII character would be requested as a different address.
+        _lastUrl = url.AbsoluteUri;
         _audioTracks = TrackSnapshot.Empty; // the previous source's tracks are not this one's
         _subtitleTracks = TrackSnapshot.Empty;
         _publishedNowPlaying = null; // and the previous source's title is not this one's either
@@ -816,12 +822,27 @@ internal sealed class FlyleafVideoBackend : IVideoBackend
         _log.Event("FLYLEAF BUFFER", "state=completed", $"ok={e.Success}", $"fill_ms={_bufferClock.ElapsedMilliseconds}", $"url={_lastUrl}");
         if (e.Success)
         {
+            ApplyDeinterlaceAtFirstPicture();
             BufferingChanged?.Invoke(100f);
         }
         else
         {
             _log.Event("FLYLEAF ERROR", "source=buffering", $"url={_lastUrl}");
             EncounteredError?.Invoke();
+        }
+    }
+
+    // STRWIN-0417 (S18-2): the video processor is chosen with the first decoded frame, after the open completes, so a
+    // remembered Deinterlace Off can only be applied here. Raised on the playback thread, hence the guard (SP-0166).
+    private void ApplyDeinterlaceAtFirstPicture()
+    {
+        try
+        {
+            ApplyDeinterlaceMode();
+        }
+        catch (Exception exception)
+        {
+            HandlerBoundary.Report("FlyleafVideoBackend.BufferingCompleted", exception, notifyUser: false);
         }
     }
 

@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Threading;
 using Microsoft.Win32;
 using StreamsPlayer.Core;
 using Sza.UiKit.Model;
@@ -15,7 +16,17 @@ namespace StreamsPlayer.App;
 public partial class MainWindow
 {
     internal int WaitingCatalogReferenceCount =>
-        LibraryBackupRestorer.CountWaitingReferences(_state, _tvSchedule.Bindings.Values.ToList());
+        LibraryBackupRestorer.CountWaitingReferences(_state, LibraryBindingsInMemory());
+
+    // The schedule's copy in memory can still hold the pairing of a channel deleted in this session.
+    private IReadOnlyList<TvScheduleBinding> LibraryBindingsInMemory() =>
+        _store.WithoutRemovedChannelBindings(_tvSchedule.Bindings.Values);
+
+    private async Task<(IReadOnlyList<TvScheduleBinding> Bindings, bool Unreadable)> ReadLibraryBindingsAsync()
+    {
+        var (bindings, unreadable) = await _tvScheduleStore.TryReadBindingsStrictAsync();
+        return (_store.WithoutRemovedChannelBindings(bindings), unreadable);
+    }
 
     private async Task ExportLibraryBackupAsync(Window owner)
     {
@@ -33,7 +44,7 @@ public partial class MainWindow
             return;
         }
 
-        var (bindings, bindingsUnreadable) = await _tvScheduleStore.TryReadBindingsStrictAsync();
+        var (bindings, bindingsUnreadable) = await ReadLibraryBindingsAsync();
         if (bindingsUnreadable)
         {
             _log.Event("LIBRARY BACKUP EXPORT REFUSE", "verdict=StoreUnreadable");
@@ -180,7 +191,7 @@ public partial class MainWindow
             return;
         }
 
-        var (bindingsAtOpen, bindingsUnreadable) = await _tvScheduleStore.TryReadBindingsStrictAsync();
+        var (bindingsAtOpen, bindingsUnreadable) = await ReadLibraryBindingsAsync();
         if (bindingsUnreadable)
         {
             _log.Event("LIBRARY BACKUP RESTORE REFUSE", "verdict=StoreUnreadable");
@@ -235,7 +246,7 @@ public partial class MainWindow
         }
 
         // Rule 21: compute against the live state at commit time; if Replace sees a changed library, confirm again.
-        var (liveBindings, liveBindingsUnreadable) = await _tvScheduleStore.TryReadBindingsStrictAsync();
+        var (liveBindings, liveBindingsUnreadable) = await ReadLibraryBindingsAsync();
         if (liveBindingsUnreadable)
         {
             _log.Event("LIBRARY BACKUP RESTORE REFUSE", "verdict=StoreUnreadable");
@@ -266,22 +277,40 @@ public partial class MainWindow
         SetBusy(true);
         try
         {
+            // Off the UI thread: the result is computed over the whole catalog, inside the state gate (rule 21).
             var commit = await CommitStateAsync(
-                current =>
-                {
-                    restoreResult = LibraryBackupRestorer.Apply(
-                        current,
-                        bindingsSnapshot,
-                        fileDocument,
-                        chosenMode,
-                        DateTimeOffset.UtcNow);
-                    return restoreResult.State;
-                },
+                (current, cancellationToken) => Task.Run(
+                    () =>
+                    {
+                        restoreResult = LibraryBackupRestorer.Apply(
+                            current,
+                            bindingsSnapshot,
+                            fileDocument,
+                            chosenMode,
+                            DateTimeOffset.UtcNow,
+                            publishedBankUrls: ReadBundledSnapshotUrlsOffline());
+                        return restoreResult.State;
+                    },
+                    cancellationToken),
                 (restoredState, cancellationToken) => store.CommitLibraryRestoreAsync(
                     restoredState,
                     restoreResult?.Bindings ?? bindingsSnapshot,
                     scheduleStore,
                     cancellationToken));
+
+            // STRWIN-0443: a removed channel takes its stored password with it. A pending restore is already committed
+            // (rule 28), so it counts; an id the file brought back is in the restored library and keeps its own.
+            if (restoreResult is not null && (commit.Saved || commit.Failure is LibraryRestorePendingException))
+            {
+                var kept = restoreResult.State.Channels.Select(channel => channel.Id).ToHashSet();
+                TryForgetBroadcastPasswords(restoreResult.RemovedChannelIds.Where(id => !kept.Contains(id)));
+            }
+
+            if (commit.Failure is LibraryRestorePendingException pending)
+            {
+                await ReportPendingLibraryRestoreAsync(owner, pending);
+                return;
+            }
 
             if (!commit.Saved || restoreResult is null)
             {
@@ -328,7 +357,7 @@ public partial class MainWindow
             return;
         }
 
-        var (bindings, bindingsUnreadable) = await _tvScheduleStore.TryReadBindingsStrictAsync();
+        var (bindings, bindingsUnreadable) = await ReadLibraryBindingsAsync();
         if (bindingsUnreadable)
         {
             ShowLibraryBackupMessage(owner, LocalizationService.Get("LibraryBackupErrorStoreUnreadable"), Tone.Warning);
@@ -372,6 +401,12 @@ public partial class MainWindow
             },
             (state, cancellationToken) => store.CommitLibraryRestoreAsync(state, nextBindings, scheduleStore, cancellationToken));
 
+        if (commit.Failure is LibraryRestorePendingException pending)
+        {
+            await ReportPendingLibraryRestoreAsync(owner, pending);
+            return;
+        }
+
         if (!commit.Saved)
         {
             ShowLibraryBackupMessage(owner, LocalizationService.Get("LibraryBackupErrorWriteFailed"), Tone.Warning);
@@ -381,6 +416,21 @@ public partial class MainWindow
         ApplyTvSchedule(_tvSchedule.Document, nextBindings);
         _log.Event("LIBRARY BACKUP CLEAR WAITING", $"cleared={waiting}");
         SetStatus("LibraryBackupClearWaitingDone");
+    }
+
+    /// <summary>
+    /// Rule 28: the change is committed and the next start's recovery puts it in place, so this session writes nothing
+    /// over it - the same closed state a recovery that fails at start-up leaves - and the user is told to restart rather
+    /// than that the library is unchanged.
+    /// </summary>
+    private async Task ReportPendingLibraryRestoreAsync(Window owner, LibraryRestorePendingException pending)
+    {
+        _catalogStateUnreadable = true;
+        _log.Event("LIBRARY BACKUP RESTORE PENDING", $"error={pending.InnerException?.GetType().Name ?? "none"}");
+
+        // After the queued "could not save, will try again" status of the failed commit, which would mislead here.
+        await Dispatcher.InvokeAsync(ClearStatus, DispatcherPriority.Background);
+        ShowLibraryBackupMessage(owner, LocalizationService.Get("LibraryBackupRestorePending"), Tone.Warning);
     }
 
     /// <summary>
@@ -394,7 +444,7 @@ public partial class MainWindow
             return;
         }
 
-        var currentBindings = _tvSchedule.Bindings.Values.ToList();
+        var currentBindings = LibraryBindingsInMemory();
         if (currentBindings.Count == 0)
         {
             return;

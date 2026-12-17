@@ -31,6 +31,9 @@ public partial class App
     /// <summary>SP-0271: the single-instance lock <see cref="Program"/> already took on a bare start, when it did.</summary>
     internal SingleInstanceLock? HandedLock { get; init; }
 
+    /// <summary>The launch line <see cref="Program"/> made absolute, when it replaces the process's own.</summary>
+    internal IReadOnlyList<string>? HandedArguments { get; init; }
+
     private Task<AppCommandResponse> OnCommandAsync(AppCommandRequest request, CancellationToken cancellationToken) =>
         OnCommandAsync(request, remote: false, cancellationToken);
 
@@ -93,8 +96,33 @@ public partial class App
 
         var refused = remote ? null : AppCommandPolicy.CheckRisk(request.RequestId, parse.Entry, window.AcceptsRestrictedCommands,
             LocalizationService.Get("AcceptsRestrictedCommands"));
+        if (refused is not null)
+        {
+            return LoggedAsync(request, Task.FromResult(refused));
+        }
+
         return LoggedAsync(request,
-            refused is not null ? Task.FromResult(refused) : Run(parse, request, remote, window, cancellationToken));
+            !window.StartupResumeSettled.IsCompleted && AppPlaybackCommands.WaitsForStartupResume(parse.Entry.Name)
+                ? RunAfterStartupResumeAsync(parse, request, remote, window, cancellationToken)
+                : Run(parse, request, remote, window, cancellationToken));
+    }
+
+    /// <summary>
+    /// Holds a playback command until the start-up resume is over. One that is not over inside the verb's own bound
+    /// answers busy and runs nothing, so no command starts after its caller has stopped waiting.
+    /// </summary>
+    private async Task<AppCommandResponse> RunAfterStartupResumeAsync(
+        AppCommandParse parse, AppCommandRequest request, bool remote, MainWindow window, CancellationToken cancellationToken)
+    {
+        using var delay = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var bound = AppCommandPolicy.CompletionBound(parse.Entry!) - TimeSpan.FromSeconds(1);
+        var first = await Task.WhenAny(window.StartupResumeSettled, Task.Delay(bound, delay.Token));
+        delay.Cancel();
+        cancellationToken.ThrowIfCancellationRequested();
+        // Asked again: a dialog may have opened, or the close begun, during the wait.
+        return first == window.StartupResumeSettled && BusyCause(window) is null
+            ? await Run(parse, request, remote, window, cancellationToken)
+            : AppCommandResponse.Busy(request.RequestId, AppCommandMessages.NotResponding);
     }
 
     /// <summary>Waits for what <see cref="ExecuteCommand"/> started, then logs the outcome - on the UI thread, where the log is written.</summary>

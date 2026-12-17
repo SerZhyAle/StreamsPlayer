@@ -78,6 +78,7 @@ public partial class App : Application
         // rotates no session log and opens no window: it hands its request over and ends.
         var identity = SingleInstanceIdentity.For(
             AppPaths.DataDirectory, AppPaths.DefaultDataDirectory, Process.GetCurrentProcess().SessionId);
+        var arguments = HandedArguments ?? e.Args;
         // SP-0271: Program.Main may already hold the lock - a bare start or a `start` verb with nothing running.
         if (HandedLock is { } handed)
         {
@@ -87,11 +88,14 @@ public partial class App : Application
         {
             var lockResult = SingleInstanceLock.TryAcquire(identity.MutexName, TimeSpan.Zero, out _instanceLock);
             if (lockResult != SingleInstanceLockResult.Acquired
-                && !HandOverToRunningCopy(identity, e.Args, lockResult, out _instanceLock))
+                && !HandOverToRunningCopy(identity, arguments, lockResult, out _instanceLock))
             {
                 return;
             }
         }
+
+        // STRWIN-0394: read first and cleared, so no program this one starts inherits it.
+        var startedForPlay = AppCommandColdStartHandoff.TakePlayStart();
 
         // SP-0120: the default, OnLastWindowClose, ended the process as soon as the main window was gone - which
         // is before its asynchronous close work had got past its first await. The process now ends when that
@@ -129,6 +133,9 @@ public partial class App : Application
                 $"requested={requested}", $"path={AppPaths.DataDirectory}");
         }
 
+        // STRWIN-0436 (SIBLING-INVOCATION rule 1): a copy or the MSIX build registers itself for other programs.
+        SiblingInstallRecordWriter.Ensure(_log);
+
         // STRWIN-0394 (APP-COMMANDS 0.4 item AC): constructed here and started by MainWindow once its initial catalog
         // load finishes, so a cold-start waiting client connects only when the window is ready to execute commands.
         _activationListener = new ActivationPipeListener(
@@ -155,7 +162,7 @@ public partial class App : Application
         _ = RemoteTarget.StartAsync(_remoteCommands.Token);
         Exchange.Start();
 
-        var window = new MainWindow(_log, StreamLaunchRequest.Parse(e.Args));
+        var window = new MainWindow(_log, StreamLaunchRequest.Parse(arguments)) { StartedForPlayCommand = startedForPlay };
         window.InitializeExchangeStatus(Exchange);
         window.InitializeBroadcastIndicator();
         window.StartupReady = StartActivationListener;
@@ -230,6 +237,8 @@ public partial class App : Application
 
         _sessionEnding = true;
         _closeClock ??= Stopwatch.StartNew();
+        // Before the token below and the close: the first drops the answer, the second takes the WM_ENDSESSION hook away.
+        SendOwedPowerAnswer();
         // STRWIN-0303: no remote request starts once the exit has begun; one already running is answered or abandoned.
         _remoteCommands.Cancel();
         _log?.Event("SESSION ENDING", $"reason={e.ReasonSessionEnding}");
@@ -244,6 +253,51 @@ public partial class App : Application
         }
 
         CompleteExit();
+    }
+
+    /// <summary>How long a session end waits for the accepted answer of a remote restart or shutdown to leave.</summary>
+    private static readonly TimeSpan PowerAnswerWait = TimeSpan.FromSeconds(2);
+
+    /// <summary>
+    /// <c>REMOTE-CONTROL</c> rule 22: this session end is what a submitted restart or shutdown was waiting for. When
+    /// another device asked for it, its accepted answer and log line go out now. The target writes the log line after
+    /// the reply, so that line is what is waited for.
+    /// </summary>
+    private void SendOwedPowerAnswer()
+    {
+        if (RemoteTarget is not { } target)
+        {
+            return;
+        }
+
+        var since = DateTimeOffset.UtcNow;
+        var sent = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnLogChanged()
+        {
+            if (target.LatestLog(8).Any(entry => entry.At >= since && entry.Outcome == AppCommandStatus.Accepted))
+            {
+                sent.TrySetResult();
+            }
+        }
+
+        target.LogChanged += OnLogChanged;
+        try
+        {
+            if (!Power.NoteSessionEnding())
+            {
+                return;
+            }
+
+            var bound = RemainingCloseTime < PowerAnswerWait ? RemainingCloseTime : PowerAnswerWait;
+            if (!WaitPumping(sent.Task, bound))
+            {
+                _log?.Event("SHUTDOWN DEADLINE", "path=power_answer", $"after_ms={bound.TotalMilliseconds:F0}");
+            }
+        }
+        finally
+        {
+            target.LogChanged -= OnLogChanged;
+        }
     }
 
     /// <summary>
@@ -342,23 +396,17 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// How long a later copy waits for the lock of a copy that refused or did not answer its launch (SP-0170):
-    /// the running copy's close work is bounded by <see cref="CloseWorkDeadline"/>, and the lock is released
-    /// right after it.
-    /// </summary>
-    private static readonly TimeSpan LockHandoverWait = CloseWorkDeadline + TimeSpan.FromSeconds(2);
-
-    /// <summary>
     /// SP-0118: this is a later copy. Its request goes to the running one, and it exits with 0. If the
     /// running copy does not answer, it says so and exits - never falling back to a second full instance,
     /// which is what used to overwrite the first one's state.
     /// </summary>
     /// <remarks>
-    /// SP-0170: a launch the running copy refuses - it is closing - or does not answer is not lost. The running
-    /// copy's lock is waited for, and when it is released this copy becomes the first one and starts with the
-    /// launch it was given; that is not a second instance, the first being gone. Only a lock that never
-    /// comes free ends in the "did not answer" notice. A launch beyond the receiver's limits, and a lock this
-    /// copy may not open (an elevated copy holds it), each get a notice of their own.
+    /// SP-0170: a launch the running copy refuses - it is closing - or does not answer - it is still starting - is
+    /// not lost. The send is repeated and the running copy's lock is waited for (<see cref="ActivationHandover"/>);
+    /// when the lock is released this copy becomes the first one and starts with the launch it was given; that is
+    /// not a second instance, the first being gone. Only a launch never taken and a lock that never comes free end
+    /// in the "did not answer" notice. A launch beyond the receiver's limits, and a lock this copy may not open (an
+    /// elevated copy holds it), each get a notice of their own.
     /// </remarks>
     /// <returns><see langword="true"/> when this copy became the first one and <paramref name="acquired"/> holds the lock.</returns>
     private bool HandOverToRunningCopy(
@@ -367,31 +415,33 @@ public partial class App : Application
         SingleInstanceLockResult lockResult,
         out SingleInstanceLock? acquired)
     {
-        acquired = null;
+        SingleInstanceLock? held = null;
         ForegroundActivation.AllowAnyProcessToTakeForeground();
-        switch (ActivationPipeClient.TrySend(identity.PipeName, arguments, ActivationPipeClient.ConnectTimeout))
+        var outcome = ActivationHandover.Run(
+            () => ActivationPipeClient.TrySend(identity.PipeName, arguments, ActivationPipeClient.ConnectTimeout),
+            lockResult == SingleInstanceLockResult.Inaccessible
+                ? null
+                : wait => SingleInstanceLock.TryAcquire(identity.MutexName, wait, out held) == SingleInstanceLockResult.Acquired,
+            ActivationHandover.StartupBound);
+        acquired = held;
+        switch (outcome)
         {
-            case ActivationSendResult.Delivered:
+            case ActivationHandoverOutcome.BecameFirst:
+                return true;
+            case ActivationHandoverOutcome.Delivered:
                 Shutdown(0);
-                return false;
-            case ActivationSendResult.TooLarge:
+                break;
+            case ActivationHandoverOutcome.TooLarge:
                 EndWithNotice("SecondInstanceLaunchTooLarge");
-                return false;
+                break;
+            case ActivationHandoverOutcome.LockInaccessible:
+                EndWithNotice("SecondInstanceElevated");
+                break;
+            default:
+                EndWithNotice("SecondInstanceNoAnswer");
+                break;
         }
 
-        if (lockResult == SingleInstanceLockResult.Inaccessible)
-        {
-            EndWithNotice("SecondInstanceElevated");
-            return false;
-        }
-
-        if (SingleInstanceLock.TryAcquire(identity.MutexName, LockHandoverWait, out acquired)
-            == SingleInstanceLockResult.Acquired)
-        {
-            return true;
-        }
-
-        EndWithNotice("SecondInstanceNoAnswer");
         return false;
     }
 

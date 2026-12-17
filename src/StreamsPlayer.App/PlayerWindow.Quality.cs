@@ -167,7 +167,8 @@ public partial class PlayerWindow
     /// </summary>
     private async Task LoadQualityLadderAsync()
     {
-        var reading = await StreamQualityLadderProbe.ReadAsync(_channel.Url, _sessionCts.Token);
+        var reading = await StreamQualityLadderProbe.ReadAsync(
+            _channel.Url, _sessionCts.Token, StreamHttpHeaders.ForChannel(_channel)); // STRWIN-0417 (S18-3)
         if (_closing)
         {
             return;

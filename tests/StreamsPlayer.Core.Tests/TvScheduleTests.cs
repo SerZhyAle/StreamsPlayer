@@ -602,6 +602,58 @@ public sealed class TvScheduleTests
         Assert.Equal(TvScheduleSourcesError.TooManySources, error);
     }
 
+    // STRWIN-0417 (S20-1): one station under a different identifier in each guide must not end up bound to neither.
+    [Fact]
+    public void TvScheduleMerger_SameStationUnderTwoIdsKeepsTheNameOnTheEarlierSource()
+    {
+        var first = new[] { new TvScheduleChannel("1tv", ["Station One"], [new TvProgramme(Now, Now.AddHours(1), "First")]) };
+        var second = new[] { new TvScheduleChannel("ch001", ["Station One HD"], [new TvProgramme(Now, Now.AddHours(1), "Second")]) };
+
+        var merged = TvScheduleMerger.Merge([first, second], Now);
+
+        Assert.Equal(["1tv", "ch001"], merged.Select(c => c.Id));
+        Assert.Equal("1tv", Assert.Single(TvScheduleMatcher.BuildNameIndex(merged)).Value);
+        // The later identifier still resolves a channel that carries it.
+        Assert.Equal("Second", Assert.Single(merged[1].Programmes).Title);
+    }
+
+    [Fact]
+    public void TvScheduleMerger_AChannelWithNoProgrammesDoesNotTakeTheNameFromALaterSource()
+    {
+        var first = new[] { new TvScheduleChannel("1tv", ["Station One"], []) };
+        var second = new[] { new TvScheduleChannel("ch001", ["Station One"], [new TvProgramme(Now, Now.AddHours(1), "Show")]) };
+
+        var merged = TvScheduleMerger.Merge([first, second], Now);
+
+        Assert.Equal("ch001", Assert.Single(TvScheduleMatcher.BuildNameIndex(merged)).Value);
+    }
+
+    // STRWIN-0417 (S20-3): priority covers overlapping programmes, not only identical slots; gaps are still filled.
+    [Fact]
+    public void TvScheduleMerger_LaterSourceProgrammeOverlappingAnEarlierOneIsDropped()
+    {
+        var first = new[]
+        {
+            new TvScheduleChannel("c1", ["One"], [
+                new TvProgramme(Now, Now.AddHours(1), "News"),
+                new TvProgramme(Now.AddHours(2), Now.AddHours(3), "Film")
+            ])
+        };
+        var second = new[]
+        {
+            new TvScheduleChannel("c1", ["One"], [
+                new TvProgramme(Now.AddMinutes(5), Now.AddHours(1), "News shifted"),
+                new TvProgramme(Now.AddHours(1), Now.AddHours(2), "Gap filler"),
+                new TvProgramme(Now.AddMinutes(150), Now.AddHours(4), "Overlaps film"),
+                new TvProgramme(Now.AddHours(3), Now.AddHours(4), "After film")
+            ])
+        };
+
+        var merged = TvScheduleMerger.Merge([first, second], Now);
+
+        Assert.Equal(["News", "Gap filler", "Film", "After film"], Assert.Single(merged).Programmes.Select(p => p.Title));
+    }
+
     [Fact]
     public void TvScheduleMerger_MergesSourcesAndEarlierSourceWinsDuplicateSlot()
     {

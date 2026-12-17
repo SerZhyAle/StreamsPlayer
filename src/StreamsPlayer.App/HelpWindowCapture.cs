@@ -80,7 +80,7 @@ internal static class HelpWindowCapture
             var markers = request.Markers.Select(marker => (marker.Id, Element: window.FindName(marker.Control) as FrameworkElement
                 ?? throw new InvalidDataException($"No control named {marker.Control} for help marker {marker.Id}."))).ToArray();
             var width = (int)window.Width;
-            const int height = 760;
+            const int height = 1040;
             var size = new Size(width, height);
             window.Content = null;
             var viewport = new Border
@@ -127,7 +127,7 @@ internal static class HelpWindowCapture
         var bounds = element.TransformToAncestor(viewport).TransformBounds(new Rect(element.RenderSize));
         if (bounds.Width <= 0 || bounds.Height <= 0 || !new Rect(size).Contains(bounds))
         {
-            throw new InvalidDataException($"Help marker {id} is outside the capture viewport or has no visible bounds.");
+            throw new InvalidDataException($"Help marker {id} is outside the capture viewport or has no visible bounds: {bounds} in {size}.");
         }
 
         for (Visual? visual = element; visual is not null && visual != viewport; visual = VisualTreeHelper.GetParent(visual) as Visual)

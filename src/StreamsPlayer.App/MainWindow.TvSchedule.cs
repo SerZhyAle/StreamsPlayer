@@ -135,7 +135,7 @@ public partial class MainWindow
 
     /// <summary>Hands a player window its channel's now/next lookup and TV guide opener against whatever schedule is current.</summary>
     private void AttachTvSchedule(PlayerWindow window, StreamChannel channel) =>
-        window.AttachTvSchedule(now => _tvSchedule.NowAndNext(channel.Url, now), () => OpenTvGuide(channel));
+        window.AttachTvSchedule(now => _tvSchedule.NowAndNext(channel.Url, now), () => OpenTvGuide(channel, window));
 
     private async Task DownloadTvScheduleAsync(Window owner)
     {
@@ -309,11 +309,19 @@ public partial class MainWindow
 
     private void TvGuideButton_Click(object sender, RoutedEventArgs e) => OpenTvGuide(_selectedRow?.Channel);
 
-    internal void OpenTvGuide(StreamChannel? channel)
+    /// <summary>Opens or re-activates the single TV guide for the window that asked (the catalog by default).</summary>
+    /// <remarks>
+    /// STRWIN-0446: a companion surface with no owner - owned by the catalog it was hidden with it, and a player's
+    /// TV guide button did nothing. It takes the caller's Topmost so it never opens beneath an on-top player;
+    /// MainWindow_Closing closes it.
+    /// </remarks>
+    internal void OpenTvGuide(StreamChannel? channel, Window? caller = null)
     {
         var target = channel ?? _selectedRow?.Channel;
+        var topmost = (caller ?? DialogOwner).Topmost;
         if (_tvGuideWindow is { IsLoaded: true } existing)
         {
+            existing.Topmost = topmost;
             existing.FocusChannel(target);
             if (existing.WindowState == WindowState.Minimized)
             {
@@ -324,13 +332,14 @@ public partial class MainWindow
             return;
         }
 
-        var window = new TvGuideWindow(
+        TvGuideWindow? window = null;
+        window = new TvGuideWindow(
             () => _tvSchedule,
             () => _state.Channels,
             selected => PlayChannelAsync(selected, rememberSelection: true),
-            () => OpenSettings(KitSettingsShell.LibraryPageIndex),
-            EditTvScheduleBindingAsync,
-            target) { Owner = this };
+            () => OpenSettingsFromTvGuide(window!),
+            bound => EditTvScheduleBindingAsync(bound, window!),
+            target) { Topmost = topmost };
         window.Closed += (_, _) =>
         {
             if (ReferenceEquals(_tvGuideWindow, window))
@@ -340,6 +349,22 @@ public partial class MainWindow
         };
         _tvGuideWindow = window;
         window.Show();
+    }
+
+    /// <summary>Settings is owned by the catalog, so the catalog comes on screen first, and the guide steps below.</summary>
+    private void OpenSettingsFromTvGuide(TvGuideWindow guide)
+    {
+        var topmost = guide.Topmost;
+        guide.Topmost = false;
+        try
+        {
+            ShowCatalogFromTray();
+            OpenSettings(KitSettingsShell.LibraryPageIndex);
+        }
+        finally
+        {
+            guide.Topmost = topmost;
+        }
     }
 
     /// <summary>The channel menu's entry for opening the 36-hour TV guide for this picture channel.</summary>
@@ -364,23 +389,24 @@ public partial class MainWindow
         }
 
         var item = new MenuItem { Header = LocalizationService.Get("MenuTvScheduleBinding"), Tag = row };
-        item.Click += (_, _) => HandlerBoundary.Run("TvScheduleBindingMenuItem.Click", () => EditTvScheduleBindingAsync(row.Channel));
+        item.Click += (_, _) => HandlerBoundary.Run("TvScheduleBindingMenuItem.Click", () => EditTvScheduleBindingAsync(row.Channel, DialogOwner));
         return item;
     }
 
-    private async Task EditTvScheduleBindingAsync(StreamChannel channel)
+    private async Task EditTvScheduleBindingAsync(StreamChannel channel, Window owner)
     {
         var dialog = new TvScheduleBindingWindow(
             StreamTitleFormatter.Display(channel.Title),
             _tvSchedule.Channels,
-            _tvSchedule.ChannelFor(channel.Url)?.Id) { Owner = DialogOwner };
+            _tvSchedule.ChannelFor(channel.Url)?.Id) { Owner = owner };
         if (dialog.ShowDialog() != true)
         {
             return;
         }
 
         var key = CatalogUrlIdentity.Normalize(channel.Url);
-        var bindings = _tvSchedule.Bindings.Values
+        // STRWIN-0448 (R5-2): a deleted channel's pairing is not written back, so it cannot reach a backup.
+        var bindings = LibraryBindingsInMemory()
             .Where(binding => !string.Equals(CatalogUrlIdentity.Normalize(binding.Url), key, StringComparison.Ordinal))
             .ToList();
         if (dialog.Choice != TvScheduleBindingChoice.Automatic)

@@ -164,9 +164,21 @@ Step 'winget' 'manifests' {
         Remove-FileDoItem -Path $existingFile.FullName -Permanent -IgnoreErrors
     }
     $renderDir = Join-Path $dossier 'winget-render'
-    pwsh -NoProfile -File (Join-Path $root 'publishing/winget/New-WingetManifests.ps1') -Tag $tag -OutputDirectory $renderDir `
-        -InstallerSha256 $setupSha -ReleaseDate $releaseDay -ReleaseNotes (Notes 'en-us') -ReleaseNotesRu (Notes 'ru') -ReleaseNotesUk (Notes 'uk') 2>&1 | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw "publishing/winget/New-WingetManifests.ps1 failed (exit $LASTEXITCODE)." }
+    if (Test-Path $renderDir) { Remove-FileDoItem -Path $renderDir -Permanent }
+    # The renderer, its templates and the version rule are exported from the tag: the working tree may have moved on.
+    $source = Join-Path ([IO.Path]::GetTempPath()) "sp-winget-$Version"
+    if (Test-Path $source) { Remove-FileDoItem -Path $source -Permanent }
+    try {
+        New-Item -ItemType Directory -Force $source | Out-Null
+        $archive = Join-Path $source 'tag.zip'
+        git archive --format=zip "--output=$archive" $tag publishing/winget scripts/ReleaseVersion.ps1 2>&1 | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "git archive of $tag failed (exit $LASTEXITCODE)." }
+        Expand-Archive -LiteralPath $archive -DestinationPath $source
+        pwsh -NoProfile -File (Join-Path $source 'publishing/winget/New-WingetManifests.ps1') -Tag $tag -OutputDirectory $renderDir `
+            -InstallerSha256 $setupSha -ReleaseDate $releaseDay -ReleaseNotes (Notes 'en-us') -ReleaseNotesRu (Notes 'ru') -ReleaseNotesUk (Notes 'uk') 2>&1 | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "publishing/winget/New-WingetManifests.ps1 of $tag failed (exit $LASTEXITCODE)." }
+    }
+    finally { if (Test-Path $source) { Remove-FileDoItem -Path $source -Permanent -IgnoreErrors } }
     foreach ($manifestFile in @(Get-ChildItem -LiteralPath $renderDir -File)) {
         Move-FileDoItem -Source $manifestFile.FullName -Destination (Join-Path $out $manifestFile.Name) -Replace -Permanent
     }
@@ -180,10 +192,15 @@ Step 'winget' 'manifests' {
 }
 Step 'winget' 'pull request' {
     $login = (gh api user --jq .login 2>$null)
-    $found = gh pr list -R microsoft/winget-pkgs --author $login --state all --search "SerZhyAle.StreamsPlayer $Version in:title" --json number,state,url,title 2>$null | ConvertFrom-Json
+    if ($LASTEXITCODE -ne 0 -or -not $login) { throw "The pull requests could not be read: gh api user failed (exit $LASTEXITCODE)." }
+    $json = gh pr list -R microsoft/winget-pkgs --author $login --state all --search "SerZhyAle.StreamsPlayer $Version in:title" --json number,state,url,title 2>$null
+    if ($LASTEXITCODE -ne 0) { throw "The pull requests could not be read: gh pr list failed (exit $LASTEXITCODE)." }
+    $found = @($json | ConvertFrom-Json)
     if ($found) {
-        $pr = $found | Select-Object -First 1
-        Add-Item 'winget' 'pull request' $pr.state.ToLowerInvariant() $pr.url "#$($pr.number): merged means live in a day; open means the bots or a moderator are working"
+        # A closed request that was resubmitted must not hide the one that replaced it.
+        $pr = @($found | Where-Object { $_.state -ne 'CLOSED' }) + $found | Select-Object -First 1
+        $meaning = if ($pr.state -eq 'CLOSED') { 'closed without a merge: read why and submit again' } else { 'merged means live in a day; open means the bots or a moderator are working' }
+        Add-Item 'winget' 'pull request' $pr.state.ToLowerInvariant() $pr.url "#$($pr.number): $meaning"
         Set-Content (Join-Path $dossier 'winget/PULL_REQUEST.txt') $pr.url -Encoding ascii
     }
     else { Add-Item 'winget' 'pull request' 'TODO' '' "none found: submit the manifests of $(Show-Path (Join-Path $dossier 'winget')) (publishing/winget/README.md)" }
@@ -227,7 +244,8 @@ Step 'store' 'submission status' {
 }
 
 # --- README -------------------------------------------------------------------------------------------------------------------
-$bad = @($items | Where-Object { $_.State -in 'FAIL', 'MISSING', 'STALE' })
+# A closed pull request and every *failed Store status (certificationfailed, publishfailed, ..) are bad too.
+$bad = @($items | Where-Object { $_.State -in 'FAIL', 'MISSING', 'STALE', 'closed', 'canceled' -or $_.State -like '*failed' })
 $sb = [System.Text.StringBuilder]::new()
 [void]$sb.AppendLine("# Release $Version")
 [void]$sb.AppendLine('')
@@ -251,7 +269,7 @@ foreach ($i in $items) { [void]$sb.AppendLine("| $($i.Channel) | $($i.Item) | **
 if ($bad.Count) {
     [void]$sb.AppendLine('## Needs attention')
     [void]$sb.AppendLine('')
-    foreach ($b in $bad) { [void]$sb.AppendLine("- $($b.Channel) / $($b.Item): $($b.Note)") }
+    foreach ($b in $bad) { [void]$sb.AppendLine("- $($b.Channel) / $($b.Item): $($b.State) - $($b.Note)") }
 }
 [IO.File]::WriteAllText((Join-Path $dossier 'README.md'), $sb.ToString(), [Text.UTF8Encoding]::new($false))
 

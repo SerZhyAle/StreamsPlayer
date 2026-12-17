@@ -21,8 +21,8 @@ public static class LibraryBackupWriter
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(bindings);
 
-        var publishedIdentities = new HashSet<string>(StringComparer.Ordinal);
-        var publishedByIdentity = new Dictionary<string, StreamChannel>(StringComparer.Ordinal);
+        var publishedIdentities = PublishedIdentities(state, publishedBankUrls);
+        var published = new LibraryBackupRowIndex();
         var channelsById = new Dictionary<Guid, StreamChannel>();
 
         foreach (var channel in state.Channels)
@@ -30,20 +30,7 @@ public static class LibraryBackupWriter
             channelsById[channel.Id] = channel;
             if (channel.SourceOrigin == SourceOrigin.Catalog)
             {
-                var identity = LibraryBackupAddress.ChannelIdentity(channel.Url);
-                publishedIdentities.Add(identity);
-                publishedByIdentity.TryAdd(identity, channel);
-            }
-        }
-
-        if (publishedBankUrls is not null)
-        {
-            foreach (var url in publishedBankUrls)
-            {
-                if (!string.IsNullOrWhiteSpace(url))
-                {
-                    publishedIdentities.Add(LibraryBackupAddress.ChannelIdentity(url));
-                }
+                published.Add(channel);
             }
         }
 
@@ -52,7 +39,7 @@ public static class LibraryBackupWriter
         var carriedChannels = new List<LibraryBackupChannel>();
         var carriedIds = new HashSet<Guid>();
         var carriedByKey = new Dictionary<string, Guid>(StringComparer.Ordinal);
-        var carriedLocalCatalogByIdentity = new Dictionary<string, Guid>(StringComparer.Ordinal);
+        var carriedImports = new LibraryBackupRowIndex();
 
         // Rule 4: carried channels in the person's own order; published bank rows are never carried.
         var candidateChannels = state.Channels
@@ -68,14 +55,12 @@ public static class LibraryBackupWriter
                 continue;
             }
 
-            if (channel.SourceOrigin == SourceOrigin.LocalCatalog &&
-                publishedIdentities.Contains(LibraryBackupAddress.ChannelIdentity(channel.Url)))
+            if (IsPublishedImport(channel, publishedIdentities))
             {
                 continue;
             }
 
-            var hasBroadcast = channel.FastMediaSorterBroadcast is not null;
-            if (!LibraryBackupAddress.IsLoadable(channel.Url, hasBroadcast))
+            if (!HasCarriableAddress(channel))
             {
                 if (LibraryBackupAddress.IsLocalFileOrShare(channel.Url))
                 {
@@ -95,7 +80,7 @@ public static class LibraryBackupWriter
             carriedByKey.TryAdd(LibraryBackupAddress.ComparisonKey(channel.Url), channel.Id);
             if (channel.SourceOrigin == SourceOrigin.LocalCatalog)
             {
-                carriedLocalCatalogByIdentity.TryAdd(LibraryBackupAddress.ChannelIdentity(channel.Url), channel.Id);
+                carriedImports.Add(channel);
             }
         }
 
@@ -108,7 +93,7 @@ public static class LibraryBackupWriter
 
             if (channelsById.TryGetValue(id, out var channel))
             {
-                if (publishedByIdentity.TryGetValue(LibraryBackupAddress.ChannelIdentity(channel.Url), out var bankRow))
+                if (published.Find(channel.Url) is { } bankRow)
                 {
                     return LibraryBackupReference.ForCatalog(bankRow.Url);
                 }
@@ -144,15 +129,9 @@ public static class LibraryBackupWriter
 
             if (reference.IsCatalog && LibraryBackupAddress.IsLoadable(reference.CatalogUrl, allowBroadcastFmsx: false))
             {
-                var identity = LibraryBackupAddress.ChannelIdentity(reference.CatalogUrl!);
-                if (publishedByIdentity.TryGetValue(identity, out var bankRow))
+                if (LibraryBackupRowIndex.ResolveBank(published, carriedImports, reference.CatalogUrl!) is { } bankHit)
                 {
-                    return LibraryBackupReference.ForCatalog(bankRow.Url);
-                }
-
-                if (carriedLocalCatalogByIdentity.TryGetValue(identity, out var localCatalogId))
-                {
-                    return LibraryBackupReference.ForChannel(localCatalogId);
+                    return bankHit;
                 }
 
                 if (!hiddenOnly && carriedByKey.TryGetValue(LibraryBackupAddress.ComparisonKey(reference.CatalogUrl!), out var ownId))
@@ -278,19 +257,8 @@ public static class LibraryBackupWriter
             }
             else if (LibraryBackupAddress.IsLoadable(binding.Url, allowBroadcastFmsx: false))
             {
-                var identity = LibraryBackupAddress.ChannelIdentity(binding.Url);
-                if (publishedByIdentity.TryGetValue(identity, out var bankRow))
-                {
-                    resolved = LibraryBackupReference.ForCatalog(bankRow.Url);
-                }
-                else if (carriedLocalCatalogByIdentity.TryGetValue(identity, out var localCatalogId))
-                {
-                    resolved = LibraryBackupReference.ForChannel(localCatalogId);
-                }
-                else
-                {
-                    resolved = LibraryBackupReference.ForCatalog(binding.Url);
-                }
+                resolved = LibraryBackupRowIndex.ResolveBank(published, carriedImports, binding.Url)
+                    ?? LibraryBackupReference.ForCatalog(binding.Url);
             }
 
             if (resolved is null)
@@ -377,6 +345,34 @@ public static class LibraryBackupWriter
             excludedLocalPaths,
             excludedUnsupportedSchemes);
     }
+
+    /// <summary>The channel identities a published copy on this device lists: the downloaded rows and the given URLs.</summary>
+    internal static HashSet<string> PublishedIdentities(CatalogState state, IReadOnlyCollection<string>? publishedBankUrls)
+    {
+        var identities = new HashSet<string>(
+            state.Channels
+                .Where(channel => channel.SourceOrigin == SourceOrigin.Catalog)
+                .Select(channel => LibraryBackupAddress.ChannelIdentity(channel.Url)),
+            StringComparer.Ordinal);
+        foreach (var url in publishedBankUrls ?? [])
+        {
+            if (!string.IsNullOrWhiteSpace(url))
+            {
+                identities.Add(LibraryBackupAddress.ChannelIdentity(url));
+            }
+        }
+
+        return identities;
+    }
+
+    /// <summary>Rule 4: an imported-bank row whose channel a published copy lists is only referenced, never carried.</summary>
+    internal static bool IsPublishedImport(StreamChannel channel, IReadOnlySet<string> publishedIdentities) =>
+        channel.SourceOrigin == SourceOrigin.LocalCatalog &&
+        publishedIdentities.Contains(LibraryBackupAddress.ChannelIdentity(channel.Url));
+
+    /// <summary>Rules 9 and 18: a file or share path, or a scheme no player of the contract opens, is never carried.</summary>
+    internal static bool HasCarriableAddress(StreamChannel channel) =>
+        LibraryBackupAddress.IsLoadable(channel.Url, channel.FastMediaSorterBroadcast is not null);
 
     /// <summary>
     /// <c>STREAM-LIBRARY-BACKUP</c> rule 14: writes beside destination, flushes to disk, and renames over destination.

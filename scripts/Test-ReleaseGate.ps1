@@ -53,10 +53,14 @@ function Start-CaseJob([scriptblock] $ScriptBlock, [object[]] $ArgumentList) {
     return $job
 }
 
-function Wait-CaseJob([object] $Job) {
+function Wait-CaseJob([object] $Job, [int] $Expected) {
     $res = @(Receive-Job -Job $Job -Wait -AutoRemoveJob)
     if ($res.Count -ne 1 -or $res[0] -isnot [hashtable]) {
         throw "fixture job returned unexpected payload count: $($res.Count)"
+    }
+    # A case that ends otherwise than expected shows its whole output: the verdict line alone names no place.
+    if ($res[0].Exit -ne $Expected) {
+        Write-Host "case output (exit $($res[0].Exit), expected $Expected):`n$($res[0].Text)"
     }
     return $res[0]
 }
@@ -99,7 +103,7 @@ try {
             [int] $SmokeExit = 0,
             [int] $AuditExit = 0,
             [int] $PreflightExit = 0,
-            [switch] $WithTimingStub
+            [switch] $WithTiming
         )
         $caseDir = Join-Path $work $Name
         $repoDir = Join-Path $caseDir 'repo'
@@ -107,7 +111,7 @@ try {
         $stubsDir = Join-Path $caseDir 'stubs'
         $tracePath = Join-Path $caseDir 'trace.log'
         $publishCountPath = Join-Path $caseDir 'publish-count.log'
-        $timingLogPath = Join-Path $caseDir 'timings.log'
+        $timingLogPath = Join-Path $repoDir 'dev/releases/timings.jsonl'
 
         Copy-Item -LiteralPath $gitBase -Destination $repoDir -Recurse -Force
         New-Item -ItemType Directory -Path $wsDir, $stubsDir -Force | Out-Null
@@ -166,24 +170,16 @@ exit $AuditExit
         Set-Content -LiteralPath $preflightStub -Value @"
 param([string]`$Root, [string]`$Version, [string]`$CredentialExpiry, [string]`$PreflightPath)
 Add-Content -LiteralPath '$tracePath' -Value "store-preflight|version=`$Version|root=`$Root"
-if ($PreflightExit -eq 0) {
+if ($PreflightExit -in 0, 1) {
     `$vDir = Join-Path `$Root 'release-verdicts'
     New-Item -ItemType Directory -Path `$vDir -Force | Out-Null
-    Add-Content -LiteralPath (Join-Path `$vDir "`$Version.store-preflight.jsonl") -Value '{"kind":"read-only-preflight","mode":"ready","exit":0}'
+    Add-Content -LiteralPath (Join-Path `$vDir "`$Version.store-preflight.jsonl") -Value '{"kind":"read-only-preflight","exit":$PreflightExit}'
 }
 exit $PreflightExit
 "@
 
-        $timingStub = $null
-        if ($WithTimingStub) {
-            $timingStub = Join-Path $stubsDir 'ReleaseTiming.ps1'
-            Set-Content -LiteralPath $timingStub -Value @"
-function Write-ReleaseStepTiming {
-    param([string]`$Version, [string]`$Step, [string]`$Kind, [string]`$StartedUtc, [string]`$FinishedUtc, [double]`$DurationSeconds, [string]`$Outcome, [string]`$Root)
-    Add-Content -LiteralPath '$timingLogPath' -Value "`$Step|`$Version|`$Kind|`$Outcome|`$DurationSeconds"
-}
-"@
-        }
+        # The real helper, never a stub: a recorder that calls a sibling function fails only with the shipping file.
+        $timingHelper = if ($WithTiming) { Join-Path $root 'scripts/ReleaseTiming.ps1' } else { $null }
 
         return [pscustomobject]@{
             RepoDir       = $repoDir
@@ -197,7 +193,7 @@ function Write-ReleaseStepTiming {
             SmokeStub     = $smokeStub
             AuditStub     = $auditStub
             PreflightStub = $preflightStub
-            TimingStub    = $timingStub
+            TimingHelper  = $timingHelper
         }
     }
 
@@ -214,8 +210,8 @@ function Write-ReleaseStepTiming {
             AuditVerdictScriptPath  = $Case.AuditStub
             StorePreflightScriptPath = $Case.PreflightStub
         }
-        if ($Case.TimingStub) {
-            $params['TimingHelperPath'] = $Case.TimingStub
+        if ($Case.TimingHelper) {
+            $params['TimingHelperPath'] = $Case.TimingHelper
         }
         $global:LASTEXITCODE = 0
         $txt = (& $Script @params *>&1 | Out-String)
@@ -229,8 +225,16 @@ function Write-ReleaseStepTiming {
     $c4a = New-CaseFixture -Name 'c4a-cnv-help-exit2' -HelpExit 2
     $c4b = New-CaseFixture -Name 'c4b-cnv-preflight-exit4' -PreflightExit 4
     $c5 = New-CaseFixture -Name 'c5-fail-publish' -PublishExit 1
-    $c6 = New-CaseFixture -Name 'c6-timing' -WithTimingStub
+    $c6 = New-CaseFixture -Name 'c6-timing' -WithTiming
 
+    $c7 = New-CaseFixture -Name 'c7-refused-preflight' -PreflightExit 1
+    # A line of an earlier run that no commit holds: neither a green nor a refused run may lose it.
+    $earlierLine = '{"kind":"read-only-preflight","note":"earlier"}'
+    foreach ($case in $c1, $c7) {
+        Set-Content -LiteralPath (Join-Path $case.RepoDir 'release-verdicts/26.1216.2315.store-preflight.jsonl') -Value $earlierLine
+    }
+
+    $j7 = Start-CaseJob -ScriptBlock $invokeJob -ArgumentList @($gateScript, $c7)
     $j1 = Start-CaseJob -ScriptBlock $invokeJob -ArgumentList @($gateScript, $c1)
     $j2 = Start-CaseJob -ScriptBlock $invokeJob -ArgumentList @($gateScript, $c2)
     $j3 = Start-CaseJob -ScriptBlock $invokeJob -ArgumentList @($gateScript, $c3)
@@ -247,7 +251,7 @@ function Write-ReleaseStepTiming {
     }
 
     # --- Case 1 assertions: green single-publish run ---
-    $r1 = Wait-CaseJob $j1
+    $r1 = Wait-CaseJob $j1 0
     $last1 = Get-LastNonEmptyLine $r1.Text
     Check ($r1.Exit -eq 0) "green run exits 0 (actual: $($r1.Exit))"
     Check ($last1 -match "^release-gate: PASS \(26\.1216\.2315, commit $shortSha, 5 gates, 2 verdict file\(s\) copied, ") "green run emits PASS verdict line (actual: '$last1')"
@@ -270,7 +274,7 @@ function Write-ReleaseStepTiming {
     Check (@(Get-ChildItem -LiteralPath $c1.WsDir -Directory -ErrorAction SilentlyContinue).Count -eq 0) 'scratch workspace is removed after green run'
 
     # --- Case 2 assertions: stop on first red at check ---
-    $r2 = Wait-CaseJob $j2
+    $r2 = Wait-CaseJob $j2 1
     $last2 = Get-LastNonEmptyLine $r2.Text
     Check ($r2.Exit -eq 1) "fail at check exits 1 (actual: $($r2.Exit))"
     Check ($last2 -eq "release-gate: FAIL (26.1216.2315, commit $shortSha, stopped at check, exit 1)") "fail at check emits expected FAIL verdict line (actual: '$last2')"
@@ -280,7 +284,7 @@ function Write-ReleaseStepTiming {
     Check (-not (Test-Path -LiteralPath (Join-Path $c2.RepoDir 'release-verdicts/26.1216.2315.json'))) 'fail at check copies no verdict files back'
 
     # --- Case 3 assertions: stop on red at audit-verdict after smoke wrote verdict ---
-    $r3 = Wait-CaseJob $j3
+    $r3 = Wait-CaseJob $j3 1
     $last3 = Get-LastNonEmptyLine $r3.Text
     Check ($r3.Exit -eq 1) "fail at audit-verdict exits 1 (actual: $($r3.Exit))"
     Check ($last3 -eq "release-gate: FAIL (26.1216.2315, commit $shortSha, stopped at audit-verdict, exit 1)") "fail at audit-verdict emits expected FAIL verdict line (actual: '$last3')"
@@ -290,38 +294,45 @@ function Write-ReleaseStepTiming {
     Check (-not (Test-Path -LiteralPath (Join-Path $c3.RepoDir 'release-verdicts/26.1216.2315.json'))) 'red gate after smoke-playback does NOT copy smoke verdict back'
 
     # --- Case 4 assertions: CHECK-VERDICT exit 2 (COULD NOT VERIFY) ---
-    $r4a = Wait-CaseJob $j4a
+    $r4a = Wait-CaseJob $j4a 2
     $last4a = Get-LastNonEmptyLine $r4a.Text
     Check ($r4a.Exit -eq 2) "gate exit 2 propagates as exit 2 (actual: $($r4a.Exit))"
     Check ($last4a -eq "release-gate: COULD NOT VERIFY (26.1216.2315, commit $shortSha, stopped at help-capture, exit 2)") "gate exit 2 emits COULD NOT VERIFY line (actual: '$last4a')"
     $order4a = @((Get-Content -LiteralPath $c4a.TracePath) | ForEach-Object { ($_ -split '\|')[0] }) -join ','
     Check ($order4a -eq 'check,help-capture') "COULD NOT VERIFY at help-capture stops immediately (actual: $order4a)"
 
-    $r4b = Wait-CaseJob $j4b
+    $r4b = Wait-CaseJob $j4b 2
     $last4b = Get-LastNonEmptyLine $r4b.Text
     Check ($r4b.Exit -eq 2) "gate exit 4 maps to exit 2 (actual: $($r4b.Exit))"
     Check ($last4b -eq "release-gate: COULD NOT VERIFY (26.1216.2315, commit $shortSha, stopped at store-preflight, exit 4)") "gate exit 4 emits COULD NOT VERIFY line (actual: '$last4b')"
     Check (-not (Test-Path -LiteralPath (Join-Path $c4b.RepoDir 'release-verdicts/26.1216.2315.json'))) 'COULD NOT VERIFY at store-preflight copies no verdicts back'
 
-    $r4c = Wait-CaseJob $j4c
+    $r4c = Wait-CaseJob $j4c 2
     $last4c = Get-LastNonEmptyLine $r4c.Text
     Check ($r4c.Exit -eq 2) "missing repository root exits 2 (actual: $($r4c.Exit))"
     Check ($last4c -match '^release-gate: COULD NOT VERIFY \(unknown, commit unknown, repository root not found:') "missing repository root emits COULD NOT VERIFY line (actual: '$last4c')"
 
     # --- Case 5 assertions: publish failure stops before any gate ---
-    $r5 = Wait-CaseJob $j5
+    $r5 = Wait-CaseJob $j5 1
     $last5 = Get-LastNonEmptyLine $r5.Text
     Check ($r5.Exit -eq 1) "publish failure exits 1 (actual: $($r5.Exit))"
     Check ($last5 -eq "release-gate: FAIL (26.1216.2315, commit $shortSha, stopped at publish, exit 1)") "publish failure emits FAIL verdict line (actual: '$last5')"
     Check (-not (Test-Path -LiteralPath $c5.TracePath)) 'publish failure executes zero gates'
 
     # --- Case 6 assertions: optional ReleaseTiming.ps1 integration ---
-    $r6 = Wait-CaseJob $j6
+    $r6 = Wait-CaseJob $j6 0
     Check ($r6.Exit -eq 0) "run with optional ReleaseTiming.ps1 exits 0 (actual: $($r6.Exit))"
-    $timings6 = if (Test-Path -LiteralPath $c6.TimingLog) { @(Get-Content -LiteralPath $c6.TimingLog) } else { @() }
-    $timedSteps = @($timings6 | ForEach-Object { ($_ -split '\|')[0] }) -join ','
+    $timings6 = @(if (Test-Path -LiteralPath $c6.TimingLog) { Get-Content -LiteralPath $c6.TimingLog | ForEach-Object { $_ | ConvertFrom-Json } })
+    $timedSteps = @($timings6 | ForEach-Object { $_.step }) -join ','
     Check ($timedSteps -eq 'clone,publish,check,help-capture,smoke-playback,audit-verdict,store-preflight') "optional timing helper records all executed steps (actual: $timedSteps)"
-    Check (@($timings6 | Where-Object { $_ -notmatch '^[^|]+\|26\.1216\.2315\|automated\|PASS\|' }).Count -eq 0) 'every timing record carries candidate version, automated kind, and PASS outcome'
+    Check (@($timings6 | Where-Object { $_.version -cne '26.1216.2315' -or $_.kind -cne 'automated' -or $_.outcome -cne 'PASS' }).Count -eq 0) 'every timing record carries candidate version, automated kind, and PASS outcome'
+
+    # --- Preflight record: appended, never replaced, also when the preflight refuses ---
+    $r7 = Wait-CaseJob $j7 1
+    foreach ($case in @(@($c1, 0), @($c7, 1))) {
+        $record = @(Get-Content -LiteralPath (Join-Path $case[0].RepoDir 'release-verdicts/26.1216.2315.store-preflight.jsonl'))
+        Check ($record.Count -eq 2 -and $record[0] -ceq $earlierLine -and $record[1] -match ('"exit":{0}' -f $case[1])) "preflight exit $($case[1]) keeps the earlier line and appends its own (actual: $($record -join ' / '))"
+    }
 
     # --- Billable-wall static boundary check ---
     $rawSrc = [IO.File]::ReadAllText($gateScript)

@@ -162,6 +162,9 @@ try {
     $results['store-listing-test'] = $LASTEXITCODE
     & $pwsh -NoProfile -File (Join-Path $root 'scripts/Test-ExistingReleaseState.ps1')
     $results['existing-release-test'] = $LASTEXITCODE
+    # Release tier since STRWIN-0434: 6.05 s alone on 2026-12-17 (mean of 2), above the 5 s fast-tier cap.
+    & $pwsh -NoProfile -File (Join-Path $root 'scripts/Test-ReleaseGate.ps1')
+    $results['release-gate-test'] = $LASTEXITCODE
     # The module is tracked for the release gate. Only the maintainer's campaign bundle carries .ps1 files.
     if (Get-ChildItem -LiteralPath (Join-Path $root 'tools/audit') -Filter '*.ps1' -File | Select-Object -First 1) {
         & $pwsh -NoProfile -File (Join-Path $root 'tools/audit/Test-AuditVerdictGate.ps1')

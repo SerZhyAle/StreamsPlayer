@@ -1,0 +1,9 @@
+Version 26.1217.1751
+
+- TV guide in its own window: programme data from several schedule sources, matched to your channels.
+- Radio in the notification area: minimise the player and stop, resume or switch from the tray menu.
+- Video: aspect ratio, deinterlacing and other picture controls, stream statistics and a sleep timer.
+- Back up your library to one file and restore it on another computer, with a preview before anything changes.
+- Playlists keep more channel attributes, and a channel can carry its own User-Agent and Referer.
+- External control: one table shows which commands each of your devices may run.
+- A video window no longer flashes white when it opens, and a command line start is handed to the running player.

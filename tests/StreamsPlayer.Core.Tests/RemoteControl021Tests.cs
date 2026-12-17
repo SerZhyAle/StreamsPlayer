@@ -27,7 +27,7 @@ public sealed class RemoteControl021Tests
         var unknown = AppCommandLine.Parse(["show", "--page", "settings"], Manifest);
         Assert.Equal(AppCommandParseKind.Refused, unknown.Kind);
         Assert.Equal(AppCommandReason.BadArgument, unknown.Reason);
-        Assert.Equal(AppCommandExit.Usage, unknown.ToRefusal("req-1").Exit);
+        Assert.Equal(AppCommandExit.Usage, unknown.ToRefusal("req-1").ExitCode);
     }
 
     [Fact]

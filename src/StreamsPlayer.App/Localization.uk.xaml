@@ -1532,6 +1532,7 @@
     <sys:String x:Key="LibraryBackupErrorStoreUnreadable">Плеєр Трансляцій не зміг прочитати один із локальних файлів бібліотеки, тому операцію зупинено для захисту даних. Перезапустіть програму та спробуйте ще раз.</sys:String>
     <sys:String x:Key="LibraryBackupErrorWriteFailed">Не вдалося зберегти відновлену бібліотеку. Наявна бібліотека залишилася без змін.</sys:String>
     <sys:String x:Key="LibraryBackupRecoveryFailedBody">Попереднє відновлення бібліотеки не вдалося завершити під час запуску. Для захисту даних зміни бібліотеки вимкнено до наступного успішного запуску.</sys:String>
+    <sys:String x:Key="LibraryBackupRestorePending">Зміна бібліотеки ще не набула чинності. STREAMS Player завершить її під час наступного запуску, а доти нічого більше не зберігає. Вийдіть із програми та запустіть її знову.</sys:String>
     <!-- STRWIN-0401 video picture controls, live stats overlay, and video/broadcast sleep timer -->
     <sys:String x:Key="PlayerAspectRatio">Співвідношення сторін</sys:String>
     <sys:String x:Key="PlayerAspectDefault">Типово</sys:String>

@@ -634,7 +634,7 @@ Windows কিবোর্ড লেআউট সংশোধক
 পোর্টফোলিও
 
 @@type-storage-cli
-Windows স্টোরেজ কমান্ড-লাইন টুল
+Windows-এর জন্য দুই-প্যানেল ফাইল ম্যানেজার ও CLI
 
 @@type-survival-puzzle
 টার্ন-ভিত্তিক সারভাইভাল ধাঁধা
@@ -644,6 +644,9 @@ Windows ট্রে লঞ্চার
 
 @@type-web-sorter
 ব্রাউজারে মিডিয়া সর্টার
+
+@@type-windows-network-manager
+Windows লোকাল নেটওয়ার্ক ডিভাইস ম্যানেজার
 
 @@type-windows-sorter
 Windows মিডিয়া ও ফাইল ম্যানেজার

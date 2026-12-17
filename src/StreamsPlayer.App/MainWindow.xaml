@@ -212,7 +212,7 @@
                         Content="{DynamicResource BroadcastsTitle}" ToolTip="{DynamicResource BroadcastsTitle}"
                         AutomationProperties.Name="{DynamicResource BroadcastsTitle}"
                         Click="BroadcastsButton_Click" Visibility="Collapsed" Margin="0,0,8,0" />
-                <Button IsVisibleChanged="HeaderAction_IsVisibleChanged" x:Name="TvGuideButton" local:HelpAnchor.Id="e-tv-guide"
+                <Button IsVisibleChanged="HeaderAction_IsVisibleChanged" x:Name="TvGuideButton" local:HelpAnchor.Id="e-tv-guide" Style="{StaticResource TvGuideGlyphButton}"
                         Content="{DynamicResource TvGuideTitle}" ToolTip="{DynamicResource TvGuideTip}"
                         AutomationProperties.Name="{DynamicResource TvGuideTitle}"
                         Click="TvGuideButton_Click" Visibility="Collapsed" Margin="0,0,8,0" />
@@ -1119,7 +1119,9 @@
                         <TextBlock x:Name="MyStreamsEmptyText" Opacity="0.8" TextWrapping="Wrap" />
                     </Border>
 
-                    <!-- Device groups list -->
+                    <!-- Device groups list. STRWIN-0446: this section sits in an Auto row, so the list scrolls within a
+                         height UpdatePinnedSectionLayout caps; uncapped, it squeezed the saved channels to nothing. -->
+                    <ScrollViewer x:Name="MyStreamsGroupsScroller" VerticalScrollBarVisibility="Auto" Focusable="False">
                     <ItemsControl x:Name="MyStreamsGroupsControl" ItemsSource="{Binding MyStreamsGroups}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type local:MyStreamsDeviceGroupModel}">
@@ -1170,6 +1172,7 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                    </ScrollViewer>
                 </StackPanel>
 
                 <Button Grid.Row="1"

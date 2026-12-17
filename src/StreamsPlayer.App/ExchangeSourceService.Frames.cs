@@ -114,8 +114,7 @@ internal sealed partial class ExchangeSourceService
         }
 
         _directory.ApplyFull(root);
-        _directoryFresh = true;
-        PublishDirectory();
+        PublishDirectory(answersList: true);
     }
 
     private async Task HandleChangedFrameAsync(JsonElement root, ControlSession session,

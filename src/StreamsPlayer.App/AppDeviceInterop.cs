@@ -221,6 +221,24 @@ internal static class AppDeviceInterop
         return SystemParametersInfo(SpiGetScreensaverRunning, 0, ref running, 0) && running != 0;
     }
 
+    // STRWIN-0444 (S20-5): the last-input tick is read under the same gate as an injection and its record, so a poll
+    // never sees the injected key before the guard knows it was synthetic.
+    internal static RemotePowerInputSession StartPowerInputSession()
+    {
+        lock (MediaKeyGate)
+        {
+            return PowerInputGuard.StartSession(LastInputTime());
+        }
+    }
+
+    internal static bool HasGenuinePowerInput(RemotePowerInputSession session)
+    {
+        lock (MediaKeyGate)
+        {
+            return session.HasGenuineInput(LastInputTime());
+        }
+    }
+
     /// <summary>Sends one media key of the transport control set (GSMTC); no elevation needed.</summary>
     internal static void SendMediaKey(byte key)
     {

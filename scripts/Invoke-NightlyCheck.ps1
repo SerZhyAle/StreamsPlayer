@@ -48,6 +48,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+. (Join-Path $PSScriptRoot 'NightlyTicket.ps1')
 
 function Write-Utf8File([string] $Path, [string] $Text) {
     $dir = Split-Path -Parent $Path
@@ -63,45 +64,6 @@ function Append-Utf8Line([string] $Path, [string] $Line) {
         [void][IO.Directory]::CreateDirectory($dir)
     }
     [IO.File]::AppendAllText($Path, $Line + "`n", $utf8NoBom)
-}
-
-function Resolve-SpecDraftScript([string] $ExplicitPath) {
-    if ($ExplicitPath) {
-        if (Test-Path -LiteralPath $ExplicitPath -PathType Leaf) { return [IO.Path]::GetFullPath($ExplicitPath) }
-        return $null
-    }
-    $candidates = [System.Collections.Generic.List[string]]::new()
-    if ($env:SZA_HARNESS_ROOT) {
-        $candidates.Add((Join-Path $env:SZA_HARNESS_ROOT 'portfolio/spec-draft.ps1'))
-    }
-    if ($env:CLAUDE_PLUGIN_ROOT) {
-        $candidates.Add((Join-Path $env:CLAUDE_PLUGIN_ROOT 'tools/harness/portfolio/spec-draft.ps1'))
-    }
-    $userHome = [Environment]::GetFolderPath('UserProfile')
-    $portfolioRegistry = Join-Path $userHome '.sza/portfolio/registry.json'
-    if (Test-Path -LiteralPath $portfolioRegistry -PathType Leaf) {
-        try {
-            $reg = Get-Content -LiteralPath $portfolioRegistry -Raw -Encoding utf8 | ConvertFrom-Json
-            $projects = if ($reg.PSObject.Properties['projects']) { @($reg.projects) } else { @() }
-            foreach ($p in $projects) {
-                if ($p.PSObject.Properties['key'] -and $p.key -eq 'canon' -and $p.PSObject.Properties['path'] -and $p.path) {
-                    $candidates.Add((Join-Path ([string]$p.path) 'tools/harness/portfolio/spec-draft.ps1'))
-                }
-            }
-        }
-        catch { }
-    }
-    $cache = Join-Path $userHome '.claude/plugins/cache/sza-unified-rules/sza'
-    if (Test-Path -LiteralPath $cache -PathType Container) {
-        $newestFirst = Get-ChildItem -LiteralPath $cache -Directory | Sort-Object -Descending -Property {
-            $parsed = $null
-            if ([version]::TryParse($_.Name, [ref]$parsed)) { $parsed } else { [version]'0.0' }
-        }
-        foreach ($dir in $newestFirst) {
-            $candidates.Add((Join-Path $dir.FullName 'tools/harness/portfolio/spec-draft.ps1'))
-        }
-    }
-    return $candidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
 }
 
 function Copy-WorkingTreeFiltered([string] $SourceDir, [string] $DestDir) {
@@ -137,6 +99,11 @@ function Copy-LocalOnlyCheckInputs([string] $SourceRoot, [string] $CloneRoot) {
         $dstParent = Split-Path -Parent $registryDst
         if (-not [IO.Directory]::Exists($dstParent)) { [void][IO.Directory]::CreateDirectory($dstParent) }
         [IO.File]::Copy($registrySrc, $registryDst, $true)
+    }
+    # tools/audit/Test-AuditTools.ps1 reads the gitignored method documents, as Invoke-ReleaseGate.ps1 stages them.
+    $agentSrc = Join-Path $SourceRoot 'docs/agent'
+    if (Test-Path -LiteralPath $agentSrc -PathType Container) {
+        Copy-WorkingTreeFiltered -SourceDir $agentSrc -DestDir (Join-Path $CloneRoot 'docs/agent')
     }
     $auditSrc = Join-Path $SourceRoot 'tools/audit'
     if (Test-Path -LiteralPath $auditSrc -PathType Container) {
@@ -185,55 +152,6 @@ function Get-FailureSignature([string] $RunMode, [int] $ExitCode, [string[]] $Lo
     }
 }
 
-function Find-DuplicateNightlyTicket([string] $RepoRoot, [string] $Signature, [string] $CommitSha) {
-    $planDir = Join-Path $RepoRoot 'PLAN'
-    $ledgerPaths = @(
-        (Join-Path $planDir 'spec-catalog.jsonl'),
-        (Join-Path $planDir 'spec-catalog-archive.jsonl')
-    ) | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf }
-
-    $closedSameCommit = $null
-    foreach ($ledgerPath in $ledgerPaths) {
-        $lines = @([IO.File]::ReadAllLines($ledgerPath) | Where-Object { $_.Trim() })
-        foreach ($line in $lines) {
-            try { $row = $line | ConvertFrom-Json -ErrorAction Stop }
-            catch { continue }
-            $id = if ($row.PSObject.Properties['id']) { [string]$row.id } else { '' }
-            $status = if ($row.PSObject.Properties['status']) { [string]$row.status } else { '' }
-            if (-not $id) { continue }
-
-            $specPath = $null
-            if ($row.PSObject.Properties['file'] -and $row.file) {
-                $candidate = Join-Path $RepoRoot ([string]$row.file)
-                if (Test-Path -LiteralPath $candidate -PathType Leaf) { $specPath = $candidate }
-            }
-            if (-not $specPath -and (Test-Path -LiteralPath $planDir -PathType Container)) {
-                $found = Get-ChildItem -LiteralPath $planDir -Filter "${id}_*.md" -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
-                if ($found) { $specPath = $found.FullName }
-            }
-            if (-not $specPath) { continue }
-
-            $content = [IO.File]::ReadAllText($specPath)
-            if ($content.IndexOf("Nightly signature: $Signature", [StringComparison]::OrdinalIgnoreCase) -lt 0) {
-                continue
-            }
-
-            $isClosed = $status -in @('Verified', 'Archived')
-            if (-not $isClosed) {
-                return [pscustomobject]@{ Action = 'deduplicated-open'; TicketId = $id }
-            }
-            if ($CommitSha -and $CommitSha -ne 'unknown' -and
-                $content.IndexOf("Commit: $CommitSha", [StringComparison]::OrdinalIgnoreCase) -ge 0) {
-                $closedSameCommit = $id
-            }
-        }
-    }
-    if ($closedSameCommit) {
-        return [pscustomobject]@{ Action = 'deduplicated-closed-same-commit'; TicketId = $closedSameCommit }
-    }
-    return $null
-}
-
 function Prune-OldNightlyRuns([string] $NightlyRoot, [int] $KeepCount) {
     if (-not (Test-Path -LiteralPath $NightlyRoot -PathType Container)) { return }
     $datedDirs = @(Get-ChildItem -LiteralPath $NightlyRoot -Directory |
@@ -245,7 +163,52 @@ function Prune-OldNightlyRuns([string] $NightlyRoot, [int] $KeepCount) {
     }
 }
 
+function Save-Verdict([System.Collections.IDictionary] $Record, [switch] $History) {
+    $Record.finishedUtc = [DateTime]::UtcNow.ToString('o')
+    $Record.durationSeconds = [Math]::Round($clock.Elapsed.TotalSeconds, 2)
+    $pretty = ($Record | ConvertTo-Json -Depth 4) + "`n"
+    Write-Utf8File -Path $verdictPath -Text $pretty
+    Write-Utf8File -Path $latestPath -Text $pretty
+    if ($History) { Append-Utf8Line -Path $historyPath -Line ($Record | ConvertTo-Json -Compress -Depth 4) }
+}
+
+function New-VerdictRecord([string] $Verdict, [int] $ExitCode, $RunnerExit, [string] $VerdictLine, [string] $Signature, [string] $TicketAction) {
+    return [ordered]@{
+        stamp           = $Stamp
+        startedUtc      = $startedUtc
+        finishedUtc     = ''
+        durationSeconds = 0
+        configuration   = $Configuration
+        mode            = $Mode
+        isolationMode   = $IsolationMode
+        commit          = $commitSha
+        exitCode        = $ExitCode
+        runnerExitCode  = $RunnerExit
+        verdict         = $Verdict
+        verdictLine     = $VerdictLine
+        signature       = $Signature
+        ticketAction    = $TicketAction
+        ticketId        = ''
+        logPath         = ([IO.Path]::GetRelativePath($repoRoot, $logPath)) -replace '\\', '/'
+    }
+}
+
+function Write-VerdictLine([System.Collections.IDictionary] $Record) {
+    if ($Record.verdict -eq 'PASS') {
+        Write-Host ("nightly-check: PASS ({0}, {1}, commit {2}, {3:N1} s)" -f $Configuration, $Mode, $shortSha, $Record.durationSeconds)
+    }
+    elseif ($Record.verdict -eq 'FAIL') {
+        $ticketSummary = if ($Record.ticketId) { "$($Record.ticketAction):$($Record.ticketId)" } else { $Record.ticketAction }
+        Write-Host ("nightly-check: FAIL ({0}, {1}, commit {2}, {3}, ticket={4})" -f $Configuration, $Mode, $shortSha, $Record.signature, $ticketSummary)
+    }
+    else {
+        $reason = if ($Record.verdictLine) { $Record.verdictLine } else { "runner exit $($Record.runnerExitCode)" }
+        Write-Host ("nightly-check: COULD NOT VERIFY ({0}, {1}, {2})" -f $Configuration, $Mode, $reason)
+    }
+}
+
 $repoRoot = [IO.Path]::GetFullPath($Root)
+$hasExplicitOutput = [bool]$OutputRoot
 if (-not $OutputRoot) { $OutputRoot = Join-Path $repoRoot 'temp/nightly' }
 else { $OutputRoot = [IO.Path]::GetFullPath($OutputRoot) }
 if (-not $Stamp) { $Stamp = [DateTime]::Now.ToString('yyyyMMdd-HHmmss') }
@@ -261,6 +224,8 @@ $clock = [System.Diagnostics.Stopwatch]::StartNew()
 $workDir = $null
 $commitSha = 'unknown'
 $shortSha = 'unknown'
+$record = $null
+$historyWritten = $false
 
 try {
     if (-not (Test-Path -LiteralPath $repoRoot -PathType Container)) {
@@ -294,7 +259,22 @@ try {
         }
     }
     else {
+        # A copy without .git fails every `git ls-files` check. A no-checkout clone plus an index reset gives the
+        # copy git metadata without reading a live .git another session may be writing.
+        $isGitSource = $null -ne $gitCmd -and (Test-Path -LiteralPath (Join-Path $repoRoot '.git'))
+        if ($isGitSource) {
+            $global:LASTEXITCODE = 0
+            $cloneOut = & $gitCmd.Source clone --no-checkout --no-hardlinks --quiet $repoRoot $workDir 2>&1
+            if ($LASTEXITCODE -eq 0) { $cloneOut = & $gitCmd.Source -C $workDir reset --quiet 2>&1 }
+            if ($LASTEXITCODE -ne 0) {
+                throw "git metadata for the working copy failed (exit $LASTEXITCODE): $(($cloneOut | Out-String).Trim())"
+            }
+        }
         Copy-WorkingTreeFiltered -SourceDir $repoRoot -DestDir $workDir
+        $excludeSrc = Join-Path $repoRoot '.git/info/exclude'
+        if ($isGitSource -and (Test-Path -LiteralPath $excludeSrc -PathType Leaf)) {
+            Write-Utf8File -Path (Join-Path $workDir '.git/info/exclude') -Text ([IO.File]::ReadAllText($excludeSrc))
+        }
     }
 
     $pwsh = (Get-Process -Id $PID).Path
@@ -362,134 +342,127 @@ try {
         Pop-Location
     }
 
-    Write-Utf8File -Path $logPath -Text (($capturedLines.ToArray()) -join "`n")
-
     $verdict = if ($runnerExit -eq 0) { 'PASS' } elseif ($runnerExit -in 2, 4) { 'COULD NOT VERIFY' } else { 'FAIL' }
     $exitCode = if ($verdict -eq 'PASS') { 0 } elseif ($verdict -eq 'COULD NOT VERIFY') { 2 } else { 1 }
     $sigInfo = Get-FailureSignature -RunMode $Mode -ExitCode $runnerExit -LogLines ($capturedLines.ToArray())
+    $signature = if ($verdict -eq 'PASS') { '' } else { $sigInfo.Signature }
+    $initialAction = if ($verdict -eq 'PASS') { 'none' } elseif ($verdict -eq 'FAIL') { 'pending' } else { 'skipped-unverified' }
+    $record = New-VerdictRecord -Verdict $verdict -ExitCode $exitCode -RunnerExit $runnerExit -VerdictLine $sigInfo.VerdictLine -Signature $signature -TicketAction $initialAction
 
-    $ticketAction = 'none'
-    $ticketId = ''
+    Write-Utf8File -Path $logPath -Text (($capturedLines.ToArray()) -join "`n")
+    Save-Verdict -Record $record
 
-    if ($verdict -eq 'COULD NOT VERIFY') {
-        $ticketAction = 'skipped-unverified'
-    }
-    elseif ($verdict -eq 'FAIL') {
-        if ($NoFileTicket) {
-            $ticketAction = 'skipped-flag'
-        }
-        else {
-            $dup = Find-DuplicateNightlyTicket -RepoRoot $repoRoot -Signature $sigInfo.Signature -CommitSha $commitSha
-            if ($null -ne $dup) {
-                $ticketAction = $dup.Action
-                $ticketId = $dup.TicketId
+    if ($verdict -eq 'FAIL') {
+        $ticketAction = 'file-failed-error'
+        $ticketId = ''
+        try {
+            if ($NoFileTicket) {
+                $ticketAction = 'skipped-flag'
             }
             else {
-                $specDraft = Resolve-SpecDraftScript -ExplicitPath $SpecDraftPath
-                if (-not $specDraft) {
-                    $ticketAction = 'missing-spec-draft'
+                $dup = Find-DuplicateNightlyTicket -RepoRoot $repoRoot -Signature $sigInfo.Signature -CommitSha $commitSha
+                if ($null -ne $dup) {
+                    $ticketAction = $dup.Action
+                    $ticketId = $dup.TicketId
                 }
                 else {
-                    $tailLines = if ($capturedLines.Count -gt 40) {
-                        $capturedLines.GetRange($capturedLines.Count - 40, 40).ToArray()
-                    } else {
-                        $capturedLines.ToArray()
-                    }
-                    $relLog = ([IO.Path]::GetRelativePath($repoRoot, $logPath)) -replace '\\', '/'
-                    $draftText = @(
-                        "Nightly unattended $Mode ($Configuration) failed on commit $shortSha."
-                        ''
-                        "Nightly signature: $($sigInfo.Signature)"
-                        "Commit: $commitSha"
-                        "Verdict: $($sigInfo.VerdictLine)"
-                        "Log: $relLog"
-                        ''
-                        'Last log lines:'
-                        '```'
-                    ) + $tailLines + @('```')
-                    $draftTextPath = Join-Path $runDir 'ticket-draft.txt'
-                    Write-Utf8File -Path $draftTextPath -Text ($draftText -join "`n")
-
-                    $safeToken = ($sigInfo.ShortToken -replace '[^a-z0-9-]', '-' -replace '-+', '-').Trim('-')
-                    if (-not $safeToken) { $safeToken = 'failure' }
-                    $slug = "bugfix-nightly-$Mode-$safeToken"
-                    if ($slug.Length -gt 56) { $slug = $slug.Substring(0, 56).TrimEnd('-') }
-
-                    $global:LASTEXITCODE = 0
-                    $draftArgs = @(
-                        '-NoProfile', '-File', $specDraft,
-                        '-Project', $ProjectKey,
-                        '-Slug', $slug,
-                        '-TextFile', $draftTextPath,
-                        '-Complexity', '3 - fix nightly unattended build or test failure',
-                        '-DedupQuery', $sigInfo.Signature,
-                        '-AllowClosedDuplicate',
-                        '-NoPin'
-                    )
-                    $draftOut = & $pwsh @draftArgs 2>&1
-                    $draftExit = $LASTEXITCODE
-                    $draftOutText = ($draftOut | Out-String).Trim()
-                    if ($draftExit -eq 0) {
-                        $ticketAction = 'filed'
-                        if ($draftOutText -match 'drafted\s+\S+:([A-Z]+-\d+)') {
-                            $ticketId = $Matches[1]
-                        }
-                    }
-                    elseif ($draftExit -eq 3) {
-                        $ticketAction = 'deduplicated-closed'
+                    $specDraft = Resolve-SpecDraftScript -ExplicitPath $SpecDraftPath
+                    if (-not $specDraft) {
+                        $ticketAction = 'missing-spec-draft'
                     }
                     else {
-                        $ticketAction = "file-failed-exit-$draftExit"
+                        $tailLines = if ($capturedLines.Count -gt 40) {
+                            $capturedLines.GetRange($capturedLines.Count - 40, 40).ToArray()
+                        } else {
+                            $capturedLines.ToArray()
+                        }
+                        $relLog = ([IO.Path]::GetRelativePath($repoRoot, $logPath)) -replace '\\', '/'
+                        $draftText = @(
+                            "Nightly unattended $Mode ($Configuration) failed on commit $shortSha."
+                            ''
+                            "Nightly signature: $($sigInfo.Signature)"
+                            "Commit: $commitSha"
+                            "Verdict: $($sigInfo.VerdictLine)"
+                            "Log: $relLog"
+                            ''
+                            'Last log lines:'
+                            '```'
+                        ) + $tailLines + @('```')
+                        $draftTextPath = Join-Path $runDir 'ticket-draft.txt'
+                        Write-Utf8File -Path $draftTextPath -Text ($draftText -join "`n")
+
+                        $safeToken = ($sigInfo.ShortToken -replace '[^a-z0-9-]', '-' -replace '-+', '-').Trim('-')
+                        if (-not $safeToken) { $safeToken = 'failure' }
+                        $slug = "bugfix-nightly-$Mode-$safeToken"
+                        if ($slug.Length -gt 56) { $slug = $slug.Substring(0, 56).TrimEnd('-') }
+
+                        $global:LASTEXITCODE = 0
+                        $draftArgs = @(
+                            '-NoProfile', '-File', $specDraft,
+                            '-Project', $ProjectKey,
+                            '-Slug', $slug,
+                            '-TextFile', $draftTextPath,
+                            '-Complexity', '3 - fix nightly unattended build or test failure',
+                            '-DedupQuery', $sigInfo.Signature,
+                            '-AllowClosedDuplicate',
+                            '-NoPin'
+                        )
+                        $draftOut = & $pwsh @draftArgs 2>&1
+                        $draftExit = $LASTEXITCODE
+                        $draftOutText = ($draftOut | Out-String).Trim()
+                        if ($draftExit -eq 0) {
+                            $ticketAction = 'filed'
+                            if ($draftOutText -match 'drafted\s+\S+:([A-Z]+-\d+)') {
+                                $ticketId = $Matches[1]
+                            }
+                        }
+                        elseif ($draftExit -eq 3) {
+                            $ticketAction = 'deduplicated-closed'
+                        }
+                        else {
+                            $ticketAction = "file-failed-exit-$draftExit"
+                        }
                     }
                 }
             }
         }
+        catch {
+            $ticketAction = 'file-failed-error'
+            Write-Host "nightly-check: ticket filing failed: $(($_.Exception.Message -replace '\s+', ' ').Trim())"
+        }
+        $record.ticketAction = $ticketAction
+        $record.ticketId = $ticketId
     }
 
-    $clock.Stop()
-    $durationSeconds = [Math]::Round($clock.Elapsed.TotalSeconds, 2)
-    $relLogPath = ([IO.Path]::GetRelativePath($repoRoot, $logPath)) -replace '\\', '/'
-    $record = [ordered]@{
-        stamp           = $Stamp
-        startedUtc      = $startedUtc
-        finishedUtc     = [DateTime]::UtcNow.ToString('o')
-        durationSeconds = $durationSeconds
-        configuration   = $Configuration
-        mode            = $Mode
-        isolationMode   = $IsolationMode
-        commit          = $commitSha
-        exitCode        = $exitCode
-        runnerExitCode  = $runnerExit
-        verdict         = $verdict
-        verdictLine     = $sigInfo.VerdictLine
-        signature       = if ($verdict -eq 'PASS') { '' } else { $sigInfo.Signature }
-        ticketAction    = $ticketAction
-        ticketId        = $ticketId
-        logPath         = $relLogPath
-    }
-    $prettyJson = $record | ConvertTo-Json -Depth 4
-    $compactJson = $record | ConvertTo-Json -Compress -Depth 4
-    Write-Utf8File -Path $verdictPath -Text ($prettyJson + "`n")
-    Write-Utf8File -Path $latestPath -Text ($prettyJson + "`n")
-    Append-Utf8Line -Path $historyPath -Line $compactJson
+    Save-Verdict -Record $record -History
+    $historyWritten = $true
 
     Prune-OldNightlyRuns -NightlyRoot $OutputRoot -KeepCount $RetainRuns
 
-    if ($verdict -eq 'PASS') {
-        Write-Host ("nightly-check: PASS ({0}, {1}, commit {2}, {3:N1} s)" -f $Configuration, $Mode, $shortSha, $durationSeconds)
-    }
-    elseif ($verdict -eq 'FAIL') {
-        $ticketSummary = if ($ticketId) { "${ticketAction}:${ticketId}" } else { $ticketAction }
-        Write-Host ("nightly-check: FAIL ({0}, {1}, commit {2}, {3}, ticket={4})" -f $Configuration, $Mode, $shortSha, $sigInfo.Signature, $ticketSummary)
-    }
-    else {
-        $reason = if ($sigInfo.VerdictLine) { $sigInfo.VerdictLine } else { "runner exit $runnerExit" }
-        Write-Host ("nightly-check: COULD NOT VERIFY ({0}, {1}, {2})" -f $Configuration, $Mode, $reason)
-    }
+    Write-VerdictLine -Record $record
     exit $exitCode
 }
 catch {
     $msg = ($_.Exception.Message -replace '\s+', ' ').Trim()
+    if ($null -ne $record) {
+        # The runner was judged: a later error never downgrades that answer.
+        Write-Host "nightly-check: error after the verdict: $msg"
+        if (-not $historyWritten) {
+            if ($record.ticketAction -eq 'pending') { $record.ticketAction = 'file-failed-error' }
+            try { Save-Verdict -Record $record -History }
+            catch { Write-Host "nightly-check: verdict files not written: $($_.Exception.Message -replace '\s+', ' ')" }
+        }
+        Write-VerdictLine -Record $record
+        exit $record.exitCode
+    }
+    # A missing repository root is not created just to hold the default output folder.
+    if ($hasExplicitOutput -or (Test-Path -LiteralPath $repoRoot -PathType Container)) {
+        try {
+            $unjudged = New-VerdictRecord -Verdict 'COULD NOT VERIFY' -ExitCode 2 -RunnerExit $null -VerdictLine $msg -Signature '' -TicketAction 'skipped-unverified'
+            Save-Verdict -Record $unjudged -History
+        }
+        catch { Write-Host "nightly-check: verdict files not written: $($_.Exception.Message -replace '\s+', ' ')" }
+    }
     Write-Host "nightly-check: COULD NOT VERIFY ($Configuration, $Mode, $msg)"
     exit 2
 }

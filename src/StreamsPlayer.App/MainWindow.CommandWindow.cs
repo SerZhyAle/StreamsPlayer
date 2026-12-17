@@ -90,8 +90,13 @@ public partial class MainWindow
             ExpandFromCompactPanel();
         }
 
-        if (_hiddenToTray && state != WindowState.Minimized)
+        if (_hiddenToTray)
         {
+            if (state == WindowState.Minimized)
+            {
+                return; // already out of sight; showing it would leave a window the tray still counts as hidden
+            }
+
             RestoreFromTray();
         }
         else if (!IsVisible)

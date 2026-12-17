@@ -71,8 +71,6 @@ public partial class MainWindow
         return channel is null ? null : ResolveBroadcastCredentials(channel, interactive: true, out _);
     }
 
-    private void ForgetBroadcastPassword(Guid channelId) => BroadcastPasswords.Delete(channelId);
-
     private void TryForgetBroadcastPassword(Guid channelId)
     {
         try
@@ -106,6 +104,18 @@ public partial class MainWindow
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             _log.Event("BROADCAST PASSWORDS", "op=clear", "ok=false", $"err={exception.GetType().Name}");
+        }
+    }
+
+    private void TryClearBroadcastLinkKeys()
+    {
+        try
+        {
+            ExchangeLinkKeyStore.For(AppPaths.DataDirectory).Clear();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _log.Event("BROADCAST LINK KEYS", "op=clear", "ok=false", $"err={exception.GetType().Name}");
         }
     }
 

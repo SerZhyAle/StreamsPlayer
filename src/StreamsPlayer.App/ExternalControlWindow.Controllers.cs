@@ -23,8 +23,12 @@ public partial class ExternalControlWindow
     private int _t3UndoCount;
     private readonly HashSet<(string DeviceId, string RiskClass)> _confirmedSingleRowClasses = [];
 
+    // The help picture shows every group but only a sample of commands: the full table is taller than any picture.
+    private bool _helpPicture;
+
     internal void PopulateT3ForCapture(IReadOnlyList<ExchangeDeviceRecord> listed, RemoteControlSettings settings)
     {
+        _helpPicture = true;
         _t3UndoEntries = null;
         _t3UndoCount = 0;
         RenderControllers(settings, listed);
@@ -194,8 +198,9 @@ public partial class ExternalControlWindow
         for (var groupIndex = 0; groupIndex < snapshots.Count; groupIndex++)
         {
             var groupSnap = snapshots[groupIndex];
-            var rows = new ChoiceTableRow[groupSnap.Rows.Count];
-            for (var rowIndex = 0; rowIndex < groupSnap.Rows.Count; rowIndex++)
+            var shown = !_helpPicture ? groupSnap.Rows.Count : groupIndex == 0 ? Math.Min(2, groupSnap.Rows.Count) : 0;
+            var rows = new ChoiceTableRow[shown];
+            for (var rowIndex = 0; rowIndex < shown; rowIndex++)
             {
                 var rowSnap = groupSnap.Rows[rowIndex];
                 var caption = rowSnap.Def.IsBasics

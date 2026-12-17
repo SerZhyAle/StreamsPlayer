@@ -47,7 +47,8 @@ public sealed class TvScheduleService(HttpClient httpClient)
         }
 
         var parsed = new List<Uri>();
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        // STRWIN-0448 (S20-6): Uri.ToString() already folds scheme and host case; path and query case is significant.
+        var seen = new HashSet<string>(StringComparer.Ordinal);
         using var reader = new StringReader(text);
         while (reader.ReadLine() is { } line)
         {

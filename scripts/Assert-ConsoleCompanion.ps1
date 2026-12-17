@@ -42,16 +42,17 @@ try {
     if ((Test-Path -LiteralPath (Join-Path $Folder 'StreamsPlayerCli.deps.json') -PathType Leaf) -and
         (Test-Path -LiteralPath (Join-Path $Folder 'StreamsPlayerCli.runtimeconfig.json') -PathType Leaf)) {
         # A console program that names one of these is no longer the small companion SP-0275 describes.
+        # IndexOf, not Contains(string, StringComparison): build.ps1 may run this under Windows PowerShell 5.1.
         $forbidden = 'PresentationFramework', 'PresentationCore', 'Microsoft.WindowsDesktop.App', 'System.Windows.Forms'
         $dependencies = Get-Content -LiteralPath (Join-Path $Folder 'StreamsPlayerCli.deps.json') -Raw
         $runtime = Get-Content -LiteralPath (Join-Path $Folder 'StreamsPlayerCli.runtimeconfig.json') -Raw
         foreach ($term in $forbidden) {
-            if ($dependencies.Contains($term, [System.StringComparison]::OrdinalIgnoreCase)) { $problems.Add("expected: no $term in StreamsPlayerCli.deps.json | actual: found") }
-            if ($runtime.Contains($term, [System.StringComparison]::OrdinalIgnoreCase)) { $problems.Add("expected: no $term in StreamsPlayerCli.runtimeconfig.json | actual: found") }
+            if ($dependencies.IndexOf($term, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) { $problems.Add("expected: no $term in StreamsPlayerCli.deps.json | actual: found") }
+            if ($runtime.IndexOf($term, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) { $problems.Add("expected: no $term in StreamsPlayerCli.runtimeconfig.json | actual: found") }
         }
 
         if ($dependencies -match '"StreamsPlayer\.dll"') { $problems.Add('expected: StreamsPlayerCli.deps.json names no application assembly (StreamsPlayer.dll) | actual: found') }
-        if (-not $dependencies.Contains('StreamsPlayer.Core', [System.StringComparison]::Ordinal)) { $problems.Add('expected: StreamsPlayerCli.deps.json references StreamsPlayer.Core | actual: absent') }
+        if ($dependencies.IndexOf('StreamsPlayer.Core', [System.StringComparison]::Ordinal) -lt 0) { $problems.Add('expected: StreamsPlayerCli.deps.json references StreamsPlayer.Core | actual: absent') }
     }
 
     # Both executables are built from one command line and one stamp into one folder; a folder where they differ was not made by

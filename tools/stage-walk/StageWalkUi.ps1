@@ -53,6 +53,7 @@ public static class StageWalkNative {
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder lpString, int nMaxCount);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder lpClassName, int nMaxCount);
     [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr hWndParent, EnumChildProc lpEnumFunc, IntPtr lParam);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr hWnd, uint msg, IntPtr wParam, string lParam);
     [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int attribute, out RECT r, int size);
 
     public static StageWalkWin32Control[] FindChildControls(IntPtr parentHwnd) {
@@ -299,7 +300,7 @@ function Set-StageEditValue {
     [CmdletBinding()]
     param(
         $Element,
-        [Parameter(Mandatory)] [string] $Value,
+        [Parameter(Mandatory)] [AllowEmptyString()] [string] $Value,
         [switch] $CommitWithTab
     )
 
@@ -398,9 +399,9 @@ function Submit-StageFileDialog {
             try {
                 $candHwnd = [IntPtr]$cand.Current.NativeWindowHandle
                 $rooted = if ($candHwnd -ne [IntPtr]::Zero) { $ae::FromHandle($candHwnd) } else { $cand }
-                $win32Edits = if ($candHwnd -ne [IntPtr]::Zero) {
+                $win32Edits = @(if ($candHwnd -ne [IntPtr]::Zero) {
                     @([StageWalkNative]::FindChildControls($candHwnd) | Where-Object { $_.ClassName -eq 'Edit' })
-                } else { @() }
+                } else { @() })
                 if ($win32Edits.Count -gt 0) {
                     $dialog = $rooted
                     break
@@ -414,7 +415,7 @@ function Submit-StageFileDialog {
                     break
                 }
             }
-            catch { }
+            catch { Write-Host ('stage-walk: file dialog probe: ' + $_.Exception.Message) }
         }
         if ($null -ne $dialog) { break }
         Start-Sleep -Milliseconds 250
@@ -425,13 +426,23 @@ function Submit-StageFileDialog {
     }
 
     $dlgHwnd = [IntPtr]$dialog.Current.NativeWindowHandle
-    $win32Ctrls = if ($dlgHwnd -ne [IntPtr]::Zero) { @([StageWalkNative]::FindChildControls($dlgHwnd)) } else { @() }
+    $win32Ctrls = @(if ($dlgHwnd -ne [IntPtr]::Zero) { [StageWalkNative]::FindChildControls($dlgHwnd) })
 
     # Locate the File Name Edit box (avoid matching the Explorer address bar edit).
     $edits = @($dialog.FindAll($scope::Subtree, [System.Windows.Automation.PropertyCondition]::new($ae::ControlTypeProperty, [System.Windows.Automation.ControlType]::Edit)))
-    $edit = $edits | Where-Object {
-        try { -not $_.Current.IsOffscreen -and $_.Current.IsEnabled -and $_.Current.Name -match 'File name|Имя файла' } catch { $false }
-    } | Select-Object -First 1
+    # The common dialog's file-name box is the Win32 Edit with control id 1148; the UIA tree also holds the search box.
+    $edit = $null
+    $nameEdit = $win32Ctrls | Where-Object { $_.ClassName -eq 'Edit' -and $_.ControlId -eq 1148 } | Select-Object -First 1
+    # The Save dialog has no Win32 Edit 1148 (WM_SETTEXT on its Edit 1001 is ignored) and the only UIA Edit is the
+    # Explorer search box, so the file-name box is filled by keyboard: it holds focus, selected, when the dialog opens.
+    $viaKeys = $null -eq $nameEdit -and $null -ne ($win32Ctrls | Where-Object { $_.ClassName -eq 'Edit' -and $_.ControlId -eq 1001 })
+    if ($viaKeys) { $edit = $dialog }
+    elseif ($null -ne $nameEdit) { $edit = $ae::FromHandle($nameEdit.Hwnd) }
+    if ($null -eq $edit) {
+        $edit = $edits | Where-Object {
+            try { -not $_.Current.IsOffscreen -and $_.Current.IsEnabled -and $_.Current.Name -match 'File name|Имя файла' } catch { $false }
+        } | Select-Object -First 1
+    }
     if ($null -eq $edit) {
         foreach ($candidateId in '1148', '1001') {
             $edit = $edits | Where-Object {
@@ -457,7 +468,25 @@ function Submit-StageFileDialog {
     }
 
     if ($null -ne $edit) {
-        Set-StageEditValue -Element $edit -Value $FilePath
+        if ($viaKeys) {
+            if ($dlgHwnd -ne [IntPtr]::Zero) { [void][StageWalkNative]::SetForegroundWindow($dlgHwnd) }
+            Start-Sleep -Milliseconds 300
+            # Paste, not type: SendKeys drops ':' under the Russian layout. The name is already selected.
+            Set-Clipboard -Value $FilePath
+            # SendKeys drops the Ctrl modifier in the stage session (it typed a literal 'v'), so press Ctrl+V as raw key events.
+            [StageWalkNative]::keybd_event(0x11, 0, 0, [UIntPtr]::Zero)
+            [StageWalkNative]::keybd_event(0x56, 0, 0, [UIntPtr]::Zero)
+            [StageWalkNative]::keybd_event(0x56, 0, 2, [UIntPtr]::Zero)
+            [StageWalkNative]::keybd_event(0x11, 0, 2, [UIntPtr]::Zero)
+            Start-Sleep -Milliseconds 400
+        }
+        elseif ($null -ne $nameEdit) {
+            # WM_SETTEXT: the Win32 edit has no ValuePattern, and SendKeys Ctrl+A is unreliable in the stage session.
+            [void][StageWalkNative]::SendMessage($nameEdit.Hwnd, 0x000C, [IntPtr]::Zero, $FilePath)
+        }
+        else {
+            Set-StageEditValue -Element $edit -Value $FilePath
+        }
         Start-Sleep -Milliseconds 350
         $okRect = $null
         $wOk = $win32Ctrls | Where-Object { $_.ClassName -eq 'Button' -and $_.ControlId -eq 1 -and ($_.Right -gt $_.Left) -and ($_.Bottom -gt $_.Top) } | Select-Object -First 1

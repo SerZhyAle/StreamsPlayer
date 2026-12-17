@@ -209,7 +209,7 @@ public sealed class M3uPlaylistParserTests
             "#EXTVLCOPT:http-user-agent=SecondAgent/2.0\n" +
             "#EXTVLCOPT:http-user-agent=Bad\tTab\n" +
             "#EXTVLCOPT:http-user-agent=Bad\0Null\n" +
-            "#EXTVLCOPT:http-user-agent=Bad\x7fDel\n" +
+            "#EXTVLCOPT:http-user-agent=Bad\u007fDel\n" +
             $"#EXTVLCOPT:http-user-agent={tooLongAgent}\n" +
             "#EXTVLCOPT:http-user-agent=   \n" +
             "#EXTVLCOPT:http-referrer=  https://first.test/page  \n" +

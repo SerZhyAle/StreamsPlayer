@@ -227,15 +227,14 @@ internal sealed partial class KitSettingsSession
         update();
     }
 
-    internal void ClearExchangeGuestUpdaters()
-    {
-        foreach (var key in _exchangeViewUpdaters.Keys
-            .Where(key => key.StartsWith("exchange.guests.", StringComparison.Ordinal))
-            .ToArray())
-        {
-            _exchangeViewUpdaters.Remove(key);
-        }
-    }
+    /// <summary>
+    /// STRWIN-0417 (S08-1, S08-2): the id of one guest entry's row and of its updater. The kit keeps the element it built
+    /// for a row id, so the id is the account's identity, never its place in the list; and because <c>Create</c> runs once
+    /// per id, an updater is never dropped on a page rebuild - only with the page.
+    /// </summary>
+    internal static string GuestRowId(ExchangeAccount entry) =>
+        string.Create(CultureInfo.InvariantCulture,
+            $"exchange.guests.entry.{entry.Host.Trim('[', ']').ToLowerInvariant()}|{entry.Port}|{entry.Login.ToLowerInvariant()}");
 
     internal void BindExchangeSecretBox(PasswordBox box)
     {

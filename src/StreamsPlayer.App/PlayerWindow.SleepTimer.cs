@@ -17,6 +17,10 @@ public partial class PlayerWindow
     private DispatcherTimer? _sleepTicker;
     private bool _sleepTimerStopped;
 
+    // Counts the sleep stops of this window, so that work waiting on the network can tell that one happened while it
+    // waited - also when the person has pressed Play on the notice since.
+    private int _sleepStops;
+
     private MenuItem BuildSleepTimerMenuItem(ContextMenu ownerMenu)
     {
         var header = _sleepDeadline is { } deadline
@@ -102,13 +106,18 @@ public partial class PlayerWindow
     private void ExpireSleepTimer()
     {
         CancelSleepTimer(announce: false);
-        if (_closing || _sleepTimerStopped)
+        // STRWIN-0417 (S15-1): a standing verdict (failure dialog, broadcast failed or ended) has already stopped
+        // everything. A sleep stop over it would leave its Retry and Reconnect acting on a sleep-stopped window.
+        if (_closing || _sleepTimerStopped || _failureShown)
         {
             return;
         }
 
         _sleepTimerStopped = true;
+        _sleepStops++;
         _recovering = false;
+        // STRWIN-0445 (R2-1): a recovery still waiting is abandoned by this stop; a leg resumed from the notice owes it nothing.
+        _recoveryInFlight = false;
         _reachedLive = false;
         _buffering = false;
         _isStalled = false;

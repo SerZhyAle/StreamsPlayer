@@ -11,6 +11,9 @@ namespace StreamsPlayer.App;
 // non-playable label (SP-0019): it is never reopened from a stored address.
 internal sealed record HistoryRowView(Guid ChannelId, string Title, string PlayedAt, string? Track, bool Playable)
 {
+    // STRWIN-0417 (S06-5): the sort key of the "last played" column, higher is later. PlayedAt is display text and
+    // orders 10/1 before 9/1.
+    public int PlayedOrder { get; init; }
     public string TrackText => Track ?? string.Empty;
     public Visibility TrackVisibility =>
         string.IsNullOrWhiteSpace(Track) ? Visibility.Collapsed : Visibility.Visible;
@@ -30,7 +33,9 @@ public partial class ListeningHistoryWindow : Window
     {
         _play = play;
         _clear = clear;
-        _rows = new ObservableCollection<HistoryRowView>(rows);
+        // The history arrives newest first (ListeningHistory.RecordPlay), so the position is the time order.
+        _rows = new ObservableCollection<HistoryRowView>(
+            rows.Select((row, index) => row with { PlayedOrder = rows.Count - index }));
     }
 
     public new bool? ShowDialog()
@@ -191,7 +196,8 @@ public partial class ListeningHistoryWindow : Window
                 new ListColumn<HistoryRowView>("played", LocalizationService.Get("FieldLastPlayed"), row => row.PlayedAt)
                 {
                     MinWidth = 140,
-                    Weight = 1.0
+                    Weight = 1.0,
+                    SortKey = row => row.PlayedOrder
                 }
             ],
             Commands = [playCommand, clearCommand]

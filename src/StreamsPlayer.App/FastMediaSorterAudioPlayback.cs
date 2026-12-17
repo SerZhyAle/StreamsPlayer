@@ -31,6 +31,9 @@ internal sealed class FastMediaSorterAudioPlayback : IDisposable
     private readonly CancellationTokenSource _lifetime = new();
     private readonly Stopwatch _openStopwatch = new();
     private MediaPlayer? _player;
+    // STRWIN-0443: the last volume asked of this leg, -1 until one is. A mute or a slider move made while the request
+    // is out finds no player yet, and the volume StartAsync was handed is stale by the time it creates one.
+    private volatile int _requestedVolume = -1;
     private Media? _media;
     private StreamMediaInput? _input;
     private FastMediaSorterPlaybackConnection? _connection;
@@ -140,6 +143,12 @@ internal sealed class FastMediaSorterAudioPlayback : IDisposable
             // The process shares one Windows audio session with every other LibVLC player (see StandardAudioPlayback.Play),
             // so this connection states its own mute instead of inheriting one.
             _player = new MediaPlayer(libVlc) { Volume = volume, Mute = false };
+            // Read after the player is published: a SetVolume this read misses finds the player and sets it itself.
+            if (_requestedVolume is var requested and >= 0)
+            {
+                _player.Volume = requested;
+            }
+
             if (!string.IsNullOrEmpty(_audioOutputDevice))
             {
                 ApplyOutputDevice(_player, _audioOutputDevice);
@@ -185,6 +194,7 @@ internal sealed class FastMediaSorterAudioPlayback : IDisposable
 
     public void SetVolume(int volume)
     {
+        _requestedVolume = volume;
         if (_player is not null)
         {
             _player.Volume = volume;

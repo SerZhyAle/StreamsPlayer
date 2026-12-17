@@ -138,8 +138,10 @@ public partial class MainWindow
 
             _log.Event("AUDIO REACH", $"verdict={reachability}", $"url={channel.Url}");
             // A host that refused the connection cannot answer a status request either.
+            // STRWIN-0417 (S18-3): asked with the channel's own headers, as the radio engine asks - a source that
+            // requires them answers a bare request 403, which reads as a permanent failure.
             status = PlaybackReachabilityRules.SpendsRecoveryBudget(reachability)
-                ? await PlaybackStatusProbe.TryGetStatusAsync(channel.Url, cts.Token)
+                ? await PlaybackStatusProbe.TryGetStatusAsync(channel.Url, cts.Token, StreamHttpHeaders.ForChannel(channel))
                 : null;
         }
 

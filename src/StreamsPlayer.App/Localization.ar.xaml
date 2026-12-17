@@ -1532,6 +1532,7 @@
     <sys:String x:Key="LibraryBackupErrorStoreUnreadable">تعذر على STREAMS Player قراءة أحد ملفات المكتبة المحلية، لذا أُوقفت العملية لحماية بياناتك. أعد تشغيل التطبيق وحاول مرة أخرى.</sys:String>
     <sys:String x:Key="LibraryBackupErrorWriteFailed">تعذر حفظ المكتبة المستعادة. بقيت مكتبتك الحالية دون تغيير.</sys:String>
     <sys:String x:Key="LibraryBackupRecoveryFailedBody">تعذر إكمال استرداد استعادة سابقة للمكتبة عند بدء التشغيل. لحماية بياناتك، تم تعطيل تغييرات المكتبة حتى بدء التشغيل الناجح التالي.</sys:String>
+    <sys:String x:Key="LibraryBackupRestorePending">لم يُطبَّق تغيير المكتبة بعد. سيكمله STREAMS Player عند بدء تشغيله التالي، ولن يحفظ أي شيء آخر حتى ذلك الحين. اخرج من التطبيق ثم شغّله من جديد.</sys:String>
     <!-- STRWIN-0401 video picture controls, live stats overlay, and video/broadcast sleep timer -->
     <sys:String x:Key="PlayerAspectRatio">نسبة العرض إلى الارتفاع</sys:String>
     <sys:String x:Key="PlayerAspectDefault">افتراضي</sys:String>

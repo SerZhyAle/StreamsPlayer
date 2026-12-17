@@ -107,7 +107,8 @@ try {
         'publishing/msix/Test-MsixIdentity.ps1', 'publishing/msix/Test-AssertMsixPackage.ps1', 'publishing/msix/Test-AppxManifest.ps1', 'publishing/msix/Assert-MsixPackage.ps1',
         'tools/site/Test-SiteFacts.ps1', 'tools/site/Test-SiteDiscovery.ps1', 'tools/site/Test-ReleaseNotes.ps1', 'tools/site/Test-HeldAddresses.ps1',
         'scripts/Test-ReleaseArtifactVersion.ps1', 'scripts/Test-ReleaseVersion.ps1', 'scripts/Test-StorePreflightCall.ps1',
-        'scripts/Test-SmokeVerdictGate.ps1', 'scripts/Test-ExistingReleaseState.ps1', 'scripts/Assert-ReleaseArtifactVersion.ps1')
+        'scripts/Test-SmokeVerdictGate.ps1', 'scripts/Test-ExistingReleaseState.ps1', 'scripts/Assert-ReleaseArtifactVersion.ps1',
+        'scripts/Test-NightlyCheck.ps1', 'scripts/Test-ReleaseTiming.ps1')
     $legacyPass = [regex]::new('PASS \(\$[\w().$]+ (checks|assertions|scenarios)')
     $grammarPass = [regex]::new('PASS \(run=\$[\w().$]+ skipped=0')
     $hasLocalAudit = [bool](Get-ChildItem -LiteralPath (Join-Path $repo 'tools/audit') -Filter '*.ps1' -File | Select-Object -First 1)
@@ -379,8 +380,10 @@ try {
         $tree = Join-Path $work $Name
         Write-File (Join-Path $tree 'help/help-map.json') '{"sourceLocale":"en","index":"index","surfaces":[]}'
         Write-File (Join-Path $tree 'help/templates/help.css') 'layer'
+        Write-File (Join-Path $tree 'help/templates/help-product.css') 'product'
         Write-File (Join-Path $tree 'docs/assets/sza-kit.css') 'kit'
         Write-File (Join-Path $tree 'docs/help/help.css') 'layer'
+        Write-File (Join-Path $tree 'docs/help/help-product.css') 'product'
         Write-File (Join-Path $tree 'docs/help/sza-kit.css') 'kit'
         foreach ($uFile in 'tokens.css', 'glyphs.css', 'sza-uikit.css', 'sza-uikit.js') {
             Write-File (Join-Path $tree "docs/assets/uikit/$uFile") "uikit-$uFile"
@@ -493,6 +496,7 @@ try {
         }
         Write-File (Join-Path $tree 'help/content/en/_chrome.json') ($chrome | ConvertTo-Json -Depth 5)
         Write-File (Join-Path $tree 'help/templates/help.css') 'layer'
+        Write-File (Join-Path $tree 'help/templates/help-product.css') 'product'
         Write-File (Join-Path $tree 'docs/assets/sza-kit.css') 'kit'
         Write-Bytes (Join-Path $tree 'docs/assets/favicon-32.png') ([byte[]]@(1, 2, 3))
         foreach ($uFile in 'tokens.css', 'glyphs.css', 'sza-uikit.css', 'sza-uikit.js') {

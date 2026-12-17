@@ -21,7 +21,7 @@ public sealed class AuditWaveCSourceTests
         var arrow = file.Masked.IndexOf("=>", match.Index, StringComparison.Ordinal);
         if (arrow >= 0 && (open < 0 || arrow < open))
         {
-            return file.Masked[arrow..file.Masked.IndexOf(';', arrow)];
+            return file.Masked[arrow..file.ExpressionEnd(arrow)];
         }
 
         var depth = 0;

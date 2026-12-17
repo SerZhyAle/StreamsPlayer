@@ -14,8 +14,11 @@ internal sealed class RemoteCommandController
 {
     private const string CommandsVerb = "commands";
 
+    // Every verb the target runs behind its cancellable countdown (rule 22), lock and screen off included.
     private static readonly HashSet<string> PowerCountdownVerbs = new(StringComparer.Ordinal)
     {
+        "device lock",
+        "device screen-off",
         "device sleep",
         "device hibernate",
         "device restart",
@@ -104,8 +107,15 @@ internal sealed class RemoteCommandController
             RemoteCommandRequest.DefaultTtlSeconds, 0, cancellationToken).ConfigureAwait(false);
         if (outcome.Answer is not { Status: AppCommandStatus.Done } answer || answer.Data.ValueKind != JsonValueKind.Object)
         {
-            var reason = outcome.Reason ?? outcome.Answer?.Status ?? "failed";
-            Record(device.DeviceName, commands.Name, commands.Summary, reason);
+            // The target's own refusal is a sealed answer, so its reason is in the answer, as SendAsync reads it.
+            var reason = outcome.Reason ?? outcome.Answer?.Reason ?? outcome.Answer?.Status ?? "failed";
+            if (string.Equals(reason, RemoteCommandReason.NotPermitted, StringComparison.Ordinal))
+            {
+                InvalidateVerbs(device.DeviceId);
+            }
+
+            // A failed read is retried on every window activation: one line per device and reason, not one per retry.
+            Record(device.DeviceName, commands.Name, commands.Summary, reason, replaceSame: true);
             return null;
         }
 
@@ -305,10 +315,17 @@ internal sealed class RemoteCommandController
         }
     }
 
-    private void Record(string deviceName, string verb, string actionCaption, string outcome)
+    private void Record(string deviceName, string verb, string actionCaption, string outcome, bool replaceSame = false)
     {
         lock (_gate)
         {
+            if (replaceSame)
+            {
+                _sent.RemoveAll(line => string.Equals(line.DeviceName, deviceName, StringComparison.Ordinal)
+                    && string.Equals(line.Verb, verb, StringComparison.Ordinal)
+                    && string.Equals(line.Outcome, outcome, StringComparison.Ordinal));
+            }
+
             _sent.Insert(0, new SentCommand(DateTimeOffset.UtcNow, deviceName, verb, actionCaption, outcome));
             if (_sent.Count > 20)
             {

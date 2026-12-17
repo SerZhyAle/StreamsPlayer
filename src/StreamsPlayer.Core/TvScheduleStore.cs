@@ -29,6 +29,10 @@ public sealed class TvScheduleStore
     private volatile bool _scheduleUnreadable;
     private volatile bool _bindingsUnreadable;
 
+    // STRWIN-0448 (S12-3/S20-4): STREAM-LIBRARY-BACKUP rule 28 holds until the next start, so neither a later
+    // successful read nor Delete clears it.
+    private volatile bool _bindingsRecoveryFailed;
+
     public TvScheduleStore(string directory)
     {
         _directory = directory;
@@ -63,7 +67,7 @@ public sealed class TvScheduleStore
             : WriteAsync(SchedulePath, document, cancellationToken);
 
     public Task<bool> SaveBindingsAsync(IReadOnlyList<TvScheduleBinding> bindings, CancellationToken cancellationToken = default) =>
-        _bindingsUnreadable
+        IsBindingsUnreadable
             ? Task.FromResult(false)
             : WriteAsync(BindingsPath, bindings, cancellationToken);
 
@@ -75,6 +79,11 @@ public sealed class TvScheduleStore
         var removed = 0;
         foreach (var path in new[] { SchedulePath, BindingsPath })
         {
+            if (path == BindingsPath && _bindingsRecoveryFailed)
+            {
+                continue; // fail closed: an unfinished restore may still need this file at the next start
+            }
+
             if (File.Exists(path))
             {
                 File.Delete(path);
@@ -99,10 +108,10 @@ public sealed class TvScheduleStore
     public bool HasAnyFile => File.Exists(SchedulePath) || File.Exists(BindingsPath);
 
     /// <summary>STRWIN-0402: true when the bindings file could not be read or startup restore recovery failed.</summary>
-    public bool IsBindingsUnreadable => _bindingsUnreadable;
+    public bool IsBindingsUnreadable => _bindingsUnreadable || _bindingsRecoveryFailed;
 
     /// <summary>STRWIN-0402 / <c>STREAM-LIBRARY-BACKUP</c> rule 28: fail closed when startup recovery cannot finish.</summary>
-    public void MarkBindingsUnreadable() => _bindingsUnreadable = true;
+    public void MarkBindingsUnreadable() => _bindingsRecoveryFailed = true;
 
     /// <summary>
     /// STRWIN-0402 / <c>STREAM-LIBRARY-BACKUP</c> rule 11: reads bindings strictly and reports whether the file was

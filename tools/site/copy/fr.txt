@@ -634,7 +634,7 @@ Correcteur de disposition de clavier pour Windows
 Portfolio
 
 @@type-storage-cli
-Outil en ligne de commande pour le stockage sous Windows
+Gestionnaire de fichiers à deux volets et CLI pour Windows
 
 @@type-survival-puzzle
 Casse-tête de survie au tour par tour
@@ -644,6 +644,9 @@ Lanceur de la zone de notification pour Windows
 
 @@type-web-sorter
 Trieur de médias dans le navigateur
+
+@@type-windows-network-manager
+Gestionnaire des appareils du réseau local pour Windows
 
 @@type-windows-sorter
 Gestionnaire de médias et de fichiers pour Windows

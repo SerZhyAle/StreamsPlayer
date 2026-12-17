@@ -10,6 +10,13 @@ if ($null -eq $mainWin) {
     return @{ status = 'FAIL'; details = 'main window not found'; checks = @($checks); shots = @($shots); error = 'missing main window' }
 }
 
+$searchBox = Find-StageElement -Id 'SearchBox' -Root $mainWin -TimeoutSec 4
+if ($null -ne $searchBox) {
+    # Narrow the list to the one channel so its row is on screen whatever the previous scenario left behind.
+    Set-StageEditValue -Element $searchBox -Value 'Stand TV'
+    Start-Sleep -Milliseconds 1500
+}
+
 $openedViaRow = $false
 $moreBtn = Find-StageRowButton -MainWindow $mainWin -ChannelName 'Stand TV' -ButtonNamePattern '^(More stream actions|Ещё - действия с потоком)$' -TimeoutSec 6
 if ($null -ne $moreBtn) {
@@ -40,14 +47,19 @@ if (-not $openedViaRow) {
 $guideWin = $null
 $guideDeadline = (Get-Date).AddSeconds(10)
 while ((Get-Date) -lt $guideDeadline) {
-    $guideWin = @(Get-StageAppWindows) | Where-Object {
-        try { -not $_.Current.IsOffscreen -and $_.Current.ClassName -ne '#32770' -and $_.Current.Name -match '^(TV guide|Телепрограмма)$' } catch { $false }
-    } | Select-Object -First 1
+    # The guide is an owned window: UIA lists it under the main window, not beside it on the desktop.
+    $guideWin = Find-StageElement -Type Window -Name '^(TV guide|Телепрограмма)$' -Root $mainWin -TimeoutSec 1
+    if ($null -eq $guideWin) {
+        $guideWin = Find-StageElement -Type Window -Name '^(TV guide|Телепрограмма)$' -TimeoutSec 1
+    }
     if ($null -ne $guideWin) { break }
     Start-Sleep -Milliseconds 300
 }
 if ($null -eq $guideWin) {
     $shots.Add((Save-StageScreenshot -ShotsDirectory $Context.shotsDir -Name '13-tv-guide-window'))
+    foreach ($w in @(Get-StageAppWindows)) {
+        try { $checks.Add("app window: name='$($w.Current.Name)' class='$($w.Current.ClassName)' offscreen=$($w.Current.IsOffscreen)") } catch { }
+    }
     return @{ status = 'FAIL'; details = 'TV guide window did not open'; checks = @($checks); shots = @($shots); error = 'missing TV guide window' }
 }
 

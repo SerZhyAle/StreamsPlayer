@@ -36,7 +36,8 @@ internal static class StreamQualityLadderProbe
     private static readonly TimeSpan Deadline = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan IdleTimeout = TimeSpan.FromSeconds(3);
 
-    public static async Task<StreamQualityLadderReading> ReadAsync(string url, CancellationToken token)
+    public static async Task<StreamQualityLadderReading> ReadAsync(
+        string url, CancellationToken token, StreamHttpHeaders? headers = null)
     {
         if (!LaunchableAddress.TryParseHttp(url, out var uri) ||
             !uri.AbsolutePath.EndsWith(".m3u8", StringComparison.OrdinalIgnoreCase))
@@ -50,7 +51,9 @@ internal static class StreamQualityLadderProbe
         {
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
             deadline.CancelAfter(Deadline);
-            using var response = await Client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, deadline.Token);
+            using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+            headers?.ApplyTo(request);
+            using var response = await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, deadline.Token);
             if (!response.IsSuccessStatusCode)
             {
                 return new StreamQualityLadderReading([], "fetch_failed");

@@ -868,6 +868,33 @@ public static class RemoteControlPanelModel
         return new RemoteDeviceSelectionResult(RemoteDeviceSelectionAction.None, null, ShouldLoad: false);
     }
 
+    /// <summary>
+    /// STRWIN-0417 (S21-2): the record the window keeps for the chosen device while the directory does not list it, marked
+    /// offline. Without it the next refresh no longer sees a chosen device and moves the panel to another computer.
+    /// </summary>
+    public static ExchangeDeviceRecord? RetainChosenDevice(ExchangeDeviceRecord? currentDevice, string? selectedDeviceId) =>
+        currentDevice is not null && string.Equals(currentDevice.DeviceId, selectedDeviceId, StringComparison.Ordinal)
+            ? currentDevice with { IsOnline = false }
+            : null;
+
+    /// <summary><c>REMOTE-CONTROL</c> rule 14: whether a new <c>commands</c> answer offers other verbs or other access levels.</summary>
+    public static bool AccessChanged(IReadOnlyList<AppCommandEntry> shown, IReadOnlyList<AppCommandEntry> read)
+    {
+        ArgumentNullException.ThrowIfNull(shown);
+        ArgumentNullException.ThrowIfNull(read);
+        return !shown.Select(entry => (entry.Name, entry.Remote?.Access))
+            .SequenceEqual(read.Select(entry => (entry.Name, entry.Remote?.Access)));
+    }
+
+    /// <summary>
+    /// The reason the panel words when a <c>commands</c> read failed: one of the display reasons of item GE as the sent list
+    /// recorded it, else <c>unavailable</c>.
+    /// </summary>
+    public static string ReadRefusalReason(string? recordedOutcome) =>
+        recordedOutcome is "unsupported" or "not-permitted" or "declined" or "expired" or "timeout"
+            ? recordedOutcome
+            : "unavailable";
+
     private static string? ReadString(JsonElement obj, string name) =>
         obj.TryGetProperty(name, out var prop) && prop.ValueKind == JsonValueKind.String ? prop.GetString() : null;
 }

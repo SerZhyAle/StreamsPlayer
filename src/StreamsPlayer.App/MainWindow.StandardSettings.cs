@@ -92,8 +92,9 @@ public partial class MainWindow
                 _suppressAudioVolumeSave = false;
             }
 
-            _standardAudioPlayback.SetVolume(after.AudioVolume);
-            _fastMediaSorterAudioPlayback?.SetVolume(after.AudioVolume);
+            // Through the tray mute: the slider handler above has just applied it, and a new level must not undo it.
+            _standardAudioPlayback.SetVolume(EffectiveAudioVolume(after.AudioVolume));
+            _fastMediaSorterAudioPlayback?.SetVolume(EffectiveAudioVolume(after.AudioVolume));
             UpdateCompactPanel();
         }
 

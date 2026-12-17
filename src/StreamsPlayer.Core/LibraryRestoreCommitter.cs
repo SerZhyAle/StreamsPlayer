@@ -12,6 +12,13 @@ public enum LibraryRestoreRecoveryStatus
 }
 
 /// <summary>
+/// A library restore is past its commit point and not finished. It is neither done nor failed: the next start's recovery
+/// completes it (rule 28), so until then no store of the library is written and nobody is told the library is unchanged.
+/// </summary>
+public sealed class LibraryRestorePendingException(Exception? innerException = null)
+    : IOException("A committed library restore is not finished; the next start completes it.", innerException);
+
+/// <summary>
 /// STRWIN-0402 / <c>STREAM-LIBRARY-BACKUP</c> section 4.6 (rules 27-29):
 /// commits <c>catalog-state.json</c> and <c>tv-schedule-bindings.json</c> as one all-or-nothing transaction
 /// inside the application's private data directory using staged files, read-back verification, and a SHA-256 commit record.
@@ -29,10 +36,14 @@ public sealed class LibraryRestoreCommitter
     private sealed record CommitEntry(string StagedFile, string TargetFile, string Sha256);
     private sealed record CommitRecord(int Version, IReadOnlyList<CommitEntry> Entries);
 
+    /// <summary>Whether a commit record is in place: a restore is decided and its renames are not all done.</summary>
+    public static bool IsPending(string directory) => File.Exists(Path.Combine(directory, CommitRecordFileName));
+
     /// <summary>
     /// Runs steps 1-4 of rule 28. Before <c>commit-record-renamed</c>, any failure cleans up staged files and leaves
-    /// both stores untouched; at or after <c>commit-record-renamed</c>, startup <see cref="Recover"/> finishes moving
-    /// every staged file into place.
+    /// both stores untouched; at or after <c>commit-record-renamed</c>, <see cref="Recover"/> finishes moving
+    /// every staged file into place. An earlier pending commit is finished first, and nothing is staged while it cannot
+    /// be: <see cref="LibraryRestorePendingException"/>.
     /// </summary>
     public static async Task CommitAsync(
         string directory,
@@ -52,6 +63,14 @@ public sealed class LibraryRestoreCommitter
         var commitPath = Path.Combine(directory, CommitRecordFileName);
         var targetCatalogPath = Path.Combine(directory, CatalogStateFileName);
         var targetBindingsPath = Path.Combine(directory, TvScheduleStore.BindingsFileName);
+
+        // A record still in place names the staged files the writes below would overwrite; recovery would then fail its
+        // hash check at every start.
+        Recover(directory);
+        if (IsPending(directory))
+        {
+            throw new LibraryRestorePendingException();
+        }
 
         var committed = false;
         try

@@ -122,6 +122,16 @@ public partial class PlayerWindow
         : _reachedLive && !_buffering && !_isStalled ? AppPlaybackState.Playing
         : AppPlaybackState.Buffering;
 
+    /// <summary>
+    /// STRWIN-0445 (S15-6), <c>play</c> on a sleep-stopped window: the notice's own Play, quiet until the picture is back
+    /// so a command raises no failure dialog. The verdict arrives on <see cref="PlaybackSettled"/>.
+    /// </summary>
+    internal Task ResumeSleepStoppedForCommandAsync()
+    {
+        _quietUntilLive = true;
+        return ResumeAfterSleepTimerAsync();
+    }
+
     /// <summary>True once the window has begun to close; such a window is no longer a session.</summary>
     internal bool IsClosingForCommand => _closing;
 

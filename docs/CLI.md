@@ -32,7 +32,7 @@ See also the [command-line section of the guide](https://serzhyale.github.io/Str
 | [`status`](#status) | `safe` | `refuse` | `StreamsPlayerCli.exe` | Say whether StreamsPlayer is running and ready to take commands. |
 | [`show`](#show) | `safe` | `start` | `StreamsPlayer.exe` | Bring the main window forward, or open External control with --page external-control; started with no arguments the app opens (or comes forward) and plays nothing. |
 | [`quit`](#quit) | `safe` | `oneshot` | `StreamsPlayerCli.exe` | Close the running StreamsPlayer cleanly; with none running there is nothing to do. |
-| [`play`](#play) | `safe` | `start` | `StreamsPlayer.exe` | Play a saved channel, a stream address or a StreamsPlayer broadcast resource file. |
+| [`play`](#play) | `safe` | `start` | `StreamsPlayer.exe` | Play a saved channel, a stream address or a StreamsPlayer broadcast resource file. A shortcut or double-click spelling returns no answer and may ask the person, for example for a password. |
 | [`playback stop`](#playback-stop) | `safe` | `oneshot` | `StreamsPlayerCli.exe` | Stop the playing stream (all of them with --all); nothing playing is already the goal. |
 | [`playback pause`](#playback-pause) | `safe` | `refuse` | `StreamsPlayerCli.exe` | Pause the playing radio (the audio session). Video windows have no pause. |
 | [`playback resume`](#playback-resume) | `safe` | `refuse` | `StreamsPlayerCli.exe` | Resume the paused radio. |
@@ -248,7 +248,7 @@ Expected: exit 0 (errorlevel 0) once the app has closed, or at once when it was 
 
 ### play
 
-Play a saved channel, a stream address or a StreamsPlayer broadcast resource file.
+Play a saved channel, a stream address or a StreamsPlayer broadcast resource file. A shortcut or double-click spelling returns no answer and may ask the person, for example for a password.
 
 ```text
 StreamsPlayer.exe play (--id <guid> [--url <address> | --url-file <path>] | --url <address> | --url-file <path> | --file <path.spres>) [--background] [--json] [--result <path>]
@@ -260,10 +260,10 @@ Another device of the account may ask for it (confirm `grant`: the grants the pe
 
 Also accepted, as shipped spellings of this command:
 
-- `--url {url}` (shipped before this command line existed; {url} is read as `--url`)
-- `--id {id}` (shipped before this command line existed; {id} is read as `--id`)
-- `--id {id} --url {url}` (shipped before this command line existed; {id} is read as `--id`; {url} is read as `--url`)
-- `{file}` (shipped before this command line existed; {file} is read as `--file`)
+- `--url {url}` (shipped before this command line existed; starts the application and returns no answer; {url} is read as `--url`)
+- `--id {id}` (shipped before this command line existed; starts the application and returns no answer; {id} is read as `--id`)
+- `--id {id} --url {url}` (shipped before this command line existed; starts the application and returns no answer; {id} is read as `--id`; {url} is read as `--url`)
+- `{file}` (shipped before this command line existed; starts the application and returns no answer; {file} is read as `--file`)
 
 | Option | Kind | Required | Default | What it is |
 | --- | --- | --- | --- | --- |

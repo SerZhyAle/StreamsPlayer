@@ -125,6 +125,29 @@ public sealed class AppPlaybackCommandsTests
         Assert.Equal(absolute, launch.File);
     }
 
+    [Theory]
+    [InlineData(@"\sub\radio.spres", @"D:\work", @"D:\sub\radio.spres")]
+    [InlineData("C:radio.spres", @"C:\work", @"C:\work\radio.spres")]
+    public void ARootedButNotFullyQualifiedFileIsResolvedAgainstTheCallersWorkingDirectory(
+        string file, string directory, string expected)
+    {
+        var launch = AppPlaybackCommands.ToLaunchRequest(Parse("play", "--file", file).Options, directory);
+
+        Assert.Equal(expected, launch.File);
+    }
+
+    [Theory]
+    [InlineData("play", true)]
+    [InlineData("playback stop", true)]
+    [InlineData("playback toggle", true)]
+    [InlineData("record start", true)]
+    [InlineData("channel add", false)]
+    [InlineData("show", false)]
+    public void OnlyPlaybackVerbsWaitForTheStartupResume(string verb, bool waits)
+    {
+        Assert.Equal(waits, AppPlaybackCommands.WaitsForStartupResume(verb));
+    }
+
     // ---- playback stop -------------------------------------------------------------------------------------------
 
     [Theory]

@@ -1532,6 +1532,7 @@
     <sys:String x:Key="LibraryBackupErrorStoreUnreadable">STREAMS Player no pudo leer uno de sus archivos locales de biblioteca, por lo que la operación se detuvo para proteger tus datos. Reinicia la aplicación e inténtalo de nuevo.</sys:String>
     <sys:String x:Key="LibraryBackupErrorWriteFailed">No se pudo guardar la biblioteca restaurada. Tu biblioteca actual quedó intacta.</sys:String>
     <sys:String x:Key="LibraryBackupRecoveryFailedBody">Una restauración anterior de la biblioteca no pudo terminar de recuperarse al inicio. Para proteger tus datos, los cambios en la biblioteca quedan desactivados hasta el próximo inicio correcto.</sys:String>
+    <sys:String x:Key="LibraryBackupRestorePending">El cambio en tu biblioteca aún no está aplicado. STREAMS Player lo terminará la próxima vez que se inicie y hasta entonces no guardará nada más. Sal de la aplicación y vuelve a abrirla.</sys:String>
     <!-- STRWIN-0401 video picture controls, live stats overlay, and video/broadcast sleep timer -->
     <sys:String x:Key="PlayerAspectRatio">Relación de aspecto</sys:String>
     <sys:String x:Key="PlayerAspectDefault">Predeterminado</sys:String>

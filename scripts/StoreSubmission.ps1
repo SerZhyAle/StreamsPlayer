@@ -48,7 +48,7 @@ function Get-StoreWhatsNewState {
         foreach ($listing in $Submission.Listings.PSObject.Properties) {
             $languages++
             $notes = [string] $listing.Value.BaseListing.ReleaseNotes
-            $head = @($notes -split "`r?`n" | Where-Object { $_.Trim() })[0]
+            $head = @($notes -split "`r?`n" | Where-Object { $_.Trim() }) | Select-Object -First 1
             $head = if ($head) { $head.Trim() } else { '' }
             if ($head -notmatch "(^|\D)$([regex]::Escape($Version))(\D|$)") {
                 $stale.Add([pscustomobject]@{ Language = $listing.Name; Head = $head })

@@ -19,7 +19,7 @@ public sealed class CatalogInteractionStateSourceTests
         var arrow = file.Masked.IndexOf("=>", match.Index, StringComparison.Ordinal);
         if (arrow >= 0 && (open < 0 || arrow < open))
         {
-            return file.Masked[arrow..file.Masked.IndexOf(';', arrow)];
+            return file.Masked[arrow..file.ExpressionEnd(arrow)];
         }
 
         var depth = 0;
@@ -162,5 +162,27 @@ public sealed class CatalogInteractionStateSourceTests
         var hide = AppSource("MainWindow.Hide.cs");
         var deleteUser = Body(hide, @"private\s+async\s+Task\s+DeleteUserChannelAsync\s*\(");
         Assert.Contains("TryForgetBroadcastPassword(channel.Id);", deleteUser, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void STRWIN_0443_BroadcastSecretsLeaveWithTheirChannelsAndTheLegKeepsTheLastVolume()
+    {
+        var purge = AppSource("MainWindow.CatalogPurge.cs");
+        var clearDatabase = Body(purge, @"private\s+async\s+Task\s+ClearBroadcastDatabaseAsync\s*\(");
+        Assert.Contains("TryClearBroadcastLinkKeys();", clearDatabase, StringComparison.Ordinal);
+
+        var restore = AppSource("MainWindow.LibraryBackup.cs").Masked;
+        Assert.Matches(
+            @"TryForgetBroadcastPasswords\(restoreResult\.RemovedChannelIds\.Where\([\s\S]*await ReportPendingLibraryRestoreAsync\(",
+            restore);
+
+        var credentials = AppSource("MainWindow.BroadcastCredentials.cs").Masked;
+        Assert.DoesNotContain("void ForgetBroadcastPassword(", credentials, StringComparison.Ordinal);
+
+        var playback = AppSource("FastMediaSorterAudioPlayback.cs");
+        var setVolume = Body(playback, @"public\s+void\s+SetVolume\s*\(");
+        var start = Body(playback, @"public\s+async\s+Task<FastMediaSorterAudioOpenResult>\s+StartAsync\s*\(");
+        Assert.Contains("_requestedVolume = volume;", setVolume, StringComparison.Ordinal);
+        Assert.Contains("_player.Volume = requested;", start, StringComparison.Ordinal);
     }
 }

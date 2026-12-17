@@ -281,7 +281,8 @@ public partial class MainWindow
     /// <summary>
     /// The shared body of <c>play</c> and <c>playback resume</c>: refuse what needs a person, leave a stream that already
     /// plays alone (idempotent - the window's own play toggles a playing station off, which a command must never do),
-    /// start the ordinary route quietly and wait for its verdict inside the verb's bound.
+    /// start the ordinary route quietly - or resume a sleep-stopped video window - and wait for its verdict inside the
+    /// verb's bound.
     /// </summary>
     private async Task<AppCommandResponse> PlayAndWaitAsync(
         string requestId, AppCommandEntry entry, StreamChannel channel, bool background, CancellationToken cancellationToken)
@@ -294,7 +295,10 @@ public partial class MainWindow
                 AppPlaybackMessages.NeedsPassword);
         }
 
-        if (FindPlaying(channel) is { } existing)
+        var open = FindPlaying(channel);
+        // STRWIN-0445 (S15-6): a window the sleep timer stopped plays nothing, so it is resumed, not reported as it is.
+        var sleepStopped = open?.Session.State == AppPlaybackState.Paused ? open.Value.Window : null;
+        if (open is { } existing && sleepStopped is null)
         {
             if (!background)
             {
@@ -308,14 +312,24 @@ public partial class MainWindow
         if (!background)
         {
             _log.Event("COMMAND PLAY", $"foreground={BringApplicationToFront()}");
+            sleepStopped?.Activate();
         }
 
-        var watch = new CommandPlaybackWatch(channel.Id);
+        // The window may have been matched by address, and it settles under its own channel.
+        var watch = new CommandPlaybackWatch(sleepStopped?.Channel.Id ?? channel.Id);
         AddCommandWatch(watch);
         try
         {
-            await PlayChannelAsync(channel, rememberSelection: false, quiet: true, background: background);
-            if (!HasOpenStream(channel.Id) && !watch.Settled.Task.IsCompleted)
+            if (sleepStopped is not null)
+            {
+                await sleepStopped.ResumeSleepStoppedForCommandAsync();
+            }
+            else
+            {
+                await PlayChannelAsync(channel, rememberSelection: false, quiet: true, background: background);
+            }
+
+            if (!HasOpenStream(watch.ChannelId) && !watch.Settled.Task.IsCompleted)
             {
                 // The route ended before it opened anything: offline, an address it refuses, a broadcast with no path.
                 return AppPlaybackCommands.OpenFailed(requestId, NetworkInterface.GetIsNetworkAvailable()
@@ -341,7 +355,7 @@ public partial class MainWindow
                 return AppPlaybackCommands.OpenFailed(requestId, settled.Reachability);
             }
 
-            var session = CommandSessions().FirstOrDefault(open => open.ChannelId == channel.Id) ??
+            var session = CommandSessions().FirstOrDefault(candidate => candidate.ChannelId == watch.ChannelId) ??
                 new AppPlaybackSession(
                     channel.MediaKind == MediaKind.Audio ? AppPlaybackSession.AudioKind : AppPlaybackSession.VideoKind,
                     channel.Id, StreamTitleFormatter.Display(channel.Title), AppPlaybackState.Playing, Recording: false);
@@ -368,6 +382,12 @@ public partial class MainWindow
         {
             StopAudio();
             stopped++;
+        }
+        else if (channelId is null)
+        {
+            // A station still resolving has no session yet; a stop that names no channel must not let it start.
+            _playIntent++;
+            CancelRandomStationHunt();
         }
 
         var windows = _playerWindows

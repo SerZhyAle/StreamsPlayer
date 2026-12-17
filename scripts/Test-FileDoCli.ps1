@@ -52,6 +52,8 @@ Remove-Item Env:FILEDO_CLI_DISABLE -ErrorAction SilentlyContinue
 Remove-Item Env:FILEDO_CLI_FRICTION_LOG -ErrorAction SilentlyContinue
 Reset-FileDoCliCache
 $liveTested = $false
+# The live FileDO assertions that do not run when filedo.exe is absent; a live run holds this number to the truth.
+$liveCaseCount = 56
 
 try {
     [void][IO.Directory]::CreateDirectory($scratch)
@@ -77,6 +79,7 @@ try {
     $cli = Resolve-FileDoCli
     if ($null -ne $cli) {
         $liveTested = $true
+        $beforeLive = $script:pass + $script:fail
         Check 'Resolve-FileDoCli returns existing executable' (Test-Path -LiteralPath $cli.Exe -PathType Leaf)
         foreach ($op in @('hash', 'copy', 'move', 'delete', 'backup', 'mirror', 'archive list', 'archive extract', 'list', 'query processes', 'wait', 'text-info', 'replace-text')) {
             Check "Capability '$op' discovered" (Test-FileDoCliOperation $op)
@@ -200,6 +203,8 @@ try {
         $badRes = Invoke-FileDoJson -Operation 'hash' -Arguments @('hash', '--definitely-invalid-flag-0413') 3>$null
         Check 'Invoke-FileDoJson flags friction & FixHint' (-not $badRes.Ok -and [bool]$badRes.Friction -and [bool]$badRes.FixHint)
         Check 'FILEDO_CLI_FRICTION_LOG receives JSONL row' ((Test-Path -LiteralPath $frictionLog -PathType Leaf) -and (@(Get-Content -LiteralPath $frictionLog).Count -ge 1))
+        $liveRan = $script:pass + $script:fail - $beforeLive
+        Check 'declared live case count matches the live block' ($liveRan -eq $liveCaseCount) "declared $liveCaseCount, ran $liveRan"
     } else {
         # Prepare f2 with updated text so fallback replace-text can restore it identically.
         [IO.File]::WriteAllText($f2, "beta-updated`n", [Text.UTF8Encoding]::new($false))
@@ -267,9 +272,10 @@ try {
 }
 
 $ran = $script:pass + $script:fail
+$skipped = if ($liveTested) { 0 } else { $liveCaseCount }
 if ($script:fail -eq 0) {
-    Write-Host "filedo-cli: PASS ($ran cases, live=$liveTested, fallback=True)"
+    Write-Host "filedo-cli: PASS (run=$ran skipped=$skipped, live=$liveTested, fallback=True)"
     exit 0
 }
-Write-Host "filedo-cli: FAIL ($($script:fail) of $ran cases)"
+Write-Host "filedo-cli: FAIL (run=$ran skipped=$skipped, failed=$($script:fail))"
 exit 1

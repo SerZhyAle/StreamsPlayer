@@ -18,7 +18,7 @@ public sealed class BroadcastWindowSourceTests
         var arrow = file.Masked.IndexOf("=>", match.Index, StringComparison.Ordinal);
         if (arrow >= 0 && (open < 0 || arrow < open))
         {
-            return file.Masked[arrow..file.Masked.IndexOf(';', arrow)];
+            return file.Masked[arrow..file.ExpressionEnd(arrow)];
         }
 
         var depth = 0;
@@ -88,8 +88,14 @@ public sealed class BroadcastWindowSourceTests
         Assert.DoesNotContain("ExchangeSourceStatusButton", main, StringComparison.Ordinal);
         Assert.DoesNotContain("BroadcastLiveButton", main, StringComparison.Ordinal);
 
-        // The button only opens the window; the menu of the old indicator is gone from every source.
-        Assert.DoesNotContain("BuildAsync", string.Concat(AppSourceFile.LoadAll("*.cs").Select(file => file.Masked)), StringComparison.Ordinal);
+        // The button only opens the window; the menu of the old indicator is gone from every source. Its builder
+        // was BroadcastLiveMenuBuilder.BuildAsync: the whole word, so an unrelated BuildAsyncActionButton is not it,
+        // and no part of the main window builds a broadcast menu again.
+        Assert.DoesNotMatch(@"\bBuildAsync\b", string.Concat(AppSourceFile.LoadAll("*.cs").Select(file => file.Masked)));
+        foreach (var file in AppSourceFile.LoadAll("MainWindow*.cs"))
+        {
+            Assert.DoesNotContain("BroadcastLiveMenuBuilder", file.Masked, StringComparison.Ordinal);
+        }
         Assert.Contains("OpenBroadcastWindow()", Body(Source("MainWindow.Broadcast.cs"), @"private void BroadcastButton_Click\("), StringComparison.Ordinal);
 
         // The compact panel's indicator opens the same window.

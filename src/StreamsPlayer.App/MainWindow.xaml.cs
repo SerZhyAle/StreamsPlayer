@@ -64,6 +64,17 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private const int PreviewMemoryCacheCapacity = 192;
     private int _previewEvictions;
     private readonly StreamLaunchRequest _launchRequest;
+
+    /// <summary>
+    /// STRWIN-0394: this instance was started bare to take a cold <c>play</c>, so it consumes the recorded session
+    /// without replaying it, as a launch that names its target does (SP-0062).
+    /// </summary>
+    internal bool StartedForPlayCommand { get; init; }
+
+    // Every play request and every user Stop or Pause takes a new number. A play that had to wait for the network goes
+    // on only while its number is still the current one, so an older choice never overtakes a newer one or a Stop.
+    private int _playIntent;
+
     private CatalogState _state = new();
     private CatalogStateCommitter? _stateCommitter;
     private BrowsingSession _session = new();
@@ -364,8 +375,16 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 SetBusy(false);
             }
 
-            // STRWIN-0394 (APP-COMMANDS 0.4 item AC): open the activation pipe now that IsLoaded, _preferencesLoaded
-            // and !_busy hold, so a cold-start waiting client connects only when commands can run immediately.
+            // STRWIN-0394 (APP-COMMANDS 0.4 item AC): the activation pipe opens once IsLoaded, _preferencesLoaded and
+            // !_busy hold, so a cold-start waiting client connects only when commands can run immediately. A start that
+            // names nothing may resume the last session: a playback command taken during that step would be replaced,
+            // or toggled off, by it, so those alone wait for it. A launch with a target resumes nothing and may ask a
+            // question, so nothing waits for it.
+            if (_launchRequest.Kind != StreamLaunchTargetKind.None)
+            {
+                _startupResume.TrySetResult();
+            }
+
             StartupReady?.Invoke();
 
             // SP-0170: each start-up step is its own failure boundary. A fault in the previews or the TV schedule
@@ -377,7 +396,15 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             }
 
             await RunStartupStepAsync(nameof(LoadTvScheduleAsync), LoadTvScheduleAsync); // SP-0075: the local file only - never the network
+            if (StartedForPlayCommand)
+            {
+                // Taken here, so the step below finds no record to replay.
+                await RunStartupStepAsync(nameof(TakeRecordedPlaybackAsync), TakeRecordedPlaybackAsync);
+            }
+
             await RunStartupStepAsync(nameof(StartRequestedPlaybackAsync), StartRequestedPlaybackAsync);
+            _startupResume.TrySetResult();
+
             await RunStartupStepAsync(nameof(HandOverStagedRecordingsAsync), HandOverStagedRecordingsAsync);
 
             // SP-0132: both through the gate. A named launch or a resume starts a station above, which makes
@@ -406,6 +433,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         {
             // SP-0170: the last resort. A start-up that failed before the requested playback never opened the gate
             // forwarded launches wait at; they would wait for ever. A no-op when it was opened.
+            _startupResume.TrySetResult();
             await DrainForwardedLaunchesAsync();
         }
     }
@@ -1059,14 +1087,23 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             CancelRandomStationHunt();
         }
 
+        // Only the radio has one player to fight over: video windows are independent, so a video play takes no intent
+        // and nothing supersedes it.
+        var intent = channel.MediaKind == MediaKind.Audio ? ++_playIntent : 0;
+        bool Superseded() => intent != 0 && intent != _playIntent;
+
         channel = await ResolveBroadcastTrustAsync(channel, interactive: !quiet && !randomHunt);
+        if (Superseded())
+        {
+            return; // a newer radio play, or a Stop, came while this one waited; the same test follows every wait below
+        }
 
         if (rememberSelection)
         {
             await RememberSelectedChannelAsync(channel.Id);
         }
 
-        if (await RefuseUnlaunchableAsync(channel, quiet, randomHunt))
+        if (Superseded() || await RefuseUnlaunchableAsync(channel, quiet, randomHunt))
         {
             return;
         }
@@ -1110,7 +1147,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             }
 
             // RRB-2 (S7-2): the race of the addresses awaits the network too; a window that closed meanwhile opens nothing.
-            if (_shuttingDown)
+            if (_shuttingDown || Superseded())
             {
                 return;
             }
@@ -1132,13 +1169,13 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (IsPasswordProtected(channel))
         {
             var credentials = ResolveBroadcastCredentials(channel, interactive: !quiet && !randomHunt, out var declined);
-            if (declined)
+            if (declined || Superseded())
             {
-                return; // the person dismissed the one prompt: no play, no failure record
+                return; // the person dismissed the one prompt, or a newer play came while it was open: no record
             }
 
             broadcastCredentials = new BroadcastCredentialsSession(credentials,
-                ResolveBroadcastCredentialsForRetry, ForgetBroadcastPassword);
+                ResolveBroadcastCredentialsForRetry, TryForgetBroadcastPassword);
         }
 
         if (channel.MediaKind == MediaKind.Audio)
@@ -1638,6 +1675,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         // SP-0086: and for the same reason it ends a random-station hunt. The hunt's own between-attempt
         // stop takes the StopAudioPlayback route below, so it cannot cancel itself here.
         CancelSleepTimer(announce: false);
+        _playIntent++; // a play still waiting for the network must not start after this Stop
         StopAudioKeepingSleepTimer();
     }
 
@@ -1658,6 +1696,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     // keeps the Windows media session visible as Paused so a later system Play can resume the channel.
     private void StopAudioPlayback(bool clearSystemSession)
     {
+        if (!clearSystemSession)
+        {
+            _playIntent++; // the pause is the person's Stop: a play still waiting must not start over it
+        }
+
         _audioHeard = false; // SP-0272
         StopAudioRecording();
         EndAudioSession(); // SP-0040: this is the one funnel every stop, switch, pause and failure passes through

@@ -634,7 +634,7 @@ Correttore del layout di tastiera per Windows
 Portfolio
 
 @@type-storage-cli
-Strumento da riga di comando per l'archiviazione su Windows
+Gestore di file a due pannelli e CLI per Windows
 
 @@type-survival-puzzle
 Rompicapo di sopravvivenza a turni
@@ -644,6 +644,9 @@ Avvio dall'area di notifica per Windows
 
 @@type-web-sorter
 Ordinatore di file multimediali nel browser
+
+@@type-windows-network-manager
+Gestore dei dispositivi della rete locale per Windows
 
 @@type-windows-sorter
 Gestore di media e file per Windows

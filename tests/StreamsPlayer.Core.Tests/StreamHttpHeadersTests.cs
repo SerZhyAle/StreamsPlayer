@@ -24,7 +24,8 @@ public sealed class StreamHttpHeadersTests
         Assert.Null(StreamHttpHeaders.Validate("Bad\rAgent", StreamHttpHeaders.MaximumUserAgentLength));
         Assert.Null(StreamHttpHeaders.Validate("Bad\nAgent", StreamHttpHeaders.MaximumUserAgentLength));
         Assert.Null(StreamHttpHeaders.Validate("Bad\0Agent", StreamHttpHeaders.MaximumUserAgentLength));
-        Assert.Null(StreamHttpHeaders.Validate("Bad\x7fAgent", StreamHttpHeaders.MaximumUserAgentLength));
+        // \u007f, not \x7f: a \x escape takes up to four hex digits and would swallow the 'A' that follows.
+        Assert.Null(StreamHttpHeaders.Validate("Bad\u007fAgent", StreamHttpHeaders.MaximumUserAgentLength));
     }
 
     [Fact]
@@ -58,6 +59,22 @@ public sealed class StreamHttpHeadersTests
         Assert.Null(StreamHttpHeaders.ForChannel(resource));
         Assert.False(StreamHttpHeaders.Allows(rtsp));
         Assert.Null(StreamHttpHeaders.ForChannel(rtsp));
+    }
+
+    // STRWIN-0417 (S18-3): the player's own probes send what the engine sends.
+    [Fact]
+    public void ApplyTo_SetsOnlyTheHeadersThatArePresent()
+    {
+        using var both = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Get, "https://stream.example.test/live.m3u8");
+        new StreamHttpHeaders("Player/1.0", "https://ref.example.test/").ApplyTo(both);
+
+        Assert.Equal("Player/1.0", Assert.Single(both.Headers.GetValues("User-Agent")));
+        Assert.Equal("https://ref.example.test/", Assert.Single(both.Headers.GetValues("Referer")));
+
+        using var agentOnly = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Get, "https://stream.example.test/live.m3u8");
+        new StreamHttpHeaders("Player/1.0", null).ApplyTo(agentOnly);
+
+        Assert.False(agentOnly.Headers.Contains("Referer"));
     }
 
     private static StreamChannel Channel(string url, SourceOrigin origin, StreamHttpHeaders headers) => new()

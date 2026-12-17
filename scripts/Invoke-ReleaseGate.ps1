@@ -16,7 +16,9 @@
       5. store-preflight  scripts/Invoke-StorePreflight.ps1 -Root <clone> -Version <version>
 
     Stops immediately at the first red gate. Copies newly written or updated files under
-    release-verdicts/ back to the source repository ONLY when all five gates pass. Optionally
+    release-verdicts/ back to the source repository ONLY when all five gates pass. The exception is
+    *.store-preflight.jsonl: the lines the preflight added are appended to the source file right after
+    that gate, green or not, so no earlier line is replaced and a refused run keeps its record. Optionally
     records per-step durations via scripts/ReleaseTiming.ps1 when present.
 
     Strictly on the build side of the billable wall: never tags, pushes, deploys, uploads, or
@@ -65,21 +67,6 @@ $shortSha = 'unknown'
 $timingCommand = $null
 $repoRoot = $null
 $fileDoLoaded = $false
-
-function Resolve-TimingRecorder([string] $HelperPath) {
-    if (-not $HelperPath -or -not (Test-Path -LiteralPath $HelperPath -PathType Leaf)) {
-        return $null
-    }
-    try {
-        . $HelperPath
-        return (Get-Command -Name 'Write-ReleaseStepTiming', 'Add-ReleaseStepTiming', 'Add-ReleaseTiming' `
-            -CommandType Function -ErrorAction SilentlyContinue | Select-Object -First 1)
-    }
-    catch {
-        Write-Warning "release-gate: optional timing helper '$HelperPath' could not be loaded: $($_.Exception.Message)"
-        return $null
-    }
-}
 
 function Record-StepTiming {
     param(
@@ -157,6 +144,35 @@ function Get-VerdictSnapshot([string] $VerdictsDir) {
     return $map
 }
 
+function Get-PreflightLineCounts([string] $VerdictsDir) {
+    $map = @{}
+    if (Test-Path -LiteralPath $VerdictsDir -PathType Container) {
+        foreach ($file in @(Get-ChildItem -LiteralPath $VerdictsDir -File -Filter '*.store-preflight.jsonl')) {
+            $map[$file.Name] = [IO.File]::ReadAllLines($file.FullName).Length
+        }
+    }
+    return $map
+}
+
+# Appends, never replaces: the checkout's record can hold lines that no commit and so no clone has.
+function Add-PreflightRecordLines([string] $CloneVerdictsDir, [string] $TargetVerdictsDir, [hashtable] $Before) {
+    if (-not (Test-Path -LiteralPath $CloneVerdictsDir -PathType Container)) { return }
+    foreach ($file in @(Get-ChildItem -LiteralPath $CloneVerdictsDir -File -Filter '*.store-preflight.jsonl')) {
+        $known = if ($Before.ContainsKey($file.Name)) { $Before[$file.Name] } else { 0 }
+        $added = @([IO.File]::ReadAllLines($file.FullName) | Select-Object -Skip $known)
+        if ($added.Count -eq 0) { continue }
+        [void][IO.Directory]::CreateDirectory($TargetVerdictsDir)
+        $target = Join-Path $TargetVerdictsDir $file.Name
+        $lead = ''
+        if ([IO.File]::Exists($target)) {
+            $existing = [IO.File]::ReadAllText($target)
+            if ($existing.Length -gt 0 -and -not $existing.EndsWith("`n")) { $lead = "`n" }
+        }
+        [IO.File]::AppendAllText($target, ($lead + ($added -join "`n") + "`n"), [Text.UTF8Encoding]::new($false))
+        $file.Name
+    }
+}
+
 function Resolve-GateScript([string] $ExplicitPath, [string] $CloneRoot, [string] $RelativePath, [string] $StepName) {
     if ($ExplicitPath) {
         $full = [IO.Path]::GetFullPath($ExplicitPath)
@@ -204,7 +220,18 @@ try {
     [void][IO.Directory]::CreateDirectory($workDir)
 
     $timingPath = if ($TimingHelperPath) { [IO.Path]::GetFullPath($TimingHelperPath) } else { Join-Path $repoRoot 'scripts/ReleaseTiming.ps1' }
-    $timingCommand = Resolve-TimingRecorder -HelperPath $timingPath
+    if (Test-Path -LiteralPath $timingPath -PathType Leaf) {
+        try {
+            # Dot-sourced here, at script scope and never inside a function: the recorder calls its sibling
+            # helpers when it runs later, and a function's scope would take them away with it.
+            . $timingPath
+            $timingCommand = Get-Command -Name 'Write-ReleaseStepTiming', 'Add-ReleaseStepTiming', 'Add-ReleaseTiming' `
+                -CommandType Function -ErrorAction SilentlyContinue | Select-Object -First 1
+        }
+        catch {
+            Write-Warning "release-gate: optional timing helper '$timingPath' could not be loaded: $($_.Exception.Message)"
+        }
+    }
 
     # --- Step 0: clean clone + maintainer-local staging ---
     $cloneStart = [DateTime]::UtcNow
@@ -239,6 +266,9 @@ try {
     Record-StepTiming -Step 'clone' -StartedUtc $cloneStart -FinishedUtc ([DateTime]::UtcNow) -Outcome 'PASS'
 
     $preVerdicts = Get-VerdictSnapshot -VerdictsDir (Join-Path $cloneDir 'release-verdicts')
+
+    $preflightLines = Get-PreflightLineCounts -VerdictsDir (Join-Path $cloneDir 'release-verdicts')
+    $copiedVerdicts = [System.Collections.Generic.List[string]]::new()
 
     $pwsh = Get-FileDoProcessPath -ProcessId $PID
     if (-not $pwsh) { $pwsh = (Get-Process -Id $PID).Path }
@@ -354,6 +384,12 @@ try {
             & $pwsh -NoProfile -File $gate.Script @($gate.Arguments)
             $gateExit = $LASTEXITCODE
             $gateEnd = [DateTime]::UtcNow
+            if ($gate.Name -eq 'store-preflight') {
+                foreach ($name in @(Add-PreflightRecordLines -CloneVerdictsDir (Join-Path $cloneDir 'release-verdicts') `
+                            -TargetVerdictsDir (Join-Path $repoRoot 'release-verdicts') -Before $preflightLines)) {
+                    $copiedVerdicts.Add($name)
+                }
+            }
 
             if ($gateExit -ne 0) {
                 $outcome = if ($gateExit -in 2, 4) { 'COULD_NOT_VERIFY' } else { 'FAIL' }
@@ -373,11 +409,11 @@ try {
     }
 
     # --- Step 3: copy resulting release-verdicts/* back only when every gate passed ---
-    $copiedVerdicts = [System.Collections.Generic.List[string]]::new()
     $cloneVerdictsDir = Join-Path $cloneDir 'release-verdicts'
     if (Test-Path -LiteralPath $cloneVerdictsDir -PathType Container) {
         $targetVerdictsDir = Join-Path $repoRoot 'release-verdicts'
         foreach ($file in @(Get-ChildItem -LiteralPath $cloneVerdictsDir -File)) {
+            if ($file.Name.EndsWith('.store-preflight.jsonl', [StringComparison]::OrdinalIgnoreCase)) { continue }
             $currentHash = Get-FileDoSha256 -Path $file.FullName
             $wasPresent = $preVerdicts.ContainsKey($file.Name)
             $changed = (-not $wasPresent) -or ($preVerdicts[$file.Name] -cne $currentHash)
@@ -403,6 +439,8 @@ try {
 }
 catch {
     $reason = ($_.Exception.Message -replace '\s+', ' ').Trim()
+    # A message can name no place (a one-word "index" was seen on 2026-12-17): say which exception and where.
+    Write-Host "release-gate: $($_.Exception.GetType().FullName)`n$($_.ScriptStackTrace)"
     Write-Output "release-gate: COULD NOT VERIFY ($resolvedVersion, commit $shortSha, $reason)"
     exit 2
 }

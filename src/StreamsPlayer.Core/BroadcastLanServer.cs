@@ -259,9 +259,9 @@ public sealed class BroadcastLanServer : IAsyncDisposable
             }
 
             _lastReportedLanClients = count;
+            // S09-4: raised inside the gate so counts arrive in the order they were read; an older one never lands last.
+            LanListenerCountChanged?.Invoke(count);
         }
-
-        LanListenerCountChanged?.Invoke(count);
     }
 
     private async Task ObserveAsync(ClientSession session)

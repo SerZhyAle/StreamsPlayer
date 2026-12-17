@@ -7,6 +7,7 @@
 ; Required defines:
 ;   /DVersion=26.0820.1828      the release version, house stamp YY.MMDD.HHmm
 ;   /DSourceDir=<absolute path> the staging tree to package
+;   /DCliVersion=1.7            the command set version, cliVersion of docs/cli-commands.json (STRWIN-0436)
 ;
 ; Why a full-tree installer and not a single executable: LibVLCSharp resolves its natives from
 ; libvlc\win-x64\ *beside* the executable, and those DLLs arrive as MSBuild Content that no publish embeds.
@@ -16,6 +17,9 @@
 
 #ifndef Version
   #error Version is not defined. Pass /DVersion=<version>.
+#endif
+#ifndef CliVersion
+  #error CliVersion is not defined. Pass /DCliVersion=<cliVersion of docs/cli-commands.json>.
 #endif
 #ifndef SourceDir
   #error SourceDir is not defined. Pass /DSourceDir=<absolute path to the staging tree>.
@@ -135,6 +139,16 @@ Root: HKCU; Subkey: "Software\Classes\.spres"; ValueType: string; ValueName: "";
 Root: HKCU; Subkey: "Software\Classes\StreamsPlayer.spres"; ValueType: string; ValueName: ""; ValueData: "Streams Player broadcast resource"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\StreamsPlayer.spres\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\StreamsPlayer.exe,0"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\StreamsPlayer.spres\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\StreamsPlayer.exe"" ""%1"""; Flags: uninsdeletekey
+; STRWIN-0436, SIBLING-INVOCATION 0.1 rule 1: the per-user install record other portfolio programs read to find
+; this one. The key name is the frozen winget PackageIdentifier; ManifestVersion is the command set's cliVersion.
+; The uninstaller removes the record, and the shared parents only when nothing else is left under them.
+Root: HKCU; Subkey: "Software\SZA"; Flags: uninsdeletekeyifempty
+Root: HKCU; Subkey: "Software\SZA\Programs"; Flags: uninsdeletekeyifempty
+Root: HKCU; Subkey: "Software\SZA\Programs\SerZhyAle.StreamsPlayer"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\SZA\Programs\SerZhyAle.StreamsPlayer"; ValueType: string; ValueName: "Exe"; ValueData: "{app}\StreamsPlayer.exe"
+Root: HKCU; Subkey: "Software\SZA\Programs\SerZhyAle.StreamsPlayer"; ValueType: string; ValueName: "Channel"; ValueData: "installer"
+Root: HKCU; Subkey: "Software\SZA\Programs\SerZhyAle.StreamsPlayer"; ValueType: string; ValueName: "Version"; ValueData: "{#Version}"
+Root: HKCU; Subkey: "Software\SZA\Programs\SerZhyAle.StreamsPlayer"; ValueType: string; ValueName: "ManifestVersion"; ValueData: "{#CliVersion}"
 ; The program names itself here the first time it shows a notification (AppToast); the key goes with the product.
 Root: HKCU; Subkey: "Software\Classes\AppUserModelId\SZA.StreamsPlayer"; Flags: uninsdeletekey dontcreatekey
 

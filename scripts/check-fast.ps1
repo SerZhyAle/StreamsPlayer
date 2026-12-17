@@ -19,21 +19,24 @@
       site             tools/site/Test-ReleaseNotes.ps1                       0.95     direct call, 2026-10-30
       site             tools/site/Test-SiteDiscovery.ps1                      1.40     direct call, 2026-10-30
       site             tools/site/Test-SiteFacts.ps1                          0.92     direct call, 2026-10-30
-      release-scripts  scripts/Test-TestResultSummary.ps1                     0.45     direct call, 2026-10-30
-      release-scripts  scripts/Test-ExistingReleaseState.ps1                  0.40     direct call, 2026-10-30
-      release-scripts  scripts/Test-ReleaseVersion.ps1                        1.31     direct call, mean of 3, 2026-11-15
-      release-scripts  publishing/msix/Test-MsixIdentity.ps1                  0.72     direct call, 2026-11-12
-      release-scripts  scripts/Test-StorePreflightCall.ps1                    1.17     direct call, mean of 3, 2026-11-15
-      release-scripts  scripts/Test-ReleaseLedger.ps1                         1.16     direct call, 2026-11-18
-      release-scripts  scripts/Test-CheckPlacement.ps1                       0.56     direct call, mean of 3, 2026-11-23 (STRWIN-0239 P6)
-      release-scripts  scripts/Test-UiKitConsumption.ps1                     0.88     direct call, mean of 3, 2026-12-11 (STRWIN-0353)
-      release-scripts  scripts/Test-FileDoCli.ps1                            2.90     direct call, mean of 3, 2026-12-15 (STRWIN-0413)
-      release-scripts  scripts/Test-NightlyCheck.ps1                         1.47     direct call, mean of 3, 2026-12-16 (STRWIN-0421)
-      release-scripts  scripts/Test-ReleaseGate.ps1                          3.44     direct call, mean of 3, 2026-12-16 (STRWIN-0423)
-      release-scripts  tools/stage-walk/Test-StageWalk.ps1                   2.21     direct call, mean of 3, 2026-12-16 (STRWIN-0424)
-      release-scripts  scripts/Test-ReleaseTiming.ps1                        3.09     direct call, mean of 3, 2026-12-17 (STRWIN-0426)
+      release-scripts-a scripts/Test-TestResultSummary.ps1                     0.45     direct call, 2026-10-30
+      release-scripts-a scripts/Test-ExistingReleaseState.ps1                  0.40     direct call, 2026-10-30
+      release-scripts-a scripts/Test-ReleaseVersion.ps1                        1.31     direct call, mean of 3, 2026-11-15
+      release-scripts-a publishing/msix/Test-MsixIdentity.ps1                  0.72     direct call, 2026-11-12
+      release-scripts-c scripts/Test-StorePreflightCall.ps1                    1.17     direct call, mean of 3, 2026-11-15
+      release-scripts-b scripts/Test-ReleaseLedger.ps1                         1.16     direct call, 2026-11-18
+      release-scripts-a scripts/Test-CheckPlacement.ps1                       0.56     direct call, mean of 3, 2026-11-23 (STRWIN-0239 P6)
+      release-scripts-b scripts/Test-UiKitConsumption.ps1                     0.88     direct call, mean of 3, 2026-12-11 (STRWIN-0353)
+      release-scripts-c scripts/Test-FileDoCli.ps1                            2.90     direct call, mean of 3, 2026-12-15 (STRWIN-0413)
+      release-scripts-b scripts/Test-NightlyCheck.ps1                         1.47     direct call, mean of 3, 2026-12-16 (STRWIN-0421)
+      release-scripts-c tools/stage-walk/Test-StageWalk.ps1                   2.21     direct call, mean of 3, 2026-12-16 (STRWIN-0424)
+      release-scripts-b scripts/Test-ReleaseTiming.ps1                        3.09     direct call, mean of 3, 2026-12-17 (STRWIN-0426)
       snapshot         tools/build-catalog-snapshot.ps1 -Check -Offline       1.28     direct call, 2026-10-30
 
+    2026-12-17 (STRWIN-0434): the 13-check release-scripts area ran 14.1 s wall, so it is split into release-scripts-a, -b and -c,
+    mean of 3 around the call 3.62, 4.35 and 4.92 s (5, 4 and 3 checks). scripts/Test-ReleaseGate.ps1 measured 6.05 s alone
+    (mean of 2; 3.44 s on 2026-12-16) and moved to the release tier (scripts/check.ps1). all reads 22.7 s (22 checks, mean of 3):
+    it is over the cap again and is not the between-release call - call the area of what changed.
     Whole calls, wall time around the script. 2026-11-23 (STRWIN-0239 P6, placement-registry added as the 17th
     check, itself 0.56 s): all 6.1 to 6.6 s over three runs under load, and every area 1.5 to 1.7x its 2026-11-20
     mean the same day (docs 4.0, help 2.8, site 3.2, snapshot 2.1, release-scripts 2.4 to 2.9 s), so the machine,
@@ -55,7 +58,7 @@
     into this list needs a measured time of 5 s or less recorded there first.
 
     Exit codes (CHECK-VERDICT): 0 passed, 1 a check failed, 2 a check could not verify. A child that answers 4
-    ("not looked at yet") is read as 2, and so is a child still running 60 s after the call started. The last
+    ("not looked at yet") is read as 2, and so is a child still running 60 s after the call started (240 s on GitHub Actions). The last
     line names the area it judged (BUILD-EVIDENCE rule 1: a docs-area pass is not evidence about help), the
     failures and the elapsed wall time:
         check-fast: PASS (<area>, <n> checks, <m> skipped, <s> s)
@@ -64,7 +67,7 @@
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('all', 'docs', 'help', 'site', 'release-scripts', 'snapshot')]
+    [ValidateSet('all', 'docs', 'help', 'site', 'release-scripts-a', 'release-scripts-b', 'release-scripts-c', 'snapshot')]
     [string] $Area = 'all'
 )
 
@@ -81,21 +84,20 @@ $checks = @(
     [pscustomobject]@{ Area = 'site'; Name = 'release-notes-test'; File = 'tools/site/Test-ReleaseNotes.ps1'; Arguments = @() }
     [pscustomobject]@{ Area = 'site'; Name = 'site-discovery-test'; File = 'tools/site/Test-SiteDiscovery.ps1'; Arguments = @() }
     [pscustomobject]@{ Area = 'site'; Name = 'site-facts-test'; File = 'tools/site/Test-SiteFacts.ps1'; Arguments = @() }
-    [pscustomobject]@{ Area = 'release-scripts'; Name = 'test-results-test'; File = 'scripts/Test-TestResultSummary.ps1'; Arguments = @() }
-    [pscustomobject]@{ Area = 'release-scripts'; Name = 'existing-release-test'; File = 'scripts/Test-ExistingReleaseState.ps1'; Arguments = @() }
-    [pscustomobject]@{ Area = 'release-scripts'; Name = 'release-version-test'; File = 'scripts/Test-ReleaseVersion.ps1'; Arguments = @() }
-    [pscustomobject]@{ Area = 'release-scripts'; Name = 'msix-identity-test'; File = 'publishing/msix/Test-MsixIdentity.ps1'; Arguments = @() }
-    [pscustomobject]@{ Area = 'release-scripts'; Name = 'store-preflight-call-test'; File = 'scripts/Test-StorePreflightCall.ps1'; Arguments = @() }
-    [pscustomobject]@{ Area = 'release-scripts'; Name = 'release-ledger-test'; File = 'scripts/Test-ReleaseLedger.ps1'; Arguments = @() }
+    [pscustomobject]@{ Area = 'release-scripts-a'; Name = 'test-results-test'; File = 'scripts/Test-TestResultSummary.ps1'; Arguments = @() }
+    [pscustomobject]@{ Area = 'release-scripts-a'; Name = 'existing-release-test'; File = 'scripts/Test-ExistingReleaseState.ps1'; Arguments = @() }
+    [pscustomobject]@{ Area = 'release-scripts-a'; Name = 'release-version-test'; File = 'scripts/Test-ReleaseVersion.ps1'; Arguments = @() }
+    [pscustomobject]@{ Area = 'release-scripts-a'; Name = 'msix-identity-test'; File = 'publishing/msix/Test-MsixIdentity.ps1'; Arguments = @() }
+    [pscustomobject]@{ Area = 'release-scripts-c'; Name = 'store-preflight-call-test'; File = 'scripts/Test-StorePreflightCall.ps1'; Arguments = @() }
+    [pscustomobject]@{ Area = 'release-scripts-b'; Name = 'release-ledger-test'; File = 'scripts/Test-ReleaseLedger.ps1'; Arguments = @() }
     # CHECK-PLACEMENT (STRWIN-0239): the two-way check of scripts/check-placement.jsonl, which places every
     # check of this tier, of the release workflow and of the release checklist.
-    [pscustomobject]@{ Area = 'release-scripts'; Name = 'placement-registry'; File = 'scripts/Test-CheckPlacement.ps1'; Arguments = @() }
-    [pscustomobject]@{ Area = 'release-scripts'; Name = 'uikit-consumption'; File = 'scripts/Test-UiKitConsumption.ps1'; Arguments = @() }
-    [pscustomobject]@{ Area = 'release-scripts'; Name = 'filedo-cli-test'; File = 'scripts/Test-FileDoCli.ps1'; Arguments = @() }
-    [pscustomobject]@{ Area = 'release-scripts'; Name = 'nightly-check-test'; File = 'scripts/Test-NightlyCheck.ps1'; Arguments = @() }
-    [pscustomobject]@{ Area = 'release-scripts'; Name = 'release-gate-test'; File = 'scripts/Test-ReleaseGate.ps1'; Arguments = @() }
-    [pscustomobject]@{ Area = 'release-scripts'; Name = 'stage-walk-test'; File = 'tools/stage-walk/Test-StageWalk.ps1'; Arguments = @() }
-    [pscustomobject]@{ Area = 'release-scripts'; Name = 'release-timing-test'; File = 'scripts/Test-ReleaseTiming.ps1'; Arguments = @() }
+    [pscustomobject]@{ Area = 'release-scripts-a'; Name = 'placement-registry'; File = 'scripts/Test-CheckPlacement.ps1'; Arguments = @() }
+    [pscustomobject]@{ Area = 'release-scripts-b'; Name = 'uikit-consumption'; File = 'scripts/Test-UiKitConsumption.ps1'; Arguments = @() }
+    [pscustomobject]@{ Area = 'release-scripts-c'; Name = 'filedo-cli-test'; File = 'scripts/Test-FileDoCli.ps1'; Arguments = @() }
+    [pscustomobject]@{ Area = 'release-scripts-b'; Name = 'nightly-check-test'; File = 'scripts/Test-NightlyCheck.ps1'; Arguments = @() }
+    [pscustomobject]@{ Area = 'release-scripts-c'; Name = 'stage-walk-test'; File = 'tools/stage-walk/Test-StageWalk.ps1'; Arguments = @() }
+    [pscustomobject]@{ Area = 'release-scripts-b'; Name = 'release-timing-test'; File = 'scripts/Test-ReleaseTiming.ps1'; Arguments = @() }
     # NeedsBuiltCore: the snapshot ceilings are read from the built StreamsPlayer.Core.dll (SP-0133), and the fast tier
     # builds nothing - push CI has no build at all. Without a build the check is skipped by name on the verdict line
     # (release.yml runs the same check after its own build); a checkout that was built still runs it.
@@ -116,7 +118,8 @@ function Get-SkipReason($Check) {
 $inArea = @($checks | Where-Object { $Area -eq 'all' -or $_.Area -eq $Area })
 $skipped = @($inArea | Where-Object { $null -ne (Get-SkipReason $_) })
 $selected = @($inArea | Where-Object { $skipped -notcontains $_ })
-$timeoutMs = 60000
+# A shared CI runner has taken 48.7 s for the whole call (run 49932218078); the job's own timeout still bounds it.
+$timeoutMs = if ($env:GITHUB_ACTIONS -eq 'true') { 240000 } else { 60000 }
 $clock = [System.Diagnostics.Stopwatch]::StartNew()
 $scratch = Join-Path $root ('temp/check-fast/' + [guid]::NewGuid().ToString('N'))
 Push-Location $root
@@ -125,7 +128,8 @@ try {
     $runs = foreach ($check in $selected) {
         $out = Join-Path $scratch "$($check.Name).out.txt"
         $err = Join-Path $scratch "$($check.Name).err.txt"
-        $arguments = @('-NoProfile', '-File', (Join-Path $root $check.File)) + $check.Arguments
+        # Start-Process joins the array with blanks and quotes nothing: a checkout path with a space needs its own quotes.
+        $arguments = @('-NoProfile', '-File', ('"{0}"' -f (Join-Path $root $check.File))) + $check.Arguments
         $process = Start-Process -FilePath pwsh -ArgumentList $arguments -WorkingDirectory $root -NoNewWindow -PassThru `
             -RedirectStandardOutput $out -RedirectStandardError $err
         # Touching the handle now keeps ExitCode readable after the process ends.

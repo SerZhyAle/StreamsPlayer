@@ -634,7 +634,7 @@ Corrector de distribución de teclado para Windows
 Portafolio
 
 @@type-storage-cli
-Herramienta de línea de comandos de almacenamiento para Windows
+Gestor de archivos de dos paneles y CLI para Windows
 
 @@type-survival-puzzle
 Rompecabezas de supervivencia por turnos
@@ -644,6 +644,9 @@ Lanzador en la bandeja para Windows
 
 @@type-web-sorter
 Clasificador de medios en el navegador
+
+@@type-windows-network-manager
+Gestor de dispositivos de red local para Windows
 
 @@type-windows-sorter
 Gestor de medios y archivos para Windows

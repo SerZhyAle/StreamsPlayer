@@ -634,7 +634,7 @@ Windows कीबोर्ड लेआउट सुधारक
 पोर्टफोलियो
 
 @@type-storage-cli
-Windows स्टोरेज कमांड-लाइन टूल
+Windows के लिए दो-पैनल फ़ाइल मैनेजर और CLI
 
 @@type-survival-puzzle
 टर्न-आधारित उत्तरजीविता पहेली
@@ -644,6 +644,9 @@ Windows ट्रे लॉन्चर
 
 @@type-web-sorter
 ब्राउज़र मीडिया सॉर्टर
+
+@@type-windows-network-manager
+Windows लोकल नेटवर्क डिवाइस प्रबंधक
 
 @@type-windows-sorter
 Windows मीडिया और फ़ाइल प्रबंधक

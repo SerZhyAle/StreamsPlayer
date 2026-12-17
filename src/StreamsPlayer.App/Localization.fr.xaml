@@ -1532,6 +1532,7 @@ Utiliser à la place la copie intégrée de la liste des chaînes ? Elle fonctio
     <sys:String x:Key="LibraryBackupErrorStoreUnreadable">STREAMS Player n'a pas pu lire l'un de ses fichiers locaux de bibliothèque ; l'opération a été arrêtée pour protéger vos données. Redémarrez l'application et réessayez.</sys:String>
     <sys:String x:Key="LibraryBackupErrorWriteFailed">Impossible d'enregistrer la bibliothèque restaurée. Votre bibliothèque existante est restée inchangée.</sys:String>
     <sys:String x:Key="LibraryBackupRecoveryFailedBody">Une restauration précédente de la bibliothèque n'a pas pu se terminer au démarrage. Pour protéger vos données, les modifications de la bibliothèque sont désactivées jusqu'au prochain démarrage réussi.</sys:String>
+    <sys:String x:Key="LibraryBackupRestorePending">La modification de votre bibliothèque n'est pas encore en place. STREAMS Player la terminera au prochain démarrage et n'enregistrera plus rien d'ici là. Quittez l'application et relancez-la.</sys:String>
     <!-- STRWIN-0401 video picture controls, live stats overlay, and video/broadcast sleep timer -->
     <sys:String x:Key="PlayerAspectRatio">Format d'image</sys:String>
     <sys:String x:Key="PlayerAspectDefault">Par défaut</sys:String>

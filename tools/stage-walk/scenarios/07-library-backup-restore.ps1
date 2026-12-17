@@ -58,6 +58,8 @@ Start-Sleep -Milliseconds 800
 $shots.Add((Save-StageScreenshot -ShotsDirectory $Context.shotsDir -Name '17-backup-exported'))
 
 if (-not (Test-Path -LiteralPath $backupFile -PathType Leaf)) {
+    $strays = @(Get-ChildItem -Path @($env:USERPROFILE, 'C:\SzaStage') -Filter '*.sza-library*' -File -Recurse -ErrorAction SilentlyContinue | ForEach-Object FullName)
+    $checks.Add("stray exports: $($strays -join '; ')")
     return @{ status = 'FAIL'; details = "backup file was not written to $backupFile"; checks = @($checks); shots = @($shots); error = 'missing exported backup JSON' }
 }
 $backupJson = Get-Content -LiteralPath $backupFile -Raw | ConvertFrom-Json
@@ -110,16 +112,50 @@ for ($i = 0; $i -lt 2; $i++) { [void](Dismiss-StageDialog -ButtonNamePattern '^(
 $settingsWin2 = Find-StageElement -Type Window -Name 'Settings|Настройки' -TimeoutSec 2
 if ($null -ne $settingsWin2) { Close-StageWindow -Window $settingsWin2 -SettleMs 1200 }
 
+# The list rebuilt in place after a restore renders but stays out of the UIA tree (live13-15: the row is
+# on screen, no row control is exposed). Relaunching on p2 also proves the restored rows were persisted.
+Stop-StageApp
+[void](Start-StageApp -AppExe $Context.appExe -ProfilesRoot $Context.profilesDir -ProfileName 'p2' -TimeoutSec 60 -SettleMs 2500)
+$checks.Add('relaunched app on p2 to load persisted restored catalog')
+for ($skipStep = 0; $skipStep -lt 2; $skipStep++) {
+    $skipBtn = Find-StageElement -Id 'skip' -TimeoutSec 4
+    if ($null -ne $skipBtn) { Invoke-StageElement -Element $skipBtn -SettleMs 1500 }
+}
+
 # Play restored Stand TV to prove custom headers survived backup/restore.
-$mainWin2 = @(Get-StageAppWindows) | Where-Object { $_.Current.Name -match 'STREAMS Player|Трансляции' } | Select-Object -First 1
+Start-Sleep -Milliseconds 1500
+# The Settings window title also contains "Трансляции"; take only the catalog window.
+$mainWin2 = @(Get-StageAppWindows) | Where-Object { $_.Current.Name -match '^(STREAMS Player|Трансляции)$' } | Select-Object -First 1
 Set-StageWindowMaximized -Window $mainWin2
 
+$searchBox2 = Find-StageElement -Id 'SearchBox' -Root $mainWin2 -TimeoutSec 6
+if ($null -ne $searchBox2) {
+    # A clean profile lists the whole catalog; narrow it so the restored row is on screen.
+    Set-StageEditValue -Element $searchBox2 -Value 'Stand TV'
+    Start-Sleep -Milliseconds 1500
+}
+
 $beforeGuarded = Get-GuardedVideoCount -LogPath $Context.serverLogPath
-$playRestored = Find-StageRowButton -MainWindow $mainWin2 -ChannelName 'Stand TV' -ButtonNamePattern '^(Play stream|Воспроизвести поток)$' -TimeoutSec 8
+# A relaunched process exposes list rows only as bare DataItem placeholders (live19-22: no children, no
+# Name, only SynchronizedInput), so the row's Play button has no UIA element. The placeholder still has the
+# row's bounding box; the Play button sits at a fixed fraction of the list-mode card (screenshot 19).
+$playRestored = Find-StageRowButton -MainWindow $mainWin2 -ChannelName 'Stand TV' -ButtonNamePattern '^(Play stream|Воспроизвести поток)$' -TimeoutSec 3
+$rowItem = $null
 if ($null -eq $playRestored) {
+    $rowItem = Find-StageElement -Type DataItem -Name 'ChannelRow' -Root $mainWin2 -TimeoutSec 6
+}
+if ($null -eq $playRestored -and $null -eq $rowItem) {
+    $shots.Add((Save-StageScreenshot -ShotsDirectory $Context.shotsDir -Name '19-restored-playback'))
     return @{ status = 'FAIL'; details = 'Stand TV not found in p2 after restore'; checks = @($checks); shots = @($shots); error = 'Stand TV missing after restore' }
 }
-Invoke-StageElement -Element $playRestored -SettleMs 1500
+if ($null -ne $playRestored) {
+    Invoke-StageElement -Element $playRestored -SettleMs 1500
+}
+else {
+    $rr = $rowItem.Current.BoundingRectangle
+    $checks.Add("row placeholder rect x=$([int]$rr.X) y=$([int]$rr.Y) w=$([int]$rr.Width) h=$([int]$rr.Height); clicking Play by row geometry")
+    Invoke-StageClickAt -X ([int]($rr.X + $rr.Width * 0.79)) -Y ([int]($rr.Y + 31)) -SettleMs 1500
+}
 
 $afterGuarded = $beforeGuarded
 $videoDeadline = (Get-Date).AddSeconds(18)

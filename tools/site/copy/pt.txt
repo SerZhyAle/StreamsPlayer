@@ -634,7 +634,7 @@ Corretor de layout de teclado para Windows
 Portfólio
 
 @@type-storage-cli
-Ferramenta de linha de comando de armazenamento para Windows
+Gerenciador de arquivos de dois painéis e CLI para Windows
 
 @@type-survival-puzzle
 Quebra-cabeça de sobrevivência por turnos
@@ -644,6 +644,9 @@ Inicializador na bandeja para Windows
 
 @@type-web-sorter
 Organizador de mídia no navegador
+
+@@type-windows-network-manager
+Gerenciador de dispositivos da rede local para Windows
 
 @@type-windows-sorter
 Gerenciador de mídia e arquivos para Windows

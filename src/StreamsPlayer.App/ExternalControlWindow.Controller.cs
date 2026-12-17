@@ -16,7 +16,9 @@ namespace StreamsPlayer.App;
 /// </summary>
 public partial class ExternalControlWindow
 {
-    private RemoteCommandController? _controller;
+    // STRWIN-0444 (S19-6): one controller per app, so a reopened window still holds the sent list and a running power
+    // countdown, and its cancel stays offered.
+    private static RemoteCommandController? s_controller;
     private bool _controllerStarted;
     private IDisposable? _directoryLease;
     private bool _syncingPicker;
@@ -24,9 +26,12 @@ public partial class ExternalControlWindow
     private ExchangeDeviceRecord? _currentDevice;
     private IReadOnlyList<AppCommandEntry> _currentVerbs = [];
     private CancellationTokenSource? _deviceLoadCts;
+    private bool _verbsReadFailed;
+    private bool _refreshingAccess;
+    private string? _pendingRefusalNotice;
 
-    private RemoteCommandController Controller =>
-        _controller ??= new RemoteCommandController(((App)Application.Current).Exchange);
+    private static RemoteCommandController Controller =>
+        s_controller ??=new RemoteCommandController(((App)Application.Current).Exchange);
 
     internal string? SelectedControllerDeviceId => _selectedDeviceId;
 
@@ -42,6 +47,7 @@ public partial class ExternalControlWindow
         Controller.PowerCountdownChanged += OnPowerCountdownChanged;
         ((App)Application.Current).Exchange.DirectoryChanged += OnControllerDirectoryChanged;
         LocalizationService.LanguageChanged += OnControllerLanguageChanged;
+        Activated += OnControllerActivated;
         // SP-0222: the account's devices are listed only while somebody holds the directory, and this window shows them.
         _directoryLease = ((App)Application.Current).Exchange.AcquireDirectory(follow: true);
         RefreshDevices();
@@ -61,8 +67,13 @@ public partial class ExternalControlWindow
 
     private void OnControllerDirectoryChanged() => OnUi(RefreshDevices);
 
+    // STRWIN-0444 (S19-7): every list this window built from localized text is rebuilt, not only the chosen device's panel.
     private void OnControllerLanguageChanged() => OnUi(() =>
     {
+        RefreshDevices();
+        RefreshSent();
+        RefreshCommands();
+        RefreshLog();
         if (_currentDevice is { } active && active.IsOnline)
         {
             HandlerBoundary.Run(nameof(LoadSelectedDeviceAsync), () => LoadSelectedDeviceAsync(active, forceRefresh: false));
@@ -81,7 +92,7 @@ public partial class ExternalControlWindow
         _deviceLoadCts?.Cancel();
         _deviceLoadCts?.Dispose();
         _deviceLoadCts = null;
-        if (_controller is { } controller)
+        if (s_controller is { } controller)
         {
             controller.Changed -= OnControllerChanged;
             controller.PowerCountdownChanged -= OnPowerCountdownChanged;
@@ -93,8 +104,58 @@ public partial class ExternalControlWindow
         }
 
         LocalizationService.LanguageChanged -= OnControllerLanguageChanged;
+        Activated -= OnControllerActivated;
         _directoryLease?.Dispose();
         _directoryLease = null;
+    }
+
+    // REMOTE-CONTROL rule 14: remote.access is live. Coming back to the window - after allowing this PC there - asks again.
+    private void OnControllerActivated(object? sender, EventArgs e)
+    {
+        if (_currentDevice is not { IsOnline: true } device || ChosenLoading.Visibility == Visibility.Visible)
+        {
+            return;
+        }
+
+        if (_verbsReadFailed)
+        {
+            HandlerBoundary.Run(nameof(LoadSelectedDeviceAsync), () => LoadSelectedDeviceAsync(device, forceRefresh: true));
+        }
+        else if (NotAllowedList.Children.Count > 0)
+        {
+            HandlerBoundary.Run(nameof(RefreshAccessAsync), () => RefreshAccessAsync(device));
+        }
+    }
+
+    /// <summary>
+    /// Re-reads the chosen device's verbs while the panel holds a not-allowed entry. Only a changed answer redraws, and the
+    /// redraw keeps the open form and the answers: the window is also activated when a confirmation dialog closes.
+    /// </summary>
+    private async Task RefreshAccessAsync(ExchangeDeviceRecord device)
+    {
+        if (_refreshingAccess || _deviceLoadCts is not { } load)
+        {
+            return;
+        }
+
+        var token = load.Token;
+        _refreshingAccess = true;
+        try
+        {
+            var verbs = await Controller.VerbsAsync(device, token, forceRefresh: true);
+            if (verbs is null || _closed || token.IsCancellationRequested
+                || !RemoteControlPanelModel.AccessChanged(_currentVerbs, verbs.Commands))
+            {
+                return;
+            }
+
+            _currentVerbs = verbs.Commands;
+            RenderPanel(keepAnswers: true);
+        }
+        finally
+        {
+            _refreshingAccess = false;
+        }
     }
 
     private void RefreshDevices()
@@ -142,7 +203,7 @@ public partial class ExternalControlWindow
                     _selectedDeviceId = picked.DeviceId;
                     if (resolution.ShouldLoad)
                     {
-                        HandlerBoundary.Run(nameof(LoadSelectedDeviceAsync), () => LoadSelectedDeviceAsync(picked, forceRefresh: false));
+                        HandlerBoundary.Run(nameof(LoadSelectedDeviceAsync), () => LoadSelectedDeviceAsync(picked, forceRefresh: true));
                     }
                     else
                     {
@@ -169,7 +230,7 @@ public partial class ExternalControlWindow
         _deviceLoadCts?.Cancel();
         _deviceLoadCts?.Dispose();
         _deviceLoadCts = null;
-        _currentDevice = null;
+        _currentDevice = RemoteControlPanelModel.RetainChosenDevice(_currentDevice, _selectedDeviceId);
         _currentVerbs = [];
         _activeInlineForm = null;
         _activeInlineVerb = null;
@@ -193,7 +254,7 @@ public partial class ExternalControlWindow
         _deviceLoadCts?.Cancel();
         _deviceLoadCts?.Dispose();
         _deviceLoadCts = null;
-        _currentDevice = device;
+        _currentDevice = device ?? RemoteControlPanelModel.RetainChosenDevice(_currentDevice, _selectedDeviceId);
         _currentVerbs = [];
         _activeInlineForm = null;
         _activeInlineVerb = null;
@@ -222,7 +283,7 @@ public partial class ExternalControlWindow
         }
 
         _selectedDeviceId = device.DeviceId;
-        HandlerBoundary.Run(nameof(LoadSelectedDeviceAsync), () => LoadSelectedDeviceAsync(device, forceRefresh: false));
+        HandlerBoundary.Run(nameof(LoadSelectedDeviceAsync), () => LoadSelectedDeviceAsync(device, forceRefresh: true));
     }
 
     private async Task LoadSelectedDeviceAsync(ExchangeDeviceRecord device, bool forceRefresh)
@@ -242,6 +303,9 @@ public partial class ExternalControlWindow
         _volumeLabel = null;
         _muteButton = null;
         _volumeMuted = false;
+        _verbsReadFailed = false;
+        var notice = _pendingRefusalNotice;
+        _pendingRefusalNotice = null;
 
         DeviceStateLine.Text = string.Empty;
         DeviceStateLine.Visibility = Visibility.Collapsed;
@@ -253,6 +317,7 @@ public partial class ExternalControlWindow
         NotAllowedSection.Visibility = Visibility.Collapsed;
         NotAllowedList.Children.Clear();
 
+        var asked = DateTimeOffset.UtcNow;
         var verbs = await Controller.VerbsAsync(device, token, forceRefresh);
         if (_closed || token.IsCancellationRequested || !string.Equals(_currentDevice?.DeviceId, device.DeviceId, StringComparison.Ordinal))
         {
@@ -262,13 +327,24 @@ public partial class ExternalControlWindow
         ChosenLoading.Visibility = Visibility.Collapsed;
         if (verbs is null)
         {
-            ChosenError.SetResourceReference(TextBlock.TextProperty, "RemoteRefusalUnavailable");
+            _verbsReadFailed = true;
+            // The failed read is in the sent list; its reason names the next step (DEVICE-EXCHANGE item GE).
+            var recorded = Controller.Sent.FirstOrDefault(line => line.At >= asked
+                && string.Equals(line.Verb, "commands", StringComparison.Ordinal)
+                && string.Equals(line.DeviceName, device.DeviceName, StringComparison.Ordinal));
+            ChosenError.Text = RemoteControlText.Refusal(RemoteControlPanelModel.ReadRefusalReason(recorded?.Outcome));
             ChosenError.Visibility = Visibility.Visible;
             return;
         }
 
         _currentVerbs = verbs.Commands;
         RenderPanel();
+        if (notice is not null)
+        {
+            // STRWIN-0444 (S19-5): the reload redrew the groups that held the refusal; it stays readable here.
+            ChosenError.Text = notice;
+            ChosenError.Visibility = Visibility.Visible;
+        }
 
         var state = await Controller.ProbeStateAsync(device, verbs.Commands, token);
         if (_closed || token.IsCancellationRequested || !string.Equals(_currentDevice?.DeviceId, device.DeviceId, StringComparison.Ordinal))
@@ -318,11 +394,19 @@ public partial class ExternalControlWindow
         AnnounceStatus(groupView.StatusText);
         if (string.Equals(outcome.Reason, RemoteCommandReason.NotPermitted, StringComparison.Ordinal))
         {
-            await LoadSelectedDeviceAsync(device, forceRefresh: true);
+            _pendingRefusalNotice = groupView.StatusText.Text;
+            await ReloadIfStillChosenAsync(device.DeviceId);
         }
 
         return outcome;
     }
+
+    // STRWIN-0417 (S19-3): a late `not-permitted` of another device must not bring its panel back under the current pick,
+    // where the next press would go to it. The controller has already dropped that device's cached verbs.
+    private Task ReloadIfStillChosenAsync(string deviceId) =>
+        _currentDevice is { IsOnline: true } current && string.Equals(current.DeviceId, deviceId, StringComparison.Ordinal)
+            ? LoadSelectedDeviceAsync(current, forceRefresh: true)
+            : Task.CompletedTask;
 
     private void ShowPanelAnswer(
         ExchangeDeviceRecord device,
@@ -336,7 +420,8 @@ public partial class ExternalControlWindow
         {
             groupView.StatusText.Text = RemoteControlText.Refusal(refusalToken);
             AnnounceStatus(groupView.StatusText);
-            HandlerBoundary.Run(nameof(LoadSelectedDeviceAsync), () => LoadSelectedDeviceAsync(device, forceRefresh: true));
+            _pendingRefusalNotice = groupView.StatusText.Text;
+            HandlerBoundary.Run(nameof(LoadSelectedDeviceAsync), () => ReloadIfStillChosenAsync(device.DeviceId));
             return;
         }
 

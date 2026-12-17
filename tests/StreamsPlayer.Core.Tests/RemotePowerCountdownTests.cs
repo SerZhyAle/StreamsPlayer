@@ -114,6 +114,43 @@ public sealed class RemotePowerCountdownTests
         Assert.False(session.HasGenuineInput(1_000));
     }
 
+    // STRWIN-0417 (S06-2): once the countdown ends no cancel is reported as having stopped the action.
+    [Fact]
+    public void ACommittedPowerWaitCannotBeCancelled()
+    {
+        var wait = new RemotePowerWait(fromAnotherDevice: true);
+
+        Assert.True(wait.TryCommit());
+        Assert.False(wait.TryCancel());
+        Assert.False(wait.Cancelled);
+        Assert.True(wait.Committed);
+    }
+
+    [Fact]
+    public void ACancelBeforeTheCountdownEndsKeepsTheActionFromRunning()
+    {
+        var wait = new RemotePowerWait(fromAnotherDevice: false);
+
+        Assert.True(wait.TryCancel());
+        Assert.False(wait.TryCommit());
+        Assert.False(wait.Committed);
+    }
+
+    // STRWIN-0417 (S06-3, S07-3): the session ending settles the wait of a submitted shutdown, and only of a submitted one.
+    [Fact]
+    public async Task TheSessionEndSettlesOnlyAShutdownThatWasAskedFor()
+    {
+        var wait = new RemotePowerWait(fromAnotherDevice: true);
+        Assert.False(wait.NoteSessionEnd(ended: true));
+
+        var sessionEnd = wait.SessionEnd();
+        Assert.False(sessionEnd.IsCompleted);
+
+        Assert.True(wait.NoteSessionEnd(ended: true));
+        Assert.True(await sessionEnd);
+        Assert.False(wait.NoteSessionEnd(ended: false));
+    }
+
     [Fact]
     public void PowerCancelToastStringMatchesWindowContractInAuthoredLocales()
     {
@@ -148,7 +185,8 @@ public sealed class RemotePowerCountdownTests
         Assert.Contains("LateShutdownLevel = 0x100", interop, StringComparison.Ordinal);
         Assert.Contains("SetLateShutdownOrder();", interop, StringComparison.Ordinal);
         Assert.Contains("AppDeviceInterop.SetLateShutdownOrder();", app, StringComparison.Ordinal);
-        Assert.Contains("AppDeviceInterop.PowerInputGuard.StartSession", coordinator, StringComparison.Ordinal);
+        Assert.Contains("AppDeviceInterop.StartPowerInputSession();", coordinator, StringComparison.Ordinal);
+        Assert.Contains("return PowerInputGuard.StartSession(LastInputTime());", interop, StringComparison.Ordinal);
     }
 
     [Fact]

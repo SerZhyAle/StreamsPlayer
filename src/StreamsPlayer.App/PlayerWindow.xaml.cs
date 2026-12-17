@@ -530,6 +530,7 @@ public partial class PlayerWindow : Window
             // SP-0120: the engine was stopped with the verdict, so there is nothing left to observe - the tick
             // is kept only because it is what lets the Unavailable caption's appear delay elapse (SP-0072).
             ApplyInterruptionNotice();
+            UpdateStatsOverlay(); // STRWIN-0445 (S15-3): drops the last live values
             return;
         }
 
@@ -895,6 +896,12 @@ public partial class PlayerWindow : Window
         };
         menu.Closed += (_, _) =>
         {
+            // STRWIN-0445 (S15-4): an attached menu reopens on a right click with the items of its build time.
+            if (ReferenceEquals(button.ContextMenu, menu))
+            {
+                button.ContextMenu = null;
+            }
+
             _openControlPanelMenus.Remove(menu);
             ShowControls();
         };
@@ -942,6 +949,9 @@ public partial class PlayerWindow : Window
 
         _recoveryInFlight = true;
         _recovering = true;
+        // STRWIN-0417 (S15-2): the sleep timer may expire while this method waits. Its stop retires everything the signal
+        // was about, so no verdict and no re-open decided from it may land on the stopped window or on the resumed one.
+        var sleepStops = _sleepStops;
         // SP-0045: red once the stream has played at least once; before that it is still connecting and
         // the monitor keeps it colourless, so an ordinary open that retries never flashes red.
         _health.NotifyRecovering(HealthNow);
@@ -968,9 +978,9 @@ public partial class PlayerWindow : Window
                 !signal.UntrustedCertificate && !FastMediaSorterBroadcastImport.IsFastMediaSorterBroadcast(_channel))
             {
                 reachability = await StreamReachabilityProbe.ProbeAsync(_channel.Url, _sessionCts.Token);
-                if (_closing)
+                if (_closing || _sleepStops != sleepStops)
                 {
-                    return; // window closed while probing - do not touch the UI or restart
+                    return; // closed or sleep-stopped while probing - do not touch the UI or restart
                 }
 
                 _log.Event("PLAYBACK REACH", $"verdict={reachability}", $"url={_channel.Url}");
@@ -978,13 +988,19 @@ public partial class PlayerWindow : Window
                 // saves that probe's own timeout.
                 if (PlaybackReachabilityRules.SpendsRecoveryBudget(reachability))
                 {
-                    enriched = signal with { HttpStatusCode = await PlaybackStatusProbe.TryGetStatusAsync(_channel.Url, _sessionCts.Token) };
+                    // STRWIN-0417 (S18-3): asked with the channel's own headers, as the engine asks - a source
+                    // that requires them answers a bare request 403, which reads as a permanent failure.
+                    enriched = signal with
+                    {
+                        HttpStatusCode = await PlaybackStatusProbe.TryGetStatusAsync(
+                            _channel.Url, _sessionCts.Token, StreamHttpHeaders.ForChannel(_channel))
+                    };
                 }
             }
 
-            if (_closing)
+            if (_closing || _sleepStops != sleepStops)
             {
-                return; // window closed while probing - do not touch the UI or restart
+                return; // closed or sleep-stopped while probing - do not touch the UI or restart
             }
 
             if (!PlaybackReachabilityRules.SpendsRecoveryBudget(reachability))
@@ -1028,7 +1044,7 @@ public partial class PlayerWindow : Window
             }
 
             // SP-0250: a removal that came during the backoff has ended the broadcast; it is not re-opened behind the verdict.
-            if (_closing || _broadcastEnded || _sleepTimerStopped)
+            if (_closing || _broadcastEnded || _sleepStops != sleepStops)
             {
                 return;
             }
@@ -1045,7 +1061,11 @@ public partial class PlayerWindow : Window
         }
         finally
         {
-            _recoveryInFlight = false;
+            // STRWIN-0445 (R2-1): after a sleep stop the guard may already belong to a later leg's recovery.
+            if (_sleepStops == sleepStops)
+            {
+                _recoveryInFlight = false;
+            }
         }
     }
 

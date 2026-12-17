@@ -1,11 +1,11 @@
 {
-  "version": "26.1213.0121",
+  "version": "26.1217.1751",
   "shots": [
     {
       "locale": "en",
       "theme": "light",
       "width": 720,
-      "height": 760,
+      "height": 1040,
       "markers": [
         {
           "id": "remote-listening",
@@ -26,30 +26,30 @@
           "x": 18,
           "y": 404.76,
           "width": 684,
-          "height": 71
+          "height": 393.92
         },
         {
           "id": "remote-commands",
           "x": 18,
-          "y": 483.76,
+          "y": 806.6800000000001,
           "width": 684,
           "height": 32
         },
         {
           "id": "remote-log",
           "x": 18,
-          "y": 523.76,
+          "y": 846.6800000000001,
           "width": 684,
           "height": 93.96000000000001
         }
       ],
-      "sha256": "EBE8E31EFB93074F4733738902BDADF4D627DBCEBC6D31C7E520F875DD0ECBE6"
+      "sha256": "89D7AE3BED941A36A2D30C41CDD8CF3A540F0BAED827980737063CCA46DA59D1"
     },
     {
       "locale": "en",
       "theme": "dark",
       "width": 720,
-      "height": 760,
+      "height": 1040,
       "markers": [
         {
           "id": "remote-listening",
@@ -70,30 +70,30 @@
           "x": 18,
           "y": 404.76,
           "width": 684,
-          "height": 71
+          "height": 393.92
         },
         {
           "id": "remote-commands",
           "x": 18,
-          "y": 483.76,
+          "y": 806.6800000000001,
           "width": 684,
           "height": 32
         },
         {
           "id": "remote-log",
           "x": 18,
-          "y": 523.76,
+          "y": 846.6800000000001,
           "width": 684,
           "height": 93.96000000000001
         }
       ],
-      "sha256": "64A20FB43526CEF9183DD176DBE54983A8772ED5D7D172B6173091BCE8A34827"
+      "sha256": "75F83D7E60EBD69E280FB0470643A8AF55129E24544FF19499E6BE5DCCBA9285"
     },
     {
       "locale": "ru",
       "theme": "light",
       "width": 720,
-      "height": 760,
+      "height": 1040,
       "markers": [
         {
           "id": "remote-listening",
@@ -114,30 +114,30 @@
           "x": 18,
           "y": 404.76,
           "width": 684,
-          "height": 71
+          "height": 393.92
         },
         {
           "id": "remote-commands",
           "x": 18,
-          "y": 483.76,
+          "y": 806.6800000000001,
           "width": 684,
           "height": 32
         },
         {
           "id": "remote-log",
           "x": 18,
-          "y": 523.76,
+          "y": 846.6800000000001,
           "width": 684,
           "height": 93.96000000000001
         }
       ],
-      "sha256": "BAD4E9389097CB7EAD14DD52709961585531CFBAD2BD5CCA0A4031173C64F794"
+      "sha256": "ECF73698B2C4F60E52E963D3B707362BF30F61557AB26FD9712BC2348BCB6722"
     },
     {
       "locale": "ru",
       "theme": "dark",
       "width": 720,
-      "height": 760,
+      "height": 1040,
       "markers": [
         {
           "id": "remote-listening",
@@ -158,30 +158,30 @@
           "x": 18,
           "y": 404.76,
           "width": 684,
-          "height": 71
+          "height": 393.92
         },
         {
           "id": "remote-commands",
           "x": 18,
-          "y": 483.76,
+          "y": 806.6800000000001,
           "width": 684,
           "height": 32
         },
         {
           "id": "remote-log",
           "x": 18,
-          "y": 523.76,
+          "y": 846.6800000000001,
           "width": 684,
           "height": 93.96000000000001
         }
       ],
-      "sha256": "54F4F5AD84C3627295747B1AB9322F25B0A1E1BCAFE1267197169F7F4BF976F4"
+      "sha256": "526E02066B75A0EDC8DD05438BCD346F35D87DBDAB70A2E8B759D137E900A027"
     },
     {
       "locale": "uk",
       "theme": "light",
       "width": 720,
-      "height": 760,
+      "height": 1040,
       "markers": [
         {
           "id": "remote-listening",
@@ -202,30 +202,30 @@
           "x": 18,
           "y": 404.76,
           "width": 684,
-          "height": 71
+          "height": 393.92
         },
         {
           "id": "remote-commands",
           "x": 18,
-          "y": 483.76,
+          "y": 806.6800000000001,
           "width": 684,
           "height": 32
         },
         {
           "id": "remote-log",
           "x": 18,
-          "y": 523.76,
+          "y": 846.6800000000001,
           "width": 684,
           "height": 93.96000000000001
         }
       ],
-      "sha256": "42E5BA750000C0877F7C77A6BD2436E0081B2855A10BEA02C3700B8CE30BFD34"
+      "sha256": "BA000995B6B09207059CDE58DF374C9ADB133592B7F9BAA5E3A49D273DAB7EC4"
     },
     {
       "locale": "uk",
       "theme": "dark",
       "width": 720,
-      "height": 760,
+      "height": 1040,
       "markers": [
         {
           "id": "remote-listening",
@@ -246,25 +246,25 @@
           "x": 18,
           "y": 404.76,
           "width": 684,
-          "height": 71
+          "height": 393.92
         },
         {
           "id": "remote-commands",
           "x": 18,
-          "y": 483.76,
+          "y": 806.6800000000001,
           "width": 684,
           "height": 32
         },
         {
           "id": "remote-log",
           "x": 18,
-          "y": 523.76,
+          "y": 846.6800000000001,
           "width": 684,
           "height": 93.96000000000001
         }
       ],
-      "sha256": "69607EA6AB9F9115B05EE3A11A2A210D3A2D443394E3A129B4145B933F4F1BAF"
+      "sha256": "3EDE3F4A5E60CADAE261CE085F62AEE25362DC0DB027D059FBE74FB3D1338DE1"
     }
   ],
-  "date": "2026-12-13"
+  "date": "2026-12-17"
 }

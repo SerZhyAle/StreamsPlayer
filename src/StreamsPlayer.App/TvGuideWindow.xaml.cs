@@ -26,6 +26,10 @@ public partial class TvGuideWindow : Window
 
     private StreamChannel? _selectedChannel;
     private TvGuideScope _scope;
+    // STRWIN-0417 (S10-1): what the rows on screen were asked for, and the list's own scrolling surface, taken from
+    // the event it raises.
+    private (TvGuideScope Scope, string Search, Guid? ChannelId) _shownView;
+    private ScrollViewer? _scroll;
 
     internal TvGuideWindow(
         Func<TvScheduleIndex> getSchedule,
@@ -44,6 +48,8 @@ public partial class TvGuideWindow : Window
         _editBinding = editBinding;
         _selectedChannel = ResolveChannel(initialChannel);
         _scope = TvGuideQueries.DefaultScope(_selectedChannel);
+        ProgrammeList.AddHandler(ScrollViewer.ScrollChangedEvent,
+            new ScrollChangedEventHandler((_, e) => _scroll = e.OriginalSource as ScrollViewer));
         _timer = new DispatcherTimer { Interval = RefreshInterval };
         _timer.Tick += (_, _) => RefreshView();
         Closed += (_, _) => _timer.Stop();
@@ -110,7 +116,7 @@ public partial class TvGuideWindow : Window
         var rows = entries
             .Select(entry => new TvGuideRowView(entry, showChannelName))
             .ToList();
-        ProgrammeList.ItemsSource = rows;
+        ShowRows(rows);
         CountText.Text = LocalizationService.Format("TvGuideProgrammeCount", rows.Count);
 
         if (rows.Count > 0)
@@ -125,6 +131,58 @@ public partial class TvGuideWindow : Window
         }
 
         UpdateWatchButton();
+    }
+
+    /// <summary>
+    /// STRWIN-0417 (S10-1): the list is replaced only when what it shows changed, so the 30-second refresh leaves
+    /// the selection, the keyboard focus and the place being read alone. A replacement gives back the selection, and
+    /// - for the same scope, channel and search - the row that was at the top (items are the scroll unit).
+    /// </summary>
+    private void ShowRows(List<TvGuideRowView> rows)
+    {
+        var view = (_scope, SearchBox.Text, _selectedChannel?.Id);
+        var sameView = view == _shownView;
+        _shownView = view;
+
+        var shown = ProgrammeList.ItemsSource as IReadOnlyList<TvGuideRowView> ?? [];
+        if (ProgrammeList.ItemsSource is not null && shown.Count == rows.Count &&
+            shown.Zip(rows).All(pair => pair.First.ShowsSameAs(pair.Second)))
+        {
+            return;
+        }
+
+        var selectedKey = (ProgrammeList.SelectedItem as TvGuideRowView)?.Key;
+        var hadFocus = ProgrammeList.IsKeyboardFocusWithin;
+        var top = sameView ? (int)(_scroll?.VerticalOffset ?? 0) : 0;
+
+        ProgrammeList.ItemsSource = rows;
+        var selected = selectedKey is { } key ? rows.FindIndex(row => row.Key == key) : -1;
+        ProgrammeList.SelectedIndex = selected;
+
+        // Finished programmes leave the top of the list, so the place is found by the row, not by its number: the
+        // first row from the old top down that is still there.
+        var anchor = top > 0
+            ? shown.Skip(top).Select(old => rows.FindIndex(row => row.Key == old.Key)).FirstOrDefault(index => index >= 0, top)
+            : 0;
+        // STRWIN-0448 (R4-1): an anchor of 0 still scrolls, or a kept offset would leave the list that far down.
+        if (top > 0)
+        {
+            _scroll?.ScrollToVerticalOffset(anchor);
+        }
+
+        if (hadFocus)
+        {
+            ProgrammeList.UpdateLayout();
+            if (selected >= 0 && ProgrammeList.ItemContainerGenerator.ContainerFromIndex(selected) is ListBoxItem item)
+            {
+                item.Focus();
+                _scroll?.ScrollToVerticalOffset(anchor); // focusing a row scrolls to it; the place wins
+            }
+            else
+            {
+                ProgrammeList.Focus();
+            }
+        }
     }
 
     private void ShowFilteredEmptyState(
@@ -322,6 +380,14 @@ public partial class TvGuideWindow : Window
         }
 
         internal TvGuideEntry Entry { get; }
+
+        /// <summary>The same programme of the same channel across two builds of the list.</summary>
+        internal (Guid ChannelId, long StartUtcTicks) Key => (Entry.Channel.Id, Entry.Programme.Start.UtcTicks);
+
+        internal bool ShowsSameAs(TvGuideRowView other) =>
+            Entry == other.Entry && TimeRange == other.TimeRange && ChannelTitle == other.ChannelTitle &&
+            ChannelVisibility == other.ChannelVisibility;
+
         public string TimeRange { get; }
         public string ProgrammeTitle { get; }
         public string ChannelTitle { get; }

@@ -139,7 +139,10 @@ $sourceAbs = (Resolve-Path -LiteralPath $SourceDir).Path
 $outputAbs = (Resolve-Path -LiteralPath $OutputDir).Path
 
 Write-Host "Compiling $script .."
-& $iscc "/DVersion=$Version" "/DSourceDir=$sourceAbs" "/O$outputAbs" $script
+# STRWIN-0436: the install record carries the command set version; docs/cli-commands.json is its one source.
+$cliVersion = (Get-Content -LiteralPath (Join-Path $PSScriptRoot "..\docs\cli-commands.json") -Raw | ConvertFrom-Json).cliVersion
+if (-not $cliVersion) { throw "Could not read cliVersion from docs/cli-commands.json." }
+& $iscc "/DVersion=$Version" "/DCliVersion=$cliVersion" "/DSourceDir=$sourceAbs" "/O$outputAbs" $script
 if ($LASTEXITCODE -ne 0) { throw "ISCC failed (exit $LASTEXITCODE)." }
 
 $expected = Join-Path $outputAbs "StreamsPlayer-$Version-windows-x64-setup.exe"

@@ -54,6 +54,8 @@ try {
    release gate (STRWIN-0423):
    - Run the audit campaign of docs/agent/CODE_AUDIT.md over the candidate and resolve every High and
      Medium finding (fix it, or record the owner's explicit decision to ship with it). Commit the fixes.
+   - Before writing the verdict, run ./scripts/check.ps1 on the committed candidate. Write checks.check = PASS
+     in the findings file only when that run passed.
    - On a clean committed tree write the audit verdict from your findings file:
      ./scripts/Write-AuditVerdict.ps1 -FindingsPath <findings.json>   and commit
      release-verdicts/<version>.audit.json. The writer refuses an unresolved High/Medium finding; release.yml
@@ -116,7 +118,11 @@ try {
    *-windows-x64-setup.exe installer, and a SHA256 sidecar for each. Then run
    the installer on a machine that does not already have it - a published
    installer nobody has executed is an unverified one, and it is the only
-   asset that can leave a broken install behind.
+   asset that can leave a broken install behind. On that machine run the
+   SIBLING-INVOCATION section 4 installer case (STRWIN-0436): after install,
+   HKCU\Software\SZA\Programs\SerZhyAle.StreamsPlayer holds Exe (absolute, the
+   installed StreamsPlayer.exe), Channel=installer, Version=<version> and
+   ManifestVersion=<cliVersion>; after uninstall the key is gone.
 9. The Pages publish of item 11 must be live BEFORE the winget (9) and Store (10) submissions: the
    winget templates and publishing/msix/store-listing.md now point their support address at the site's support
    page (support.html, ru/, uk/), so confirm those addresses answer 200 on the host first.

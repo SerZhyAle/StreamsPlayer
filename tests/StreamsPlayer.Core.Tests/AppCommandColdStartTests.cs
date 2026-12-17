@@ -188,6 +188,8 @@ public sealed class AppCommandColdStartTests
         Assert.Equal(AppCommandStatus.Failed, response.Status);
         Assert.Equal(AppCommandExit.NotProven, response.ExitCode);
         Assert.Equal(AppCommandReason.Timeout, response.Reason);
+        // Nothing was sent, so the answer must not say the running copy may still be working on it.
+        Assert.Equal(AppCommandMessages.NotResponding, response.Message);
         Assert.True(resident.Disposed);
         Assert.False(resident.HasExited);
     }
@@ -356,6 +358,37 @@ public sealed class AppCommandColdStartTests
         Assert.Equal(AppCommandStatus.Failed, response.Status);
         Assert.Equal(AppCommandExit.Failed, response.ExitCode);
         Assert.Equal(AppCommandReason.Error, response.Reason);
+    }
+
+    // STRWIN-0417: only the instance started for a cold play is told not to resume the recorded session.
+    [Theory]
+    [InlineData("play", true)]
+    [InlineData("show", false)]
+    [InlineData("channel add", false)]
+    public void OnlyTheInstanceAColdPlayStartsIsMarkedForPlay(string verb, bool expected)
+    {
+        var identity = new SingleInstanceIdentity("m", "p");
+        var request = new AppCommandRequest(verb, [], "c24-mark");
+        var marked = false;
+
+        AppCommandColdStartHandoff.Run(
+            request,
+            identity,
+            TimeSpan.FromSeconds(5),
+            () =>
+            {
+                // What the child would read, taken the way the child takes it - once.
+                marked = AppCommandColdStartHandoff.TakePlayStart();
+                Assert.False(AppCommandColdStartHandoff.TakePlayStart());
+                return null;
+            },
+            () => SingleInstanceLockResult.Acquired,
+            (_, _, _, _) => throw new InvalidOperationException("must not send"),
+            () => AppCommandCaller.OlderInstance(request.RequestId),
+            waitStep: _ => { });
+
+        Assert.Equal(expected, marked);
+        Assert.Null(Environment.GetEnvironmentVariable(AppCommandColdStartHandoff.PlayStartVariable));
     }
 
     private sealed class FakeColdStartProcess : IColdStartProcess

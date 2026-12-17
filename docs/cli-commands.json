@@ -160,12 +160,12 @@
     {
       "name": "play",
       "aliases": [
-        { "spelling": "--url {url}", "maps": { "url": "url" }, "legacy": true },
-        { "spelling": "--id {id}", "maps": { "id": "id" }, "legacy": true },
-        { "spelling": "--id {id} --url {url}", "maps": { "id": "id", "url": "url" }, "legacy": true },
-        { "spelling": "{file}", "maps": { "file": "file" }, "legacy": true }
+        { "spelling": "--url {url}", "maps": { "url": "url" }, "legacy": true, "answers": false, "prompts": true },
+        { "spelling": "--id {id}", "maps": { "id": "id" }, "legacy": true, "answers": false, "prompts": true },
+        { "spelling": "--id {id} --url {url}", "maps": { "id": "id", "url": "url" }, "legacy": true, "answers": false, "prompts": true },
+        { "spelling": "{file}", "maps": { "file": "file" }, "legacy": true, "answers": false, "prompts": true }
       ],
-      "summary": "Play a saved channel, a stream address or a StreamsPlayer broadcast resource file.",
+      "summary": "Play a saved channel, a stream address or a StreamsPlayer broadcast resource file. A shortcut or double-click spelling returns no answer and may ask the person, for example for a password.",
       "synopsis": "StreamsPlayer.exe play (--id <guid> [--url <address> | --url-file <path>] | --url <address> | --url-file <path> | --file <path.spres>) [--background] [--json] [--result <path>]",
       "args": [
         { "name": "id", "kind": "guid", "required": false, "title": "Channel ID", "description": "A saved channel's id. Exactly one target is required: --id (optionally with --url or --url-file), --url, --url-file, or --file." },

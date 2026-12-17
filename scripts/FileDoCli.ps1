@@ -122,7 +122,10 @@ function Resolve-FileDoCli {
     if (-not [string]::IsNullOrWhiteSpace($env:FILEDO_CLI_EXE)) {
         [void]$candidates.Add($env:FILEDO_CLI_EXE)
     }
-    $cmd = Get-Command filedo -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    # An extensionless 'filedo' on PATH (a Git Bash shim) opens the "Select an app" dialog and blocks the caller.
+    $cmd = Get-Command filedo -CommandType Application -All -ErrorAction SilentlyContinue |
+        Where-Object { $env:OS -ne 'Windows_NT' -or [IO.Path]::GetExtension($_.Source) } |
+        Select-Object -First 1
     if ($cmd -and $cmd.Source) {
         [void]$candidates.Add($cmd.Source)
     }
@@ -415,7 +418,9 @@ function Copy-FileDoItem {
         if (-not (Test-Path -LiteralPath $dstFull -PathType Container)) {
             [void][IO.Directory]::CreateDirectory($dstFull)
         }
-        Copy-Item -Path (Join-Path $srcFull '*') -Destination $dstFull -Recurse -Force:$Replace
+        foreach ($child in @(Get-ChildItem -LiteralPath $srcFull -Force)) {
+            Copy-Item -LiteralPath $child.FullName -Destination $dstFull -Recurse -Force:$Replace
+        }
     } else {
         $dstParent = if (Test-Path -LiteralPath $dstFull -PathType Container) { $dstFull } else { Split-Path -Parent $dstFull }
         if ($dstParent -and -not (Test-Path -LiteralPath $dstParent -PathType Container)) {

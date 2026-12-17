@@ -147,11 +147,16 @@ public partial class MainWindow
         // is a height to correct it to.
         var available = CatalogArea?.ActualHeight ?? 0;
         var singleRow = GridTileHeight + 24;
+        // STRWIN-0446: the My streams view also stacks the device broadcasts above these rows, so both regions
+        // take a smaller share there and leave the saved channels list a height of its own.
         PinnedGridList.MaxHeight = available <= 0
             ? singleRow
             : MainSectionCollapsed
                 ? available
-                : Math.Max(singleRow, available * 0.5);
+                : Math.Max(singleRow, available * (IsMyStreamsActive ? 0.3 : 0.5));
         PinnedStripList.Height = PinnedStripHeight;
+        MyStreamsGroupsScroller.MaxHeight = available <= 0
+            ? singleRow
+            : available * (MainSectionCollapsed ? 0.5 : 0.3);
     }
 }

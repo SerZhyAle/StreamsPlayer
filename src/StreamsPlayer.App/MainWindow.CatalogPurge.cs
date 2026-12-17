@@ -134,6 +134,7 @@ public partial class MainWindow
         }
 
         TryClearBroadcastPasswords();
+        TryClearBroadcastLinkKeys();
         _log.Event("BROADCAST DATABASE CLEAR", $"removed={purge.RemovedChannelIds.Count}");
         PopulateCollectionFilter();
         PopulateFacets();

@@ -15,7 +15,9 @@ namespace StreamsPlayer.App;
 /// single-instance lock it already took; and a fallback launch when the manifest is broken or launch arguments exceed bounds.
 /// Every answering <c>coldStart: start</c> call (<c>show</c>, <c>play</c>, <c>channel add</c>) takes the waiting client
 /// hand-off of <c>APP-COMMANDS</c> 0.4 item AC: it launches a detached resident first instance, waits for its pipe listener,
-/// forwards the canonical request, reports the answer, and exits while the resident instance stays running.
+/// forwards the canonical request, reports the answer, and exits while the resident instance stays running. A launch
+/// spelling of <c>play</c> (a shortcut, a double-clicked file) is not such a call: it returns no answer and may ask the
+/// person (items AB and AC), so it becomes the first instance itself, or reaches a running one as the launch line.
 /// </para>
 /// <para>A broken manifest never stops the player starting: every argument then takes the path it had before.</para>
 /// </remarks>
@@ -41,7 +43,7 @@ internal static class Program
             return exitCode;
         }
 
-        var app = new App { HandedLock = startup.Lock };
+        var app = new App { HandedLock = startup.Lock, HandedArguments = startup.Arguments };
         app.InitializeComponent();
         return app.Run();
     }
@@ -108,6 +110,11 @@ internal static class Program
 
         var identity = Identity();
         var lockResult = SingleInstanceLock.TryAcquire(identity.MutexName, TimeSpan.Zero, out var held);
+        if (parse.FromLaunchSpelling)
+        {
+            return LaunchLine(identity, parse, held);
+        }
+
         if (lockResult == SingleInstanceLockResult.Acquired)
         {
             // Released first: the invoked process holds no single-instance claim (rule 10, 0.4 item AC).
@@ -140,17 +147,10 @@ internal static class Program
         var bound = AppCommandPolicy.CompletionBound(entry);
         var clock = Stopwatch.StartNew();
         var exchange = AppCommandClient.Send(identity.PipeName, request, AppCommandClient.DeliveryBound, bound);
-        if (parse.FromLaunchSpelling && exchange.Delivery == AppCommandDelivery.NotConnected)
-        {
-            // A shortcut or a double-clicked file keeps the hand-over it always had when nothing takes the request - a
-            // copy that is closing or still starting: the lock wait and the notices of SP-0170, run by App on the
-            // process's own arguments, which are exactly the spelling that was typed.
-            return Startup.RunApp(null);
-        }
 
         // SP-0275: the mapping is the one the console companion uses (AppCommandCaller), so a command is answered alike by both.
         var response = AppCommandCaller.Interpret(exchange, lockResult, requestId,
-            () => OlderFirstInstance(identity, entry, parse, requestId));
+            () => OlderFirstInstance(identity, entry, requestId));
 
         if (entry.Name == "quit" && response.Status == AppCommandStatus.Done)
         {
@@ -158,6 +158,28 @@ internal static class Program
         }
 
         return Finish(response, json, resultPath);
+    }
+
+    /// <summary>
+    /// A shortcut or a double-clicked file (items AB and AC). With nothing running this process becomes the first
+    /// instance and <see cref="App"/> plays its own arguments, asking what it has to. A running copy gets the launch
+    /// line it always took, a relative file made absolute first; one that does not take it - closing or still starting
+    /// - is waited for by <see cref="App"/> (SP-0170).
+    /// </summary>
+    private static Startup LaunchLine(SingleInstanceIdentity identity, AppCommandParse parse, SingleInstanceLock? held)
+    {
+        if (held is not null)
+        {
+            return Startup.RunApp(held);
+        }
+
+        ForegroundActivation.AllowAnyProcessToTakeForeground();
+        var arguments = AppPlaybackCommands.LaunchArguments(parse.Options, Environment.CurrentDirectory);
+        var sent = ActivationPipeClient.TrySend(identity.PipeName, arguments, ActivationPipeClient.ConnectTimeout);
+        // The later hand-over gets the same absolute line: the running copy has another working folder.
+        return sent == ActivationSendResult.Delivered
+            ? Startup.Exit(AppCommandExit.Done)
+            : Startup.RunApp(null) with { Arguments = arguments };
     }
 
     /// <summary>
@@ -179,7 +201,7 @@ internal static class Program
             request,
             identity,
             DetachedProcessLauncher.LaunchSelfBare,
-            () => OlderFirstInstance(identity, entry, parse, requestId));
+            () => OlderFirstInstance(identity, entry, requestId));
         return Finish(response, json, resultPath);
     }
 
@@ -188,23 +210,16 @@ internal static class Program
 
     /// <summary>
     /// The research proposal of 2026-11-14, item 4: a running copy older than the profile answered with its plain line.
-    /// A verb that has a frozen alias first re-sends that alias's launch line, so the old copy does what it always did
-    /// (the bare start for <c>show</c>, the target for <c>play</c>); the exit is still 2, because this process saw no end.
+    /// The bare start of <c>show</c> is re-sent, so the old copy does what it always did; the exit is still 2, because
+    /// this process saw no end. The launch spellings of <c>play</c> may ask the person, so a canonical <c>play</c>
+    /// sends none of them (item AB).
     /// </summary>
     private static AppCommandResponse OlderFirstInstance(
-        SingleInstanceIdentity identity, AppCommandEntry entry, AppCommandParse parse, string requestId)
+        SingleInstanceIdentity identity, AppCommandEntry entry, string requestId)
     {
         if (entry.Aliases.Contains(string.Empty, StringComparer.Ordinal))
         {
             ActivationPipeClient.TrySend(identity.PipeName, [], ActivationPipeClient.ConnectTimeout);
-        }
-        else if (entry.Name == AppPlaybackCommands.PlayVerb &&
-                 AppUrlFile.Resolve(requestId, parse.Options, Environment.CurrentDirectory, AppPlaybackMessages.PlayFileAddressNotLaunchable)
-                     is { Refusal: null } urlFile)
-        {
-            // SP-0279, item H: an address held in a file is sent as the launch line the older copy always understood.
-            ActivationPipeClient.TrySend(identity.PipeName,
-                AppPlaybackCommands.LaunchArguments(urlFile.Options, Environment.CurrentDirectory), ActivationPipeClient.ConnectTimeout);
         }
 
         return AppCommandCaller.OlderInstance(requestId);
@@ -239,6 +254,9 @@ internal static class Program
     /// <summary>What <see cref="Main"/> does next: exit with a code, or run the application, holding the lock or not.</summary>
     private sealed record Startup(int? ExitCode, SingleInstanceLock? Lock)
     {
+        /// <summary>The launch line the application takes instead of the raw one, when it was rewritten here.</summary>
+        internal IReadOnlyList<string>? Arguments { get; init; }
+
         internal static Startup Exit(int exitCode) => new(exitCode, null);
 
         internal static Startup RunApp(SingleInstanceLock? held) => new(null, held);

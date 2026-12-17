@@ -82,6 +82,21 @@ internal sealed class ExchangeLinkKeyStore
         }
     }
 
+    /// <summary>STRWIN-0443: removes every stored key, for the clearing of the whole broadcast database. A file error reaches the caller.</summary>
+    internal void Clear()
+    {
+        lock (Gate)
+        {
+            foreach (var path in new[] { _path, _path + ".tmp" })
+            {
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                }
+            }
+        }
+    }
+
     /// <summary>The stored keys; empty when there is no usable file, and null when the file could not be read right now.</summary>
     private Dictionary<string, StoredKeys>? Read()
     {

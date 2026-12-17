@@ -9,6 +9,9 @@ namespace StreamsPlayer.App;
 // it (HoldAsync). What each frame does is in ExchangeSourceService.Frames.cs.
 internal sealed partial class ExchangeSourceService
 {
+    /// <summary>How long a session must hold before its loss retries at once again (S11-1).</summary>
+    private static readonly TimeSpan StableSession = TimeSpan.FromSeconds(30);
+
     private void StartLoop(ExchangeTlsConnection? enrolled, int interval, bool announceConnecting = true,
         bool initialKeepaliveSent = false)
     {
@@ -50,6 +53,7 @@ internal sealed partial class ExchangeSourceService
         bool initialKeepaliveSent, CancellationToken cancellationToken)
     {
         var backoffSeconds = 1;
+        DateTimeOffset? onlineAt = null;
         var authenticated = connection is not null;
         while (!cancellationToken.IsCancellationRequested)
         {
@@ -105,8 +109,7 @@ internal sealed partial class ExchangeSourceService
                 }
 
                 ConnectedSince = DateTimeOffset.UtcNow;
-                // A session that came up ends the run of failures: the next loss retries at once again.
-                backoffSeconds = 1;
+                onlineAt = ConnectedSince;
                 SetStatus("ExchangeOnline");
                 await HoldAsync(connection, interval, initialKeepaliveSent, cancellationToken).ConfigureAwait(false);
                 ClearDirectory();
@@ -185,6 +188,13 @@ internal sealed partial class ExchangeSourceService
                 }
             }
 
+            // S11-1: only a session that held ends the run of failures; one that fails right after welcome keeps backing off.
+            if (onlineAt is { } since && DateTimeOffset.UtcNow - since >= StableSession)
+            {
+                backoffSeconds = 1;
+            }
+
+            onlineAt = null;
             try
             {
                 await Task.Delay(TimeSpan.FromSeconds(backoffSeconds), cancellationToken).ConfigureAwait(false);

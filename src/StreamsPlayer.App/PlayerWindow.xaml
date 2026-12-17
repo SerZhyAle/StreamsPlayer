@@ -121,8 +121,9 @@
             </Grid>
         </Border>
         <!-- SP-0102 + STRWIN-0401: Top-right floating badges (recording + subtle sleep timer countdown),
-             staying visible regardless of control-panel auto-hide and never blocking pointer input. -->
-        <StackPanel VerticalAlignment="Top" HorizontalAlignment="Right" Margin="16" IsHitTestVisible="False">
+             staying visible regardless of control-panel auto-hide. Only the sleep badge takes the pointer,
+             for its stop-time tooltip (STRWIN-0445). -->
+        <StackPanel VerticalAlignment="Top" HorizontalAlignment="Right" Margin="16">
             <Border x:Name="RecordIndicator" HorizontalAlignment="Right"
                     Background="#D0000000" CornerRadius="4" Padding="10,6" Margin="0,0,0,6"
                     Visibility="Collapsed" IsHitTestVisible="False">
@@ -133,7 +134,7 @@
             </Border>
             <Border x:Name="SleepTimerBadge" HorizontalAlignment="Right"
                     Background="#B0000000" CornerRadius="4" Padding="8,4"
-                    Visibility="Collapsed" IsHitTestVisible="False">
+                    Visibility="Collapsed">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Viewbox Width="13" Height="13" Margin="0,0,5,0" VerticalAlignment="Center" FlowDirection="LeftToRight">
                         <Path Data="{StaticResource Icon.media.sleep-timer}" Width="24" Height="24" Fill="#FFD4DCE8" />

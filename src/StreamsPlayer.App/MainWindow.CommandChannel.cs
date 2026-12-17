@@ -15,6 +15,11 @@ public partial class MainWindow
     /// </summary>
     internal Action? StartupReady { get; set; }
 
+    private readonly TaskCompletionSource _startupResume = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>Completes once the start-up resume can no longer replace what a playback command does.</summary>
+    internal Task StartupResumeSettled => _startupResume.Task;
+
     /// <summary>
     /// The command's work on the UI thread: the dialog's guards, one save, the list and its facets brought up to date, one
     /// log line that names the outcome and never the address, and the answer.

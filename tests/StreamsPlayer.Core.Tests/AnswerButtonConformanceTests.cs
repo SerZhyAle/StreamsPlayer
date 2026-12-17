@@ -88,8 +88,15 @@ public sealed class AnswerButtonConformanceTests
             var document = XDocument.Parse(file.Text);
             foreach (var button in document.Descendants().Where(e => e.Name.LocalName == "Button"))
             {
-                if (HasGlyph(button, styles) || IsDeclaredLink(button)) continue;
                 var name = button.Attribute(Xaml + "Name")?.Value ?? button.Attribute("Content")?.Value ?? "(unnamed)";
+                if (TextPresets.Contains(name))
+                {
+                    // A sibling set draws a glyph on every member or on none (ICON-RENDER 0.25 section 25).
+                    if (HasGlyph(button, styles)) problems.Add($"{file.Name}: {name} draws a glyph in a text-only set");
+                    continue;
+                }
+
+                if (HasGlyph(button, styles) || IsDeclaredLink(button)) continue;
                 problems.Add($"{file.Name}: {name} has neither a glyph style nor a declared reason");
             }
         }
@@ -160,6 +167,8 @@ public sealed class AnswerButtonConformanceTests
     {
         var problems = new List<string>();
         var destructiveDialogs = 0;
+        var cancelDefaulted = new HashSet<string>(StringComparer.Ordinal);
+        var deferred = new List<string>();
 
         foreach (var file in AppSourceFile.LoadAll("*.cs"))
         {
@@ -172,16 +181,27 @@ public sealed class AnswerButtonConformanceTests
 
                 destructiveDialogs++;
                 var answers = Regex.Matches(block.Value, @"new\s+DialogAnswer\s*\([^;]*?(?=(?:,\s*new\s+DialogAnswer\b|\]))");
+                var cancelIndex = -1;
                 var cancelDefaultIndex = -1;
+                var affirmativeDefault = false;
                 var destructiveIndex = -1;
 
                 for (var index = 0; index < answers.Count; index++)
                 {
                     var answer = answers[index].Value;
-                    if (answer.Contains("AnswerRole.Cancel", StringComparison.Ordinal)
+                    if (answer.Contains("AnswerRole.Cancel", StringComparison.Ordinal))
+                    {
+                        cancelIndex = index;
+                        if (answer.Contains("IsDefault = true", StringComparison.Ordinal))
+                        {
+                            cancelDefaultIndex = index;
+                        }
+                    }
+
+                    if (answer.Contains("AnswerRole.Affirmative", StringComparison.Ordinal)
                         && answer.Contains("IsDefault = true", StringComparison.Ordinal))
                     {
-                        cancelDefaultIndex = index;
+                        affirmativeDefault = true;
                     }
 
                     if (answer.Contains("AnswerRole.Destructive", StringComparison.Ordinal))
@@ -194,15 +214,52 @@ public sealed class AnswerButtonConformanceTests
                     }
                 }
 
-                if (cancelDefaultIndex < 0 || destructiveIndex < 0 || cancelDefaultIndex > destructiveIndex)
+                var dialog = DialogIdBefore(file, block.Index);
+                if (ChoicesThatConfirmSeparately.TryGetValue(dialog, out var confirmation))
+                {
+                    // Not a confirmation: the default is the harmless choice, and the destructive one asks again.
+                    deferred.Add(confirmation);
+                    if (!affirmativeDefault || cancelIndex < 0 || cancelIndex > destructiveIndex)
+                    {
+                        problems.Add($"{file.Name}:{file.LineAt(block.Index)}: {dialog} needs Cancel before the destructive choice and an affirmative default.");
+                    }
+                }
+                else if (cancelDefaultIndex < 0 || destructiveIndex < 0 || cancelDefaultIndex > destructiveIndex)
                 {
                     problems.Add($"{file.Name}:{file.LineAt(block.Index)}: destructive DialogAnswer is not preceded by an IsDefault AnswerRole.Cancel answer.");
+                }
+                else
+                {
+                    cancelDefaulted.Add(dialog);
                 }
             }
         }
 
         Assert.True(destructiveDialogs >= 2, $"Only {destructiveDialogs} destructive DialogAnswer dialogs were found.");
         Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
+
+        // Every declared choice still has its own confirmation with Cancel the default, and the code still asks it.
+        Assert.Equal(ChoicesThatConfirmSeparately.Count, deferred.Count);
+        Assert.All(deferred, confirmation => Assert.Contains(confirmation, cancelDefaulted));
+        var restore = Assert.Single(AppSourceFile.LoadAll("MainWindow.LibraryBackup.cs")).Masked;
+        Assert.Matches(@"mode == LibraryBackupRestoreMode\.Replace &&\s*!ConfirmReplaceRestore\(", restore);
+    }
+
+    // STREAM-LIBRARY-BACKUP rule 20: the restore preview has Merge chosen at first; Replace only opens the
+    // confirmation named here, where Cancel is the default.
+    private static readonly Dictionary<string, string> ChoicesThatConfirmSeparately = new(StringComparer.Ordinal)
+    {
+        ["library-backup-restore-preview"] = "library-backup-replace-confirm"
+    };
+
+    // A dialog's id is the first literal of the nearest dialog construction above its answers.
+    private static string DialogIdBefore(AppSourceFile file, int offset)
+    {
+        var opened = Regex.Matches(file.Masked[..offset], @"new\s+\w*Dialog\s*\(").LastOrDefault();
+        return opened is null
+            ? string.Empty
+            : file.Literals.Where(literal => literal.Key > opened.Index && literal.Key < offset)
+                .OrderBy(literal => literal.Key).Select(literal => literal.Value).FirstOrDefault() ?? string.Empty;
     }
 
     private static Dictionary<string, (string? BasedOn, bool SetsGlyph)> Styles()
@@ -263,8 +320,16 @@ public sealed class AnswerButtonConformanceTests
         return false;
     }
 
-    // The two words that switch the view of the External control window are tabs, not commands: neither performs anything.
-    private static readonly string[] ViewSwitches = ["ViewControlButton", "ViewThisButton"];
+    // The two words that switch the view of the External control window, and the two of the TV guide, are tabs, not
+    // commands: none of them performs anything.
+    private static readonly string[] ViewSwitches =
+        ["ViewControlButton", "ViewThisButton", "SelectedChannelButton", "PinnedChannelsButton"];
+
+    // The whole-table operations of the External control access table are text actions that name a level
+    // (BUTTONS 2.5 section 2 rule 1); no icon-vocabulary meaning covers "safe only" or "ask about everything", so the
+    // set draws none. Recorded in docs/UI_PROFILE.md section 4.
+    private static readonly string[] TextPresets =
+        ["BulkNoneButton", "BulkSafeButton", "BulkAskButton", "BulkAlwaysButton", "BulkCopyButton"];
 
     private static bool IsDeclaredLink(XElement button) =>
         StyleKey(button) == "SettingsLinkButton"

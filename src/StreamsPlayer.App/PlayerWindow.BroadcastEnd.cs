@@ -135,6 +135,7 @@ public partial class PlayerWindow
         _log.Event("PLAYBACK END", $"cause={BroadcastEndCauses.Name(verdict.Cause)}", "kind=video",
             $"at_ms={_playbackClock.ElapsedMilliseconds}", $"leg={_legCount}");
         ShowBroadcastEnded();
+        NotifySettled(live: false, "broadcast_ended"); // STRWIN-0445 (S15-5): a waiting play is answered now
         return true;
     }
 

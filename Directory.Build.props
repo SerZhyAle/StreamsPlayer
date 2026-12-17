@@ -8,10 +8,10 @@
     <RepositoryType>git</RepositoryType>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://serzhyale.github.io/StreamsPlayer/</PackageProjectUrl>
-    <Version>26.1213.0121</Version>
-    <AssemblyVersion>26.1213.0121</AssemblyVersion>
-    <FileVersion>26.1213.0121</FileVersion>
-    <InformationalVersion>26.1213.0121</InformationalVersion>
+    <Version>26.1217.1751</Version>
+    <AssemblyVersion>26.1217.1751</AssemblyVersion>
+    <FileVersion>26.1217.1751</FileVersion>
+    <InformationalVersion>26.1217.1751</InformationalVersion>
     <Deterministic>true</Deterministic>
     <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
   </PropertyGroup>

@@ -101,7 +101,7 @@ public partial class MainWindow
         switch (request.Kind)
         {
             case StreamLaunchTargetKind.Url:
-                await PlayChannelAsync(CreateExternalChannel(request.Url!), rememberSelection: false);
+                await PlayOrShowAsync(CreateExternalChannel(request.Url!));
                 return true;
             case StreamLaunchTargetKind.ChannelId:
                 // SP-0127: a shortcut carries the channel's address beside its id, so a row a refresh
@@ -124,7 +124,7 @@ public partial class MainWindow
                     return true;
                 }
 
-                await PlayChannelAsync(requestedChannel, rememberSelection: false);
+                await PlayOrShowAsync(requestedChannel);
                 return true;
             case StreamLaunchTargetKind.Invalid:
                 SetStatus("LaunchArgumentsInvalid");
@@ -141,6 +141,28 @@ public partial class MainWindow
                 return true;
             default:
                 return false;
+        }
+    }
+
+    /// <summary>
+    /// STRWIN-0417 (R8-1): a launch names a stream to play, never one to stop. Like <c>play</c>, it leaves an open stream
+    /// alone - the window's own play toggles a playing station off - and resumes a window the sleep timer stopped.
+    /// </summary>
+    private async Task PlayOrShowAsync(StreamChannel channel)
+    {
+        if (FindPlaying(channel) is not { } open)
+        {
+            await PlayChannelAsync(channel, rememberSelection: false);
+            return;
+        }
+
+        if (open.Window is { } window)
+        {
+            window.Activate();
+            if (open.Session.State == AppPlaybackState.Paused)
+            {
+                await window.ResumeSleepStoppedForCommandAsync();
+            }
         }
     }
 
@@ -179,11 +201,7 @@ public partial class MainWindow
                 Show();
             }
 
-            if (WindowState == WindowState.Minimized)
-            {
-                SystemCommands.RestoreWindow(this);
-            }
-
+            UnminimizeCatalog();
             EnsureCatalogOnActiveDisplay();
         }
 

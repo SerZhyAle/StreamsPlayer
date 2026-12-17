@@ -33,10 +33,9 @@ public partial class PlayerWindow
     private void ApplyPictureToBackend(IVideoBackend backend)
     {
         backend.AspectMode = _pictureSettings.AspectMode;
-        if (backend.CanSwitchDeinterlaceLive)
-        {
-            backend.DeinterlaceMode = _pictureSettings.DeinterlaceMode;
-        }
+        // STRWIN-0417 (S18-2): handed over even before the engine can switch - both callers run before the media is
+        // opened, and the engine keeps the mode until it has a processor to apply it to.
+        backend.DeinterlaceMode = _pictureSettings.DeinterlaceMode;
     }
 
     private void SetAspectMode(VideoAspectMode mode, bool showFeedback)

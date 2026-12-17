@@ -1532,6 +1532,7 @@
     <sys:String x:Key="LibraryBackupErrorStoreUnreadable">STREAMS Player اپنی مقامی لائبریری کی ایک فائل نہیں پڑھ سکا، اس لیے ڈیٹا کی حفاظت کے لیے عمل روک دیا گیا۔ ایپ دوبارہ چلائیں اور کوشش کریں۔</sys:String>
     <sys:String x:Key="LibraryBackupErrorWriteFailed">بحال شدہ لائبریری محفوظ نہیں ہو سکی۔ آپ کی موجودہ لائبریری برقرار رہی۔</sys:String>
     <sys:String x:Key="LibraryBackupRecoveryFailedBody">پچھلی لائبریری بحالی آغاز پر مکمل نہیں ہو سکی۔ آپ کے ڈیٹا کی حفاظت کے لیے اگلے کامیاب آغاز تک لائبریری تبدیلیاں بند ہیں۔</sys:String>
+    <sys:String x:Key="LibraryBackupRestorePending">آپ کی لائبریری کی تبدیلی ابھی لاگو نہیں ہوئی۔ STREAMS Player اگلی بار شروع ہونے پر اسے مکمل کرے گا اور تب تک مزید کچھ محفوظ نہیں کرے گا۔ ایپ سے باہر نکلیں اور دوبارہ شروع کریں۔</sys:String>
     <!-- STRWIN-0401 video picture controls, live stats overlay, and video/broadcast sleep timer -->
     <sys:String x:Key="PlayerAspectRatio">پہلو تناسب</sys:String>
     <sys:String x:Key="PlayerAspectDefault">ڈیفالٹ</sys:String>

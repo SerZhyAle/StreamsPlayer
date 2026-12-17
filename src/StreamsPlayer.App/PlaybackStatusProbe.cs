@@ -15,7 +15,7 @@ internal static class PlaybackStatusProbe
 {
     private static readonly HttpClient Client = CreateClient();
 
-    public static async Task<int?> TryGetStatusAsync(string url, CancellationToken token)
+    public static async Task<int?> TryGetStatusAsync(string url, CancellationToken token, StreamHttpHeaders? headers = null)
     {
         if (!LaunchableAddress.TryParseHttp(url, out var uri))
         {
@@ -28,6 +28,7 @@ internal static class PlaybackStatusProbe
             timeout.CancelAfter(TimeSpan.FromSeconds(5));
             // Range 0-0 asks for a single byte; with ResponseHeadersRead the body is never pulled.
             using var request = new HttpRequestMessage(HttpMethod.Get, uri) { Headers = { Range = new RangeHeaderValue(0, 0) } };
+            headers?.ApplyTo(request);
             using var response = await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
             return (int)response.StatusCode;
         }

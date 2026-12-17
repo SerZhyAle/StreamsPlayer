@@ -1548,6 +1548,7 @@ Use the built-in copy of the channel list instead? It works without the internet
     <sys:String x:Key="LibraryBackupErrorStoreUnreadable">STREAMS Player could not read one of its local library files, so the operation was stopped to protect your data. Restart the app and try again.</sys:String>
     <sys:String x:Key="LibraryBackupErrorWriteFailed">Could not save the restored library. Your existing library was left unchanged.</sys:String>
     <sys:String x:Key="LibraryBackupRecoveryFailedBody">A previous library restore could not finish recovering at startup. To protect your data, library changes are disabled until the next successful start.</sys:String>
+    <sys:String x:Key="LibraryBackupRestorePending">Your library change is not in place yet. STREAMS Player will finish it the next time it starts, and saves nothing more until then. Exit the app and start it again.</sys:String>
     <!-- STRWIN-0401 video picture controls, live stats overlay, and video/broadcast sleep timer -->
     <sys:String x:Key="PlayerAspectRatio">Aspect ratio</sys:String>
     <sys:String x:Key="PlayerAspectDefault">Default</sys:String>

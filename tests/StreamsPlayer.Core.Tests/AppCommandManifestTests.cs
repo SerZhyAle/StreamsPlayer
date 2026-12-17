@@ -103,7 +103,9 @@ public sealed class AppCommandManifestTests
         Assert.All(play.AliasDetails, alias =>
         {
             Assert.True(alias.Legacy, alias.Spelling);
-            Assert.True(alias.Answers, alias.Spelling);
+            // STRWIN-0417, APP-COMMANDS item AB: a shortcut or a double-click may ask the person, so it is answerless.
+            Assert.False(alias.Answers, alias.Spelling);
+            Assert.True(alias.Prompts, alias.Spelling);
             Assert.All(alias.Maps, pair => Assert.NotNull(play.FindArgument(pair.Value)));
             Assert.Equal(alias.Spelling.Count(character => character == '{'), alias.Maps.Count);
         });

@@ -35,4 +35,22 @@ public sealed record StreamHttpHeaders(string? UserAgent, string? Referrer)
     public static StreamHttpHeaders? ForChannel(StreamChannel channel) => Allows(channel)
         ? Create(channel.HttpHeaders?.UserAgent, channel.HttpHeaders?.Referrer)
         : null;
+
+    /// <summary>
+    /// Puts this browser identity and referring page on a request the player makes itself, so that a source which
+    /// requires them judges a probe as it judges the engine's own open. A request's own header wins over a client
+    /// default; an absent value leaves the request as it was.
+    /// </summary>
+    public void ApplyTo(HttpRequestMessage request)
+    {
+        if (UserAgent is not null)
+        {
+            request.Headers.TryAddWithoutValidation("User-Agent", UserAgent);
+        }
+
+        if (Referrer is not null)
+        {
+            request.Headers.TryAddWithoutValidation("Referer", Referrer);
+        }
+    }
 }

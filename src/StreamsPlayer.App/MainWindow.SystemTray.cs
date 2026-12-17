@@ -131,23 +131,25 @@ public partial class MainWindow
         _hiddenToTray = false;
         ShowInTaskbar = true;
         Show();
-        if (WindowState == WindowState.Minimized)
-        {
-            if (_windowStateBeforeTray == WindowState.Maximized)
-            {
-                WindowState = WindowState.Maximized;
-            }
-            else
-            {
-                SystemCommands.RestoreWindow(this);
-            }
-        }
-
+        UnminimizeCatalog();
         EnsureCatalogOnActiveDisplay();
         _log.Event("TRAY", "state=restored");
         if (_dialogsAwaitingCatalog.Count > 0)
         {
             HandlerBoundary.Run(nameof(ShowDeferredDialogsAsync), ShowDeferredDialogsAsync);
+        }
+    }
+
+    /// <summary>Brings a minimized catalog back to the state it had, before the caller re-fits it.</summary>
+    /// <remarks>
+    /// STRWIN-0446: assigned, never posted. SystemCommands.RestoreWindow only queues the restore, so
+    /// <see cref="EnsureCatalogOnActiveDisplay"/> right after it still read Minimized and skipped the re-fit.
+    /// </remarks>
+    private void UnminimizeCatalog()
+    {
+        if (WindowState == WindowState.Minimized)
+        {
+            WindowState = _windowStateBeforeTray == WindowState.Maximized ? WindowState.Maximized : WindowState.Normal;
         }
     }
 

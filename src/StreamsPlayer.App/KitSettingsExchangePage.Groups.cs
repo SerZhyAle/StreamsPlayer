@@ -176,7 +176,6 @@ internal static partial class KitSettingsExchangePage
 
     private static SettingBase[] BuildGuestRows(KitSettingsSession session)
     {
-        session.ClearExchangeGuestUpdaters();
         var entries = session.Exchange.Guests.Entries;
         var rows = new List<SettingBase>(entries.Count + 2);
         if (entries.Count == 0)
@@ -190,15 +189,14 @@ internal static partial class KitSettingsExchangePage
         else
         {
             var forgetCaption = LocalizationService.Get("ExchangeForget");
-            for (var i = 0; i < entries.Count; i++)
+            foreach (var entry in entries)
             {
-                var entry = entries[i];
-                var index = i;
+                var rowId = KitSettingsSession.GuestRowId(entry);
                 var label = KitSettingsSession.GuestLabel(entry);
-                rows.Add(new CustomSetting($"exchange.guests.entry.{index}", string.Empty)
+                rows.Add(new CustomSetting(rowId, string.Empty)
                 {
                     HelpAnchor = "e-exchange-guests",
-                    Create = () => CreateGuestEntryRow(session, entry, index, label, forgetCaption)
+                    Create = () => CreateGuestEntryRow(session, entry, rowId, label, forgetCaption)
                 });
             }
         }
@@ -323,7 +321,7 @@ internal static partial class KitSettingsExchangePage
     private static FrameworkElement CreateGuestEntryRow(
         KitSettingsSession session,
         ExchangeAccount entry,
-        int index,
+        string rowId,
         string label,
         string forgetCaption)
     {
@@ -335,7 +333,7 @@ internal static partial class KitSettingsExchangePage
         };
         signOut.SetResourceReference(FrameworkElement.StyleProperty, "RemoveGlyphButton");
         AutomationProperties.SetName(signOut, label + " - " + forgetCaption);
-        session.RegisterExchangeViewUpdater($"exchange.guests.entry.{index}", () => signOut.IsEnabled = !session.IsExchangeBusy);
+        session.RegisterExchangeViewUpdater(rowId, () => signOut.IsEnabled = !session.IsExchangeBusy);
         signOut.Click += (_, _) =>
             HandlerBoundary.Run("KitSettingsExchangePage.GuestSignOut", () => session.SignOutGuestAsync(entry));
         DockPanel.SetDock(signOut, Dock.Right);

@@ -634,7 +634,7 @@ Serhii Zhyhunenko
 معرض الأعمال
 
 @@type-storage-cli
-أداة سطر أوامر للتخزين على Windows
+مدير ملفات بلوحتين وCLI لنظام Windows
 
 @@type-survival-puzzle
 لعبة ألغاز بقاء تعتمد على الأدوار
@@ -644,6 +644,9 @@ Serhii Zhyhunenko
 
 @@type-web-sorter
 فارز وسائط في المتصفح
+
+@@type-windows-network-manager
+مدير أجهزة الشبكة المحلية لنظام Windows
 
 @@type-windows-sorter
 مدير الوسائط والملفات لنظام Windows

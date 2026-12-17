@@ -635,7 +635,7 @@ Windows layout fixer
 Portfolio
 
 @@type-storage-cli
-Windows storage CLI
+Windows two-panel file manager and CLI
 
 @@type-survival-puzzle
 Turn-based survival puzzle
@@ -645,6 +645,9 @@ Windows tray launcher
 
 @@type-web-sorter
 Browser media sorter
+
+@@type-windows-network-manager
+Windows local network device manager
 
 @@type-windows-sorter
 Windows media and file manager

@@ -1532,6 +1532,7 @@ Usar no lugar a cópia integrada da lista de canais? Ela funciona sem internet e
     <sys:String x:Key="LibraryBackupErrorStoreUnreadable">O STREAMS Player não conseguiu ler um dos ficheiros locais da biblioteca, pelo que a operação foi parada para proteger os seus dados. Reinicie a aplicação e tente novamente.</sys:String>
     <sys:String x:Key="LibraryBackupErrorWriteFailed">Não foi possível guardar a biblioteca restaurada. A biblioteca existente permaneceu inalterada.</sys:String>
     <sys:String x:Key="LibraryBackupRecoveryFailedBody">Um restauro anterior da biblioteca não conseguiu concluir a recuperação no arranque. Para proteger os seus dados, as alterações à biblioteca ficam desativadas até ao próximo arranque bem-sucedido.</sys:String>
+    <sys:String x:Key="LibraryBackupRestorePending">A alteração à sua biblioteca ainda não está aplicada. O STREAMS Player vai concluí-la no próximo arranque e até lá não guarda mais nada. Saia da aplicação e volte a iniciá-la.</sys:String>
     <!-- STRWIN-0401 video picture controls, live stats overlay, and video/broadcast sleep timer -->
     <sys:String x:Key="PlayerAspectRatio">Proporção de tela</sys:String>
     <sys:String x:Key="PlayerAspectDefault">Padrão</sys:String>

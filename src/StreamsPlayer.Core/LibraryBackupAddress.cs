@@ -95,9 +95,12 @@ public static partial class LibraryBackupAddress
     /// <c>STREAM-BANK</c> channel identity: <see cref="ComparisonKey"/> with trailing slashes trimmed and
     /// <c>http</c> / <c>https</c> collapsed to one token (<c>web://</c>).
     /// </summary>
-    public static string ChannelIdentity(string address)
+    public static string ChannelIdentity(string address) => IdentityOfKey(ComparisonKey(address));
+
+    /// <summary><see cref="ChannelIdentity"/> of an address whose <see cref="ComparisonKey"/> is already at hand.</summary>
+    internal static string IdentityOfKey(string comparisonKey)
     {
-        var key = ComparisonKey(address).TrimEnd('/');
+        var key = comparisonKey.TrimEnd('/');
         if (key.StartsWith("https://", StringComparison.Ordinal))
         {
             return "web://" + key["https://".Length..];
@@ -291,10 +294,14 @@ public static partial class LibraryBackupAddress
         }
     }
 
+    /// <summary>
+    /// Tells a repeated reference (rule 18). A catalog reference is told by the exact address it carries: the bank can
+    /// list an <c>http</c> and an <c>https</c> row, or a slash twin, and those are two channels (rules 5 and 22).
+    /// </summary>
     public static string ReferenceKey(LibraryBackupReference reference) =>
         reference.IsChannel
             ? "channel " + reference.ChannelId!.Value.ToString("D")
-            : "catalog " + ChannelIdentity(reference.CatalogUrl!);
+            : "catalog " + ComparisonKey(reference.CatalogUrl!);
 
     public static IEnumerable<string> ChannelMatchKeys(LibraryBackupChannel channel)
     {

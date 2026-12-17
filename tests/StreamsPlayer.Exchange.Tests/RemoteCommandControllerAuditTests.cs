@@ -13,6 +13,11 @@ namespace StreamsPlayer.Exchange.Tests;
 /// </summary>
 public sealed partial class ExchangeLoopRecoveryTests
 {
+    private sealed class UnserializableEnvelope
+    {
+        public string Type => throw new ArgumentException("This envelope cannot be serialized.");
+    }
+
     [Fact]
     public async Task S12_4_FailedLocalizedCommandsReadDoesNotPoisonCacheAndRetriesNextOpen()
     {
@@ -65,10 +70,15 @@ public sealed partial class ExchangeLoopRecoveryTests
                 }
                 else if (type == ExchangeCommandFrames.RequestType)
                 {
-                    var req = ExchangeCommandFrames.ReadRequest(frame.RootElement)!;
+                    // Item GC: the server forwards the controller's frame unchanged and adds fromDeviceId.
+                    // ReadRequest reads that second hop; what arrives here is the first, addressed by toDeviceId.
+                    var forwarded = JsonNode.Parse(frame.RootElement.GetRawText())!;
+                    Assert.Equal("phone", (string?)forwarded["toDeviceId"]);
+                    forwarded["fromDeviceId"] = account.DeviceId;
+                    var req = ExchangeCommandFrames.ReadRequest(JsonSerializer.SerializeToElement(forwarded))!;
                     var opened = ExchangeSealedBoxes.Open(
                         req.Box, ExchangeSealedContext.Command(req.RequestId), "phone", phone, self.PublicPoint);
-                    var parsed = RemoteCommandRequest.TryParse(opened.Payload!, req.RequestId, out _)!;
+                    var parsed = RemoteCommandRequest.TryParse(opened.Payload!, req.RequestId, out var refusal)!;
                     var lang = parsed.Args.TryGetProperty("lang", out var langEl) ? langEl.GetString() : null;
                     if (lang is not null)
                     {
@@ -247,14 +257,20 @@ public sealed partial class ExchangeLoopRecoveryTests
         {
             await Until(() => server.Connections == 1 && service.StatusKey == "ExchangeOnline");
 
-            // A lone surrogate throws ArgumentException in Utf8JsonWriter on the read/write loop.
-            var result = await service.ChangePasswordAsync(
-                "old-pass".ToCharArray(),
-                "\uD800".ToCharArray(),
-                CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(15));
+            // Two posts in the loop's queue: a password change the server never answers, and behind it an envelope
+            // whose serialization throws on the loop's own write. Bad text cannot inject this fault - the JSON
+            // writer puts U+FFFD for a lone surrogate and throws nothing.
+            var change = service.ChangePasswordAsync("old-pass".ToCharArray(), "new-pass".ToCharArray(),
+                CancellationToken.None);
+            var posted = await service.PostControlEnvelopeAsync(new UnserializableEnvelope(), CancellationToken.None)
+                .WaitAsync(TimeSpan.FromSeconds(15));
+            var result = await change.WaitAsync(TimeSpan.FromSeconds(15));
 
+            Assert.False(posted);
             Assert.False(result.Changed);
-            Assert.Contains(diagnostics, line => line.Contains("EXCHANGE LOOP FAULT type=ArgumentException", StringComparison.Ordinal));
+            // The posts are answered from inside the session, before the loop's own catch has logged the fault.
+            await Until(() => diagnostics.Any(line =>
+                line.Contains("EXCHANGE LOOP FAULT type=ArgumentException", StringComparison.Ordinal)));
             await Until(() => server.Connections >= 2 && service.StatusKey == "ExchangeOnline");
         }
         finally

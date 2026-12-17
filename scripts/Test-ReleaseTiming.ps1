@@ -11,6 +11,7 @@
     Exit codes (CHECK-VERDICT):
       0  PASS
       1  FAIL
+      2  COULD NOT VERIFY (setup: a script under test or the scratch folder is missing)
 #>
 [CmdletBinding()]
 param()
@@ -31,8 +32,17 @@ function Assert-True([bool] $Condition, [string] $Message) {
 }
 
 try {
+    foreach ($required in @($helperPath, $cliPath, $gatePath)) {
+        if (-not (Test-Path -LiteralPath $required -PathType Leaf)) { throw "missing file: $required" }
+    }
     [void][IO.Directory]::CreateDirectory($scratch)
+}
+catch {
+    Write-Host "release-timing-test: COULD NOT VERIFY ($($_.Exception.Message -replace '\s+', ' '))"
+    exit 2
+}
 
+try {
     # Case 1: AST parse of both scripts
     foreach ($scriptFile in @($helperPath, $cliPath)) {
         $tokens = $null
@@ -123,20 +133,19 @@ if (`$LASTEXITCODE -ne 0) { exit 15 }
     foreach ($paramName in @('Version', 'Step', 'Kind', 'StartedUtc', 'FinishedUtc', 'DurationSeconds', 'Outcome', 'Root')) {
         Assert-True ($cmd.Parameters.ContainsKey($paramName)) "Write-ReleaseStepTiming missing parameter '$paramName' expected by Invoke-ReleaseGate.ps1"
     }
-    Assert-True (Test-Path -LiteralPath $gatePath -PathType Leaf) 'Invoke-ReleaseGate.ps1 should exist'
     $gateContent = Get-Content -LiteralPath $gatePath -Raw
     Assert-True ($gateContent -match 'ReleaseTiming\.ps1') 'Invoke-ReleaseGate.ps1 should reference ReleaseTiming.ps1'
     $cases++
 
     $clock.Stop()
     $elapsed = '{0:N2}' -f $clock.Elapsed.TotalSeconds
-    Write-Host "release-timing-test: PASS ($cases cases, $elapsed s)"
+    Write-Host "release-timing-test: PASS (run=$cases skipped=0, seconds=$elapsed)"
     exit 0
 }
 catch {
     $clock.Stop()
     $elapsed = '{0:N2}' -f $clock.Elapsed.TotalSeconds
-    Write-Host "release-timing-test: FAIL ($($_.Exception.Message); $elapsed s)"
+    Write-Host "release-timing-test: FAIL (run=$($cases + 1) skipped=0, failed=1, seconds=$elapsed; $($_.Exception.Message -replace '\s+', ' '))"
     exit 1
 }
 finally {

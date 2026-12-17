@@ -1532,6 +1532,7 @@
     <sys:String x:Key="LibraryBackupErrorStoreUnreadable">STREAMS Player 无法读取本地媒体库文件之一，操作已停止以保护您的数据。请重启应用后重试。</sys:String>
     <sys:String x:Key="LibraryBackupErrorWriteFailed">无法保存恢复后的媒体库。现有媒体库保持不变。</sys:String>
     <sys:String x:Key="LibraryBackupRecoveryFailedBody">之前的媒体库恢复未能在启动时完成。为保护您的数据，在下一次成功启动前将禁止修改媒体库。</sys:String>
+    <sys:String x:Key="LibraryBackupRestorePending">媒体库更改尚未生效。STREAMS Player 将在下次启动时完成该更改，在此之前不再保存任何内容。请退出应用后重新启动。</sys:String>
     <!-- STRWIN-0401 video picture controls, live stats overlay, and video/broadcast sleep timer -->
     <sys:String x:Key="PlayerAspectRatio">画面比例</sys:String>
     <sys:String x:Key="PlayerAspectDefault">默认</sys:String>

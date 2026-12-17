@@ -106,7 +106,7 @@ public partial class MainWindow
                     }
                 }
 
-                credentials = new BroadcastCredentialsSession(pair, ResolveBroadcastCredentialsForRetry, ForgetBroadcastPassword);
+                credentials = new BroadcastCredentialsSession(pair, ResolveBroadcastCredentialsForRetry, TryForgetBroadcastPassword);
             }
 
             var entry = OpenIncomingWindow(channel, credentials, openedByLink);

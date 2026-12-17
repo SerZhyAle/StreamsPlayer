@@ -66,6 +66,48 @@ Version REPLACE_VERSION
 - REPLACE_USER_VISIBLE_CHANGE
 ```
 
+### Prepared for 26.1217.1751
+
+The package with the TV guide window, the radio tray controls, the video picture controls and the sleep timer, library
+backup and restore, and the fixes of the release audit of 2026-12-17. The three blocks below are the files
+`publishing/msix/listing/release-notes/26.1217.1751.*.txt`.
+
+```text
+Version 26.1217.1751
+
+- TV guide in its own window: programme data from several schedule sources, matched to your channels.
+- Radio in the notification area: minimise the player and stop, resume or switch from the tray menu.
+- Video: aspect ratio, deinterlacing and other picture controls, stream statistics and a sleep timer.
+- Back up your library to one file and restore it on another computer, with a preview before anything changes.
+- Playlists keep more channel attributes, and a channel can carry its own User-Agent and Referer.
+- External control: one table shows which commands each of your devices may run.
+- A video window no longer flashes white when it opens, and a command line start is handed to the running player.
+```
+
+```text
+Версия 26.1217.1751
+
+- Телепрограмма в отдельном окне: данные из нескольких источников расписания, сопоставленные с вашими каналами.
+- Радио в области уведомлений: сверните плеер и останавливайте, возобновляйте и переключайте станции из меню значка.
+- Видео: соотношение сторон, деинтерлейсинг и другие настройки картинки, статистика потока и таймер сна.
+- Резервная копия библиотеки в один файл и восстановление на другом компьютере, с предпросмотром до любых изменений.
+- Плейлисты сохраняют больше атрибутов каналов, а у канала могут быть свои User-Agent и Referer.
+- Внешнее управление: одна таблица показывает, какие команды разрешены каждому вашему устройству.
+- Окно видео больше не мигает белым при открытии, а запуск из командной строки передаётся уже работающему плееру.
+```
+
+```text
+Версія 26.1217.1751
+
+- Телепрограма в окремому вікні: дані з кількох джерел розкладу, зіставлені з вашими каналами.
+- Радіо в області сповіщень: згорніть плеєр і зупиняйте, відновлюйте та перемикайте станції з меню значка.
+- Відео: співвідношення сторін, деінтерлейсинг та інші налаштування зображення, статистика потоку й таймер сну.
+- Резервна копія бібліотеки в один файл і відновлення на іншому комп'ютері, з переглядом до будь-яких змін.
+- Плейлисти зберігають більше атрибутів каналів, а канал може мати власні User-Agent і Referer.
+- Зовнішнє керування: одна таблиця показує, які команди дозволені кожному вашому пристрою.
+- Вікно відео більше не блимає білим під час відкриття, а запуск із командного рядка передається вже запущеному плеєру.
+```
+
 ### Prepared for 26.1213.0121
 
 The package that rebuilds Settings and the smaller windows on the shared interface kit, adds the first-run choices and the

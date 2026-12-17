@@ -122,7 +122,7 @@ public partial class MainWindow
         await RevealChannelAsync(channel.Id);
         if (playAfterImport)
         {
-            await PlayChannelAsync(channel, rememberSelection: false);
+            await PlayOrShowAsync(channel);
         }
 
         return channel;
@@ -233,13 +233,8 @@ public partial class MainWindow
             sentence += Environment.NewLine + channel.ResourceAccessNote;
         }
 
-        if (quiet)
-        {
-            SetStatus("BroadcastNoLongerAvailable", StreamTitleFormatter.Display(channel.Title));
-            return;
-        }
-
-        if (IsCompact)
+        // STRWIN-0398: a modal owned by a hidden catalog - in the panel or the tray - would interrupt other work.
+        if (quiet || IsCatalogHidden)
         {
             SetStatus("BroadcastNoLongerAvailable", StreamTitleFormatter.Display(channel.Title));
             return;

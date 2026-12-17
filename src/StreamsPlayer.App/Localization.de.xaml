@@ -1532,6 +1532,7 @@ Stattdessen die mitgelieferte Kopie der Kanalliste verwenden? Sie funktioniert o
     <sys:String x:Key="LibraryBackupErrorStoreUnreadable">STREAMS Player konnte eine lokale Bibliotheksdatei nicht lesen, daher wurde der Vorgang zum Schutz Ihrer Daten gestoppt. Starten Sie die App neu und versuchen Sie es erneut.</sys:String>
     <sys:String x:Key="LibraryBackupErrorWriteFailed">Die wiederhergestellte Bibliothek konnte nicht gespeichert werden. Ihre bestehende Bibliothek blieb unverändert.</sys:String>
     <sys:String x:Key="LibraryBackupRecoveryFailedBody">Eine frühere Bibliothekswiederherstellung konnte beim Start nicht abgeschlossen werden. Zum Schutz Ihrer Daten sind Bibliotheksänderungen bis zum nächsten erfolgreichen Start gesperrt.</sys:String>
+    <sys:String x:Key="LibraryBackupRestorePending">Die Änderung an Ihrer Bibliothek ist noch nicht wirksam. STREAMS Player schließt sie beim nächsten Start ab und speichert bis dahin nichts mehr. Beenden Sie die App und starten Sie sie erneut.</sys:String>
     <!-- STRWIN-0401 video picture controls, live stats overlay, and video/broadcast sleep timer -->
     <sys:String x:Key="PlayerAspectRatio">Seitenverhältnis</sys:String>
     <sys:String x:Key="PlayerAspectDefault">Standard</sys:String>

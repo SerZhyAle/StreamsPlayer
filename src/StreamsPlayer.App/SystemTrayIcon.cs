@@ -155,16 +155,7 @@ internal sealed class SystemTrayIcon : IDisposable
         var hwnd = Interlocked.Exchange(ref _hwnd, IntPtr.Zero);
         if (Interlocked.Exchange(ref _added, 0) != 0 && hwnd != IntPtr.Zero)
         {
-            var data = new NotifyIconData
-            {
-                cbSize = (uint)Marshal.SizeOf<NotifyIconData>(),
-                hWnd = hwnd,
-                uID = TrayIconId,
-                szTip = string.Empty,
-                szInfo = string.Empty,
-                szInfoTitle = string.Empty
-            };
-            Shell_NotifyIcon(NimDelete, ref data);
+            DeleteIcon(hwnd);
         }
 
         var icon = Interlocked.Exchange(ref _iconHandle, IntPtr.Zero);
@@ -179,6 +170,21 @@ internal sealed class SystemTrayIcon : IDisposable
             source.RemoveHook(WndProc);
             source.Dispose();
         }
+    }
+
+    // An icon is named by its window and identifier alone; Windows ignores the removal of one that is not there.
+    private static void DeleteIcon(IntPtr hwnd)
+    {
+        var data = new NotifyIconData
+        {
+            cbSize = (uint)Marshal.SizeOf<NotifyIconData>(),
+            hWnd = hwnd,
+            uID = TrayIconId,
+            szTip = string.Empty,
+            szInfo = string.Empty,
+            szInfoTitle = string.Empty
+        };
+        Shell_NotifyIcon(NimDelete, ref data);
     }
 
     private NotifyIconData CreateData(uint flags, string tooltip) =>
@@ -206,6 +212,9 @@ internal sealed class SystemTrayIcon : IDisposable
         if (_taskbarCreatedMessage != 0 && message == _taskbarCreatedMessage)
         {
             handled = true;
+            // STRWIN-0417 (S10-2): this also arrives on a primary-display DPI change, with the icon still there,
+            // and adding it a second time fails. Removed first, so the add succeeds in both cases.
+            DeleteIcon(_hwnd);
             Volatile.Write(ref _added, 0);
             _logEvent?.Invoke("TRAY ICON RECREATE", ["reason=taskbar_created"]);
             TryShow(_lastTooltip);

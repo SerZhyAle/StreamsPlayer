@@ -1532,6 +1532,7 @@
     <sys:String x:Key="LibraryBackupErrorStoreUnreadable">STREAMS Player তার একটি স্থানীয় লাইব্রেরি ফাইল পড়তে পারেনি, তাই আপনার ডেটা রক্ষায় কাজটি বন্ধ করা হয়েছে। অ্যাপটি পুনরায় চালু করে আবার চেষ্টা করুন।</sys:String>
     <sys:String x:Key="LibraryBackupErrorWriteFailed">পুনরুদ্ধার করা লাইব্রেরি সংরক্ষণ করা যায়নি। আপনার বিদ্যমান লাইব্রেরি অপরিবর্তিত রয়েছে।</sys:String>
     <sys:String x:Key="LibraryBackupRecoveryFailedBody">আগের একটি লাইব্রেরি পুনরুদ্ধার শুরুতে সম্পূর্ণ হতে পারেনি। ডেটা সুরক্ষার জন্য পরবর্তী সফল শুরু না হওয়া পর্যন্ত লাইব্রেরি পরিবর্তন বন্ধ রাখা হয়েছে।</sys:String>
+    <sys:String x:Key="LibraryBackupRestorePending">আপনার লাইব্রেরির পরিবর্তনটি এখনও কার্যকর হয়নি। STREAMS Player পরের বার চালু হওয়ার সময় এটি সম্পূর্ণ করবে এবং ততক্ষণ আর কিছু সংরক্ষণ করবে না। অ্যাপ থেকে বেরিয়ে আবার চালু করুন।</sys:String>
     <!-- STRWIN-0401 video picture controls, live stats overlay, and video/broadcast sleep timer -->
     <sys:String x:Key="PlayerAspectRatio">আসপেক্ট রেশিও</sys:String>
     <sys:String x:Key="PlayerAspectDefault">ডিফল্ট</sys:String>

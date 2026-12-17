@@ -58,15 +58,24 @@ $addrEdit = Find-StageElement -Id 'library.tv-address' -Type Edit -Root $setting
 if ($null -eq $addrEdit) {
     return @{ status = 'FAIL'; details = '#library.tv-address edit not found'; checks = @($checks); shots = @($shots); error = 'missing #library.tv-address' }
 }
-Set-StageEditValue -Element $addrEdit -Value $Context.guideUrl -CommitWithTab
+# The row is a multi-line box: Tab may be taken as text, so the commit is a real focus move to the download
+# button (a UIA Invoke does not move focus, so a LostFocus binding would never push the value).
+Set-StageEditValue -Element $addrEdit -Value $Context.guideUrl
 $checks.Add("set TV schedule URL=$($Context.guideUrl)")
+$readBack = ''
+$vpRead = $null
+if ($addrEdit.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$vpRead)) { $readBack = $vpRead.Current.Value }
+$checks.Add("address box reads back: $readBack")
 
 $beforeGuide = Get-GuideSuccessCount -LogPath $Context.serverLogPath
 $dlBtn = Find-StageElement -Id 'library.tv-download.run' -Root $settingsWin -TimeoutSec 6
 if ($null -eq $dlBtn) {
     return @{ status = 'FAIL'; details = '#library.tv-download.run button not found'; checks = @($checks); shots = @($shots); error = 'missing #library.tv-download.run' }
 }
+try { $dlBtn.SetFocus() } catch { }
+Start-Sleep -Milliseconds 400
 Invoke-StageElement -Element $dlBtn -SettleMs 1200
+$shots.Add((Save-StageScreenshot -ShotsDirectory $Context.shotsDir -Name '06a-tv-after-click'))
 
 # Confirm the explicit download prompt (Yes / Да / OK / Download).
 [void](Dismiss-StageDialog -ButtonNamePattern '^(Yes|Да|OK|ОК|Download|Загрузить)$' -TimeoutSec 5)

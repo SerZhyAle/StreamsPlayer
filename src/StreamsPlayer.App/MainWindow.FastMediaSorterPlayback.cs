@@ -143,7 +143,7 @@ public partial class MainWindow
             // S12-10: only a password refusal forgets it - an unsupported endpoint says nothing about the password.
             if (IncomingBroadcastFailure.IsPasswordRefusal(reason))
             {
-                ForgetBroadcastPassword(channel.Id);
+                TryForgetBroadcastPassword(channel.Id);
                 _playingBroadcastCredentials = null;
             }
 

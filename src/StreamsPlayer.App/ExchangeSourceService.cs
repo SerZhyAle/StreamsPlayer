@@ -176,9 +176,10 @@ internal sealed partial class ExchangeSourceService
         {
             EnrollmentOutcomeKey = null;
             EnsureStorage();
-            await StopLoopAsync().ConfigureAwait(false);
+            // S11-2: saved before the loop stops, so a failed save leaves the running loop as it was.
             var updated = Account with { Enabled = enabled && Account.Token is not null };
             _store.Save(updated);
+            await StopLoopAsync().ConfigureAwait(false);
             Account = updated;
             if (updated.Enabled)
             {
@@ -228,11 +229,12 @@ internal sealed partial class ExchangeSourceService
             }
 
             EnrollmentOutcomeKey = null;
-            await StopLoopAsync().ConfigureAwait(false);
             // The key kept with the old pin belongs to the server the user is replacing: it is dropped, so a leaf
             // with that key is not accepted any more, and the next connection records the new leaf's key.
+            // S11-2: saved before the loop stops, so a failed save leaves the running loop as it was.
             var updated = Account with { Pin = fingerprint, PinKey = null };
             _store.Save(updated);
+            await StopLoopAsync().ConfigureAwait(false);
             Account = updated;
             ClearPendingCertificate();
             if (updated.Enabled)
@@ -284,7 +286,7 @@ internal sealed partial class ExchangeSourceService
         }
     }
 
-    private void PublishDirectory()
+    private void PublishDirectory(bool answersList = false)
     {
         if (!HoldsDirectory)
         {
@@ -294,6 +296,13 @@ internal sealed partial class ExchangeSourceService
         ObserveDirectoryKeys(_directory.Snapshot);
         OpenDirectoryBoxes(_directory.Snapshot);
         Directory = ExchangeDirectoryState.HideOwnDevice(_directory.Snapshot, Account.DeviceId);
+        // Fresh only once this list's snapshot is the published one: keys are saved and boxes opened above, and a
+        // reader that saw the flag meanwhile would take the previous snapshot, or none, for the current one.
+        if (answersList)
+        {
+            _directoryFresh = true;
+        }
+
         DirectoryChanged?.Invoke();
     }
 

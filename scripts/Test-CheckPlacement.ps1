@@ -46,10 +46,18 @@ try {
         $lineNo++
         try { $record = $line | ConvertFrom-Json -ErrorAction Stop }
         catch { $failures.Add("record $lineNo is one JSON object | actual: $($_.Exception.Message)"); continue }
-        foreach ($field in 'file', 'class', 'runner', 'decided', 'ticket', 'state', 'reason') {
-            $value = $record.PSObject.Properties[$field]
-            Check ($null -ne $value -and -not [string]::IsNullOrWhiteSpace([string] $value.Value)) "record $lineNo carries $field" 'the field is missing or empty'
+        $complete = $null -ne $record
+        if (-not $complete) { $failures.Add("record $lineNo is one JSON object | actual: null") }
+        else {
+            foreach ($field in 'file', 'class', 'runner', 'decided', 'ticket', 'state', 'reason') {
+                $value = $record.PSObject.Properties[$field]
+                $present = $null -ne $value -and -not [string]::IsNullOrWhiteSpace([string] $value.Value)
+                Check $present "record $lineNo carries $field" 'the field is missing or empty'
+                if (-not $present) { $complete = $false }
+            }
         }
+        # An incomplete record is already a finding; reading a missing field would throw under strict mode.
+        if (-not $complete) { continue }
         Check ($record.file -match '\.ps1$') "record $lineNo is keyed by a PowerShell file" "$($record.file)"
         Check ($record.state -ceq 'judged') "record $($record.file) is judged, not seeded (rule 7: a placeholder needs a named open owner)" "$($record.state)"
         Check ($record.class -in 'per-change', 'agent-closure', 'build', 'release', 'hand-run') "record $($record.file) uses a rule 8 class" "$($record.class)"
@@ -110,14 +118,21 @@ try {
 
     # A verdict line emitted anywhere under scripts/, tools/ or publishing/msix/ needs a record. The subject may hold spaces
     # ("Smoke verdict for 26.1117.1838 (commit ab12cd34): PASS, .."), so the subject is any prefix before the colon.
+    # The verdict words are matched case-sensitively: prose in a failure message ("ReleaseNotes: pass -ReleaseNotesVersion")
+    # is not a verdict line (STRWIN-0433).
+    $verdictLine = '[A-Za-z][A-Za-z0-9 ._-]{0,60}:\s*(PASS WITH ADVISORIES|COULD NOT VERIFY|NOT APPLICABLE|PASS|FAIL)\b'
     $verdictScriptCount = 0
     foreach ($file in (Get-ChildItem -LiteralPath (Join-Path $root 'scripts'), (Join-Path $root 'tools'), (Join-Path $root 'publishing/msix') -Recurse -Filter '*.ps1' -File)) {
         $relative = [System.IO.Path]::GetRelativePath($root, $file.FullName) -replace '\\', '/'
         $text = [System.IO.File]::ReadAllText($file.FullName)
-        if ($text -notmatch '[A-Za-z][A-Za-z0-9 ._-]{0,60}:\s*(PASS WITH ADVISORIES|COULD NOT VERIFY|NOT APPLICABLE|PASS|FAIL)\b') { continue }
+        if ($text -cnotmatch $verdictLine) { continue }
         $verdictScriptCount++
         Check ($byFile.ContainsKey($relative)) 'a verdict-line script carries a record' "$relative"
     }
+
+    # Fixture (STRWIN-0433): the scan's own pattern, judged on one prose line and one closed verdict line.
+    Check ('ReleaseNotes: pass -ReleaseNotesVersion, or all three of -NotesEn' -cnotmatch $verdictLine) 'a lowercase prose line does not trigger the verdict scan' 'the prose line matched'
+    Check ('placement-registry: PASS (run=1 skipped=0)' -cmatch $verdictLine) 'a closed uppercase verdict line triggers the verdict scan' 'the verdict line did not match'
 
     # --- verdict -----------------------------------------------------------------------------------------------------
     $counts = @(foreach ($class in 'per-change', 'agent-closure', 'build', 'release', 'hand-run') {
@@ -134,6 +149,12 @@ try {
 }
 catch {
     # A prerequisite nothing above anticipated (a runner file moved, ..): nothing past it was judged.
+    # A finding already made outranks what could not be judged (CHECK-VERDICT 2.14).
+    if ($failures.Count) {
+        foreach ($failure in $failures) { Write-Host "FAIL: $failure" }
+        Write-Host "placement-registry: FAIL ($($failures.Count) finding(s); stopped early: $($_.Exception.Message -replace '\s+', ' '))"
+        exit 1
+    }
     Write-Host "placement-registry: COULD NOT VERIFY ($($_.Exception.Message -replace '\s+', ' '))"
     exit 2
 }

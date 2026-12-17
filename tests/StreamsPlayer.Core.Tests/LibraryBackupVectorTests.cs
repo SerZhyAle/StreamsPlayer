@@ -369,6 +369,8 @@ public sealed class LibraryBackupVectorTests
             "LibraryBackupReader.cs",
             "LibraryBackupWriter.cs",
             "LibraryBackupRestorer.cs",
+            "LibraryBackupRestorer.WorkingLibrary.cs",
+            "LibraryBackupRowIndex.cs",
             "LibraryRestoreCommitter.cs"
         })
         {
@@ -381,9 +383,14 @@ public sealed class LibraryBackupVectorTests
 
         // Rule 16: MainWindow.LibraryBackup.cs never logs addresses, titles, collection names, or file paths.
         var appFile = Assert.Single(AppSourceFile.LoadAll("MainWindow.LibraryBackup.cs"));
-        foreach (var call in appFile.Invocations("_log.Event").Concat(appFile.Invocations("_log.Error")))
+        var calls = appFile.Invocations("_log.Event").Concat(appFile.Invocations("_log.Error")).ToArray();
+        Assert.NotEmpty(calls);
+        foreach (var call in calls)
         {
-            var callText = appFile.Text.Substring(call.Offset, Math.Min(320, appFile.Text.Length - call.Offset));
+            // The call's own arguments, all of them: a fixed window of characters ran into the statements after
+            // a short call (the save dialog's FileName) and stopped short of the end of a long one.
+            var last = call.Arguments[^1];
+            var callText = appFile.Text[call.Offset..(last.Start + last.Length)];
             var withoutTypeName = callText.Replace("GetType().Name", string.Empty, StringComparison.Ordinal);
             Assert.DoesNotContain(".Url", withoutTypeName, StringComparison.Ordinal);
             Assert.DoesNotContain(".Title", withoutTypeName, StringComparison.Ordinal);

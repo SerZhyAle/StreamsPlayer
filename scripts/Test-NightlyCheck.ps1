@@ -50,8 +50,8 @@ try {
 
     # --- Shared minimal git repository fixture ---
     $gitSrc = Join-Path $work 'git-src'
-    New-Item -ItemType Directory -Path (Join-Path $gitSrc 'dev'), (Join-Path $gitSrc 'tools/audit'), (Join-Path $gitSrc 'scripts') -Force | Out-Null
-    Set-Content -LiteralPath (Join-Path $gitSrc '.gitignore') -Value @('/dev/', '/tools/audit/*.ps1', 'dirty-uncommitted.txt')
+    New-Item -ItemType Directory -Path (Join-Path $gitSrc 'dev'), (Join-Path $gitSrc 'docs/agent'), (Join-Path $gitSrc 'tools/audit'), (Join-Path $gitSrc 'scripts') -Force | Out-Null
+    Set-Content -LiteralPath (Join-Path $gitSrc '.gitignore') -Value @('/dev/', '/docs/agent/', '/tools/audit/*.ps1', 'dirty-uncommitted.txt')
     Set-Content -LiteralPath (Join-Path $gitSrc 'committed.txt') -Value 'committed-content'
     Set-Content -LiteralPath (Join-Path $gitSrc 'scripts/Invoke-NightlyCheck.ps1') -Value '# stub placeholder'
     & git -C $gitSrc init --quiet
@@ -66,6 +66,7 @@ try {
     Set-Content -LiteralPath (Join-Path $gitSrc 'dirty-uncommitted.txt') -Value 'must-not-appear-in-clone'
     Set-Content -LiteralPath (Join-Path $gitSrc 'dev/DOCUMENT_REGISTRY.jsonl') -Value '{"path":"README.md"}'
     Set-Content -LiteralPath (Join-Path $gitSrc 'tools/audit/stub-audit.ps1') -Value '# local audit script'
+    Set-Content -LiteralPath (Join-Path $gitSrc 'docs/agent/CODE_AUDIT.md') -Value '# local agent guide'
 
     # --- Stub scripts ---
     $stubsDir = Join-Path $work 'stubs'
@@ -80,6 +81,8 @@ Write-Output ("HAS_COMMITTED=" + (Test-Path -LiteralPath (Join-Path `$cwd 'commi
 Write-Output ("HAS_DIRTY=" + (Test-Path -LiteralPath (Join-Path `$cwd 'dirty-uncommitted.txt')))
 Write-Output ("HAS_REGISTRY=" + (Test-Path -LiteralPath (Join-Path `$cwd 'dev/DOCUMENT_REGISTRY.jsonl')))
 Write-Output ("HAS_AUDIT=" + (Test-Path -LiteralPath (Join-Path `$cwd 'tools/audit/stub-audit.ps1')))
+Write-Output ("HAS_AGENT=" + (Test-Path -LiteralPath (Join-Path `$cwd 'docs/agent/CODE_AUDIT.md')))
+Write-Output ("TRACKED=" + (@(git ls-files --cached --others --exclude-standard 2>`$null) -join ','))
 Write-Output "check: PASS (`$Configuration, 2 checks, 0 skipped)"
 exit 0
 "@
@@ -149,7 +152,7 @@ exit 0
     $j1 = Start-CaseJob -ArgumentList @($invokeScript, $gitSrc, $c1Out, $c1Ws, $passCloneRunner) -ScriptBlock {
         param($Script, $Src, $OutDir, $WsDir, $Runner)
         $global:LASTEXITCODE = 0
-        $txt = (& $Script -Root $Src -OutputRoot $OutDir -WorkspaceRoot $WsDir -IsolationMode git-clone -RunnerScriptPath $Runner -Stamp '20261216-033000' *>&1 | Out-String)
+        $txt = (& $Script -Root $Src -OutputRoot $OutDir -WorkspaceRoot $WsDir -IsolationMode git-clone -RunnerScriptPath $Runner -NoFileTicket -Stamp '20261216-033000' *>&1 | Out-String)
         @{ Exit = $LASTEXITCODE; Text = $txt }
     }
 
@@ -273,6 +276,39 @@ exit 0
         return $out
     }
 
+    # --- Case 8: an error while filing the ticket keeps the judged FAIL ---
+    $c8Dir = New-CaseRepoCopy 'c8-repo'
+    $c8Stub = New-SpecDraftStub $c8Dir 'STRWIN-9996'
+    $c8Out = Join-Path $c8Dir 'temp/nightly'
+    # A folder where the draft text file belongs makes the write throw.
+    New-Item -ItemType Directory -Path (Join-Path $c8Out '20261216-033500/ticket-draft.txt') -Force | Out-Null
+    $j8 = Start-CaseJob -ArgumentList @($invokeScript, $c8Dir, $c8Out, (Join-Path $work 'c8-ws'), $failTestsRunner, $c8Stub.Stub) -ScriptBlock {
+        param($Script, $Src, $OutDir, $WsDir, $Runner, $DraftStub)
+        $global:LASTEXITCODE = 0
+        $txt = (& $Script -Root $Src -OutputRoot $OutDir -WorkspaceRoot $WsDir -IsolationMode working-copy -RunnerScriptPath $Runner -SpecDraftPath $DraftStub -Stamp '20261216-033500' *>&1 | Out-String)
+        @{ Exit = $LASTEXITCODE; Text = $txt }
+    }
+
+    # --- Case 9: a setup failure replaces the previous night's latest.json ---
+    $c9Out = Join-Path $work 'c9-out'
+    New-Item -ItemType Directory -Path $c9Out -Force | Out-Null
+    Set-Content -LiteralPath (Join-Path $c9Out 'latest.json') -Value '{"verdict":"PASS"}'
+    $j9 = Start-CaseJob -ArgumentList @($invokeScript, $gitSrc, $c9Out, (Join-Path $work 'c9-ws'), (Join-Path $stubsDir 'no-such-runner.ps1')) -ScriptBlock {
+        param($Script, $Src, $OutDir, $WsDir, $Runner)
+        $global:LASTEXITCODE = 0
+        $txt = (& $Script -Root $Src -OutputRoot $OutDir -WorkspaceRoot $WsDir -RunnerScriptPath $Runner -NoFileTicket -Stamp '20261216-033600' *>&1 | Out-String)
+        @{ Exit = $LASTEXITCODE; Text = $txt }
+    }
+
+    # --- Case 10: working-copy isolation answers git ls-files ---
+    $c10Out = Join-Path $work 'c10-out'
+    $j10 = Start-CaseJob -ArgumentList @($invokeScript, $gitSrc, $c10Out, (Join-Path $work 'c10-ws'), $passCloneRunner) -ScriptBlock {
+        param($Script, $Src, $OutDir, $WsDir, $Runner)
+        $global:LASTEXITCODE = 0
+        $txt = (& $Script -Root $Src -OutputRoot $OutDir -WorkspaceRoot $WsDir -IsolationMode working-copy -RunnerScriptPath $Runner -NoFileTicket -Stamp '20261216-033700' *>&1 | Out-String)
+        @{ Exit = $LASTEXITCODE; Text = $txt }
+    }
+
     # --- Assertions ---
     $r1 = Wait-CaseJob $j1
     Check ($r1.Exit -eq 0) "pass git-clone exits 0 (actual: $($r1.Exit))"
@@ -282,6 +318,7 @@ exit 0
     Check ($c1Log -match 'HAS_DIRTY=False') 'clone excludes dirty uncommitted file'
     Check ($c1Log -match 'HAS_REGISTRY=True') 'clone stages local-only DOCUMENT_REGISTRY.jsonl'
     Check ($c1Log -match 'HAS_AUDIT=True') 'clone stages local-only tools/audit/*.ps1'
+    Check ($c1Log -match 'HAS_AGENT=True') 'clone stages local-only docs/agent/'
     Check ($c1Log -notmatch ([regex]::Escape("CWD=$gitSrc"))) 'runner executes outside shared source checkout'
     Check (Test-Path -LiteralPath (Join-Path $c1Out '20261216-033000/verdict.json')) 'dated verdict.json written'
     Check (Test-Path -LiteralPath (Join-Path $c1Out 'latest.json')) 'latest.json written'
@@ -342,20 +379,40 @@ exit 0
     Check ($schCalls[1] -match '/Query\|/TN\|StreamsPlayer-NightlyCheck\|/FO\|LIST') 'Status call queries task'
     Check ($schCalls[2] -match '/Delete\|/TN\|StreamsPlayer-NightlyCheck\|/F') 'Unregister call deletes task'
 
+    $r8 = Wait-CaseJob $j8
+    Check ($r8.Exit -eq 1) "filing-error case exits 1 (actual: $($r8.Exit))"
+    $c8Latest = Get-Content -LiteralPath (Join-Path $c8Out 'latest.json') -Raw | ConvertFrom-Json
+    Check ($c8Latest.verdict -eq 'FAIL' -and $c8Latest.ticketAction -eq 'file-failed-error') "filing error keeps FAIL in latest.json (actual: $($c8Latest.verdict), $($c8Latest.ticketAction))"
+
+    $r9 = Wait-CaseJob $j9
+    Check ($r9.Exit -eq 2) "setup-failure case exits 2 (actual: $($r9.Exit))"
+    $c9Latest = Get-Content -LiteralPath (Join-Path $c9Out 'latest.json') -Raw | ConvertFrom-Json
+    Check ($c9Latest.verdict -eq 'COULD NOT VERIFY') "setup failure replaces latest.json (actual: $($c9Latest.verdict))"
+
+    $r10 = Wait-CaseJob $j10
+    Check ($r10.Exit -eq 0) "working-copy git case exits 0 (actual: $($r10.Exit))"
+    $c10Log = [IO.File]::ReadAllText((Join-Path $c10Out '20261216-033700/run.log'))
+    Check ($c10Log -match 'TRACKED=.*committed\.txt' -and $c10Log -notmatch 'TRACKED=.*dirty-uncommitted') 'working copy answers git ls-files with the ignore rules'
+
     # --- Billable-wall static boundary check ---
-    $invokeSrc = [IO.File]::ReadAllText($invokeScript)
+    $invokeSrc = [IO.File]::ReadAllText($invokeScript) + [IO.File]::ReadAllText((Join-Path $root 'scripts/NightlyTicket.ps1'))
     $registerSrc = [IO.File]::ReadAllText($registerScript)
     Check ($invokeSrc -notmatch '\b(git\s+tag|git\s+push|gh\s+release)\b' -and $registerSrc -notmatch '\b(git\s+tag|git\s+push|gh\s+release)\b') 'nightly scripts stay on build side of billable wall'
     Check ($invokeSrc -notmatch '(?i)-Deploy(?!:\$false)') 'Invoke-NightlyCheck never invokes -Deploy'
 
     if ($failures.Count -gt 0) {
-        Write-Host "nightly-check-test: FAIL ($($failures.Count) of $($passed + $failures.Count) checks failed)"
+        Write-Host "nightly-check-test: FAIL (run=$($passed + $failures.Count) skipped=0, failed=$($failures.Count))"
         exit 1
     }
-    Write-Host "nightly-check-test: PASS ($passed checks)"
+    Write-Host "nightly-check-test: PASS (run=$passed skipped=0)"
     exit 0
 }
 catch {
+    # A check already failed outranks what could not be judged (CHECK-VERDICT 2.14).
+    if ($failures.Count -gt 0) {
+        Write-Host "nightly-check-test: FAIL (run=$($passed + $failures.Count) skipped=0, failed=$($failures.Count); stopped early: $($_.Exception.Message -replace '\s+', ' '))"
+        exit 1
+    }
     Write-Host "nightly-check-test: COULD NOT VERIFY ($($_.Exception.Message -replace '\s+', ' '))"
     exit 2
 }

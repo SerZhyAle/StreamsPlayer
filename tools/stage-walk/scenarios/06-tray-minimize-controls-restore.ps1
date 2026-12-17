@@ -74,6 +74,13 @@ if ($null -eq $mainWin) {
     return @{ status = 'FAIL'; details = 'main window not found'; checks = @($checks); shots = @($shots); error = 'missing main window' }
 }
 
+$searchBox = Find-StageElement -Id 'SearchBox' -Root $mainWin -TimeoutSec 4
+if ($null -ne $searchBox) {
+    # Narrow the list to the radio row so it is on screen whatever the previous scenario left in the filter.
+    Set-StageEditValue -Element $searchBox -Value 'Stand Radio'
+    Start-Sleep -Milliseconds 1500
+}
+
 $beforeRadio = Get-RadioHits -LogPath $Context.serverLogPath
 $playRadio = Find-StageRowButton -MainWindow $mainWin -ChannelName 'Stand Radio' -ButtonNamePattern '^(Play stream|Воспроизвести поток)$' -TimeoutSec 8
 if ($null -eq $playRadio) {

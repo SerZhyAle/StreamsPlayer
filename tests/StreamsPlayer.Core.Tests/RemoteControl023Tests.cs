@@ -169,7 +169,7 @@ public sealed class RemoteControl023Tests
         return RemoteControlPanelModel.FormatDeviceState(
             info,
             key => values[key],
-            (key, args) => LocalizedFormat.Apply(values[key], culture, args),
+            (key, args) => LocalizedFormat.Apply(culture, values[key], args),
             culture);
     }
 }

@@ -634,7 +634,7 @@ Tastaturlayout-Korrektur für Windows
 Portfolio
 
 @@type-storage-cli
-Speicher-Kommandozeilenwerkzeug für Windows
+Zwei-Fenster-Dateimanager und CLI für Windows
 
 @@type-survival-puzzle
 Rundenbasiertes Überlebensrätsel
@@ -644,6 +644,9 @@ Tray-Starter für Windows
 
 @@type-web-sorter
 Medien-Sortierer im Browser
+
+@@type-windows-network-manager
+Verwaltung für Geräte im lokalen Netzwerk unter Windows
 
 @@type-windows-sorter
 Medien- und Dateimanager für Windows

@@ -412,10 +412,20 @@ public static class AppPlaybackCommands
 
     private static Violation Bad(string message) => new(AppCommandReason.BadArgument, message);
 
+    /// <summary>
+    /// Whether the verb acts on what plays, so that the start-up resume could replace or undo it: such a command waits
+    /// for that step, every other one runs as soon as the catalog is loaded.
+    /// </summary>
+    public static bool WaitsForStartupResume(string verb) => verb is PlayVerb or StopVerb or PauseVerb or ResumeVerb
+        or StatusVerb or VolumeVerb or ToggleVerb or NextVerb or PreviousVerb or OpenFileVerb
+        or AppRecordCommands.StartVerb or AppRecordCommands.StopVerb or AppWindowCommands.FullScreenVerb;
+
     /// <summary>A relative path taken from the caller's working folder, as rule 7 asks; a path that cannot be combined is kept as given.</summary>
     internal static string ResolvePath(string path, string? workingDirectory)
     {
-        if (string.IsNullOrWhiteSpace(workingDirectory) || Path.IsPathRooted(path) || !Path.IsPathRooted(workingDirectory))
+        // Fully qualified, not merely rooted: "\dir\x" and "C:x" still take a drive or folder from the current process.
+        if (string.IsNullOrWhiteSpace(workingDirectory) || Path.IsPathFullyQualified(path) ||
+            !Path.IsPathFullyQualified(workingDirectory))
         {
             return path;
         }

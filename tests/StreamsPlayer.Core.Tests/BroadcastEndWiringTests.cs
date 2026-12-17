@@ -43,8 +43,9 @@ public sealed class BroadcastEndWiringTests
 
         Assert.Contains("new CancellationTokenSource(EndWriteTimeout)", teardown, StringComparison.Ordinal);
         Assert.Contains("PostControlEnvelopeAsync(", teardown, StringComparison.Ordinal);
-        // The post itself returns false at once when no session is up; the guard is the broadcast having been announced.
-        Assert.Contains("if (state.ExchangeStarted)", teardown, StringComparison.Ordinal);
+        // The post itself returns false at once when no session is up; the guard is the broadcast having been announced,
+        // or its start posted and not yet confirmed.
+        Assert.Contains("if (state.ExchangeStarted || state.StartPosted)", teardown, StringComparison.Ordinal);
     }
 
     [Fact]

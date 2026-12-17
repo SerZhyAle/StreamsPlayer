@@ -255,6 +255,9 @@ if ($SelfSign) {
         if (Test-Path -LiteralPath $pfx) {
             Remove-Item -LiteralPath $pfx -Force -ErrorAction SilentlyContinue
         }
+        # STRWIN-0441: the exported .cer is all a later install needs; a private key left in the store on every run
+        # piles up signing keys behind the machine-wide trust the maintainer gives that .cer.
+        Remove-Item -LiteralPath (Join-Path 'Cert:\CurrentUser\My' $cert.Thumbprint) -DeleteKey -ErrorAction SilentlyContinue
     }
 }
 

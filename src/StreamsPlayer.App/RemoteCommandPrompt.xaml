@@ -13,8 +13,11 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <TextBlock x:Name="QuestionText" TextWrapping="Wrap" Margin="0,0,0,8"
-                   AutomationProperties.AutomationId="prompt-title" />
+        <!-- STRWIN-0444 (S06-8): a long argument scrolls here, so the countdown and the answer buttons stay on screen. -->
+        <ScrollViewer MaxHeight="240" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <TextBlock x:Name="QuestionText" TextWrapping="Wrap" Margin="0,0,0,8"
+                       AutomationProperties.AutomationId="prompt-title" />
+        </ScrollViewer>
         <!-- STRWIN-0342: a terminal command, whole, read left to right in every interface language. -->
         <TextBox x:Name="TerminalBox" Grid.Row="1" Style="{DynamicResource Dialog.HandOverValue}"
                  IsReadOnly="True" FlowDirection="LeftToRight" TextWrapping="Wrap"

@@ -14,6 +14,9 @@ internal static class StreamShortcutService
 
     private static readonly Lazy<bool> IsPackaged = new(DetectPackageIdentity);
 
+    /// <summary>Whether this process runs with an MSIX package identity.</summary>
+    internal static bool IsPackagedProcess => IsPackaged.Value;
+
     /// <summary>SP-0184: the line copied to the clipboard - written for PowerShell, the shell a Windows 11 terminal opens in.</summary>
     public static string BuildLaunchCommand(StreamChannel channel) =>
         StreamLaunchArguments.ForPowerShell(LaunchExecutablePath, channel);

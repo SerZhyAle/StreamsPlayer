@@ -114,12 +114,18 @@ try {
         exit 2
     }
 
-    $selectedScenarios = if ($Scenario.Count -gt 0) {
-        @($allScenarios | Where-Object { ($Scenario -contains $_.id) -or ($Scenario -contains $_.feature) })
+    # @() around the whole if: a bare if-expression unrolls a 0/1-item array and loses .Count under StrictMode.
+    # A filter token matches the full id, the feature, or the numeric id prefix (06 -> 06-tray-..).
+    $selectedScenarios = @(if ($Scenario.Count -gt 0) {
+        $tokens = @($Scenario | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
+        $allScenarios | Where-Object {
+            $s = $_
+            @($tokens | Where-Object { ($_ -eq $s.id) -or ($_ -eq $s.feature) -or ($s.id -like "$_-*") }).Count -gt 0
+        }
     }
     else {
         $allScenarios
-    }
+    })
     if ($selectedScenarios.Count -eq 0) {
         Write-Host "stage-walk: COULD NOT VERIFY (no scenarios matched filter: $($Scenario -join ', '))"
         exit 2
@@ -329,6 +335,7 @@ try {
     exit 0
 }
 catch {
+    Write-Host ("stage-walk: at {0}" -f ($_.InvocationInfo.PositionMessage -replace '\s+', ' '))
     Write-Host ("stage-walk: COULD NOT VERIFY ({0})" -f ($_.Exception.Message -replace '\s+', ' '))
     exit 2
 }

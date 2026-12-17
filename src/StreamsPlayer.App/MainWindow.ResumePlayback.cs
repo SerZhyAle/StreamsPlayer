@@ -40,6 +40,7 @@ public partial class MainWindow
         _broadcastsWindow?.Close();
         _broadcastWindow?.Close();
         _externalControlWindow?.Close();
+        _tvGuideWindow?.Close();
         // SP-0080: the compact panel is a top-level window of this application's making, so it goes the
         // same way, while the catalog is still open.
         CloseCompactPanel();

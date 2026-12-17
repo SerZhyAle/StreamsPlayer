@@ -634,7 +634,7 @@ Windows 键盘布局修正工具
 作品集
 
 @@type-storage-cli
-Windows 存储命令行工具
+Windows 双面板文件管理器和 CLI
 
 @@type-survival-puzzle
 回合制生存解谜游戏
@@ -644,6 +644,9 @@ Windows 托盘启动器
 
 @@type-web-sorter
 浏览器媒体整理工具
+
+@@type-windows-network-manager
+Windows 局域网设备管理器
 
 @@type-windows-sorter
 Windows 媒体与文件管理器

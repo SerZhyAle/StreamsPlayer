@@ -37,6 +37,14 @@ public partial class BroadcastAudioWindow
             onCancel: () => CancelSleepTimer(announce: true),
             closeMenu: () => menu.IsOpen = false);
         SleepTimerButton.ContextMenu = menu;
+        // STRWIN-0445 (S04-5): the menu lives only while open, or a right click reopens it stale.
+        menu.Closed += (_, _) =>
+        {
+            if (ReferenceEquals(SleepTimerButton.ContextMenu, menu))
+            {
+                SleepTimerButton.ContextMenu = null;
+            }
+        };
         menu.IsOpen = true;
     }
 

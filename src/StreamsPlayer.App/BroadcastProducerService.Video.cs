@@ -159,7 +159,8 @@ internal sealed partial class BroadcastProducerService
             await StopCoreAsync(source).ConfigureAwait(false);
             return FailStart(source, state.FailureKey ?? "ExchangeUnavailable");
         }
-        await SaveChosenAsync(source, true).ConfigureAwait(false);
+        // R3-1: a start whose capture failed during the announce is not a choice, as in the audio path.
+        if (state.CaptureFailure is null) await SaveChosenAsync(source, true).ConfigureAwait(false);
         await PublishDriveAsync().ConfigureAwait(false);
         Changed?.Invoke();
         return true;

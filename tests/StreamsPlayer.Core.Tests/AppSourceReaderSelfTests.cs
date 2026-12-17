@@ -40,6 +40,18 @@ public sealed class AppSourceReaderSelfTests
     }
 
     [Fact]
+    public void AnExpressionBodiedMemberWithALambdaEndsAtItsOwnSemicolon()
+    {
+        var file = Parse("""    void M() => Run(async () => { await First(); Second(new[] { 1 }); }); void Next() { }""");
+        var arrow = file.Masked.IndexOf("=>", StringComparison.Ordinal);
+
+        var body = file.Masked[arrow..file.ExpressionEnd(arrow)];
+
+        Assert.Contains("Second(", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("Next", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ACallWithNoArgumentsHasNone() =>
         Assert.Empty(Assert.Single(Calls("""    void M() { SetStatus(); }""")).Arguments);
 

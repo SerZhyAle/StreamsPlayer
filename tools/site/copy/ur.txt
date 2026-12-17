@@ -634,7 +634,7 @@ Windows کی بورڈ لے آؤٹ درست کرنے والا
 پورٹ فولیو
 
 @@type-storage-cli
-Windows اسٹوریج کمانڈ لائن ٹول
+Windows کے لیے دو پینل فائل مینیجر اور CLI
 
 @@type-survival-puzzle
 باری پر مبنی بقا کا معمہ
@@ -644,6 +644,9 @@ Windows ٹرے لانچر
 
 @@type-web-sorter
 براؤزر میڈیا سارٹر
+
+@@type-windows-network-manager
+Windows مقامی نیٹ ورک ڈیوائس مینیجر
 
 @@type-windows-sorter
 Windows میڈیا اور فائل مینیجر

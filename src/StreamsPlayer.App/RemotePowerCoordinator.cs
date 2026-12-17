@@ -30,7 +30,7 @@ internal sealed class RemotePowerCoordinator
     private readonly Func<Window?> _mainWindow;
     private readonly CurrentLog? _log;
     private readonly object _gate = new();
-    private PowerWait? _pending;
+    private RemotePowerWait? _pending;
 
     internal RemotePowerCoordinator(Func<Window?> mainWindow, CurrentLog? log)
     {
@@ -39,33 +39,41 @@ internal sealed class RemotePowerCoordinator
     }
 
     /// <summary>Rule 12: whether a power delay or countdown stands now - the one state out-of-band
-    /// <c>device power-cancel</c> is admitted against.</summary>
+    /// <c>device power-cancel</c> is admitted against. A countdown that has ended stands no more.</summary>
     internal bool PowerWaitStands
     {
         get
         {
             lock (_gate)
             {
-                return _pending is not null;
+                return _pending is { Committed: false };
             }
         }
     }
 
     /// <summary>
     /// Cancels the pending power wait. True when one stood and the pending action stops (the request it belongs to
-    /// answers <c>refused</c>, exit 16, <c>power-cancelled</c>); false when nothing stands.
+    /// answers <c>refused</c>, exit 16, <c>power-cancelled</c>); false when nothing stands, a countdown that has ended
+    /// included.
     /// </summary>
     internal bool CancelPending()
     {
         lock (_gate)
         {
-            if (_pending is not { } wait)
-            {
-                return false;
-            }
+            return _pending?.TryCancel() == true;
+        }
+    }
 
-            wait.Cancel();
-            return true;
+    /// <summary>
+    /// Rule 22: the Windows session is ending. A restart or shutdown already asked of Windows is answered
+    /// <c>accepted</c> at once, because the exit follows. True when that answer is owed to another device, so the
+    /// caller lets it leave before it closes anything.
+    /// </summary>
+    internal bool NoteSessionEnding()
+    {
+        lock (_gate)
+        {
+            return _pending is { } wait && wait.NoteSessionEnd(ended: true) && wait.FromAnotherDevice;
         }
     }
 
@@ -78,7 +86,7 @@ internal sealed class RemotePowerCoordinator
         string requestId, string verb, string action, string? controllerName, int delaySeconds,
         Func<bool> stillPermitted, CancellationToken cancellationToken)
     {
-        var wait = new PowerWait();
+        var wait = new RemotePowerWait(fromAnotherDevice: controllerName is not null);
         lock (_gate)
         {
             if (_pending is not null)
@@ -102,10 +110,14 @@ internal sealed class RemotePowerCoordinator
                     AppCommandMessages.PowerNotShown(action));
             }
 
-            if (!await CountdownAsync(wait, effectiveWait, controller, action, cancellationToken).ConfigureAwait(false))
+            if (!await CountdownAsync(wait, effectiveWait, controller, action, cancellationToken).ConfigureAwait(false)
+                || !wait.TryCommit())
             {
                 return RemoteCommandAnswer.PowerCancelled(requestId);
             }
+
+            // Rule 12: from here nothing stops the action, so the toast and its Cancel button go.
+            AppToast.HidePower();
 
             if (!stillPermitted())
             {
@@ -123,7 +135,7 @@ internal sealed class RemotePowerCoordinator
                     : PowerFailed(requestId, action),
                 AppDeviceCommands.SleepVerb or AppDeviceCommands.HibernateVerb => await SuspendAsync(
                     requestId, verb == AppDeviceCommands.HibernateVerb, action, cancellationToken).ConfigureAwait(false),
-                _ => await ShutdownAsync(requestId, verb == AppDeviceCommands.RestartVerb, action,
+                _ => await ShutdownAsync(wait, requestId, verb == AppDeviceCommands.RestartVerb, action,
                     cancellationToken).ConfigureAwait(false)
             };
         }
@@ -138,21 +150,21 @@ internal sealed class RemotePowerCoordinator
         }
     }
 
-    private static bool ShowCountdown(PowerWait wait, int remaining, string controller, string action) =>
+    private static bool ShowCountdown(RemotePowerWait wait, int remaining, string controller, string action) =>
         AppToast.ShowPowerCountdown(
             LocalizationService.Format("RemotePowerTitle", controller, action),
             LocalizationService.Format("RemotePowerCountdown", remaining),
-            wait.Cancel);
+            () => wait.TryCancel());
 
     /// <summary>
     /// The wait itself, its first countdown already on the screen. False when it was cancelled (the toast button, an
     /// out-of-band cancel, or a person present at the device); true when the full <paramref name="effectiveWait"/>
     /// passed with no cancel.
     /// </summary>
-    private async Task<bool> CountdownAsync(PowerWait wait, int effectiveWait, string controller, string action,
+    private async Task<bool> CountdownAsync(RemotePowerWait wait, int effectiveWait, string controller, string action,
         CancellationToken cancellationToken)
     {
-        var inputSession = AppDeviceInterop.PowerInputGuard.StartSession(AppDeviceInterop.LastInputTime());
+        var inputSession = AppDeviceInterop.StartPowerInputSession();
         for (var remaining = effectiveWait; remaining > 0 && !wait.Cancelled; remaining--)
         {
             await Task.Delay(PollInterval, cancellationToken).ConfigureAwait(false);
@@ -163,7 +175,7 @@ internal sealed class RemotePowerCoordinator
 
             // Any genuine input of a person present at the device stops the action (rule 22); synthetic media keys
             // sent by device media-control are excluded via PowerInputGuard (STRWIN-0382 S05-18).
-            if (inputSession.HasGenuineInput(AppDeviceInterop.LastInputTime()))
+            if (AppDeviceInterop.HasGenuinePowerInput(inputSession))
             {
                 return false;
             }
@@ -202,14 +214,16 @@ internal sealed class RemotePowerCoordinator
     }
 
     /// <summary>
-    /// Rule 22: submit non-forced, then observe up to 15 seconds - <c>WM_ENDSESSION</c> with <c>wParam = TRUE</c>
-    /// flushes a best-effort <c>accepted</c> before exit (never <c>done</c>); a veto (<c>FALSE</c>) or silence while
-    /// this process is still alive answers <c>failed</c> and leaves every application running.
+    /// Rule 22: submit non-forced, then observe up to 15 seconds - the session ending (<see cref="NoteSessionEnding"/>,
+    /// which is what this program is told first, or <c>WM_ENDSESSION</c> with <c>wParam = TRUE</c>) flushes a
+    /// best-effort <c>accepted</c> before exit (never <c>done</c>); a veto (<c>FALSE</c>) or silence while this process
+    /// is still alive answers <c>failed</c> and leaves every application running.
     /// </summary>
-    private async Task<AppCommandResponse> ShutdownAsync(string requestId, bool restart, string action,
-        CancellationToken cancellationToken)
+    private async Task<AppCommandResponse> ShutdownAsync(RemotePowerWait wait, string requestId, bool restart,
+        string action, CancellationToken cancellationToken)
     {
-        var session = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        // Listening starts before the request, so neither Windows' message nor the session-ending call goes unheard.
+        var sessionEnd = wait.SessionEnd();
         HwndSource? source = null;
         HwndSourceHook? hook = null;
         var window = _mainWindow();
@@ -229,7 +243,7 @@ internal sealed class RemotePowerCoordinator
                         {
                             if (message == WmEndSession && hwnd == handle)
                             {
-                                session.TrySetResult(word != IntPtr.Zero);
+                                wait.NoteSessionEnd(word != IntPtr.Zero);
                                 handled = false;
                             }
 
@@ -245,7 +259,7 @@ internal sealed class RemotePowerCoordinator
                 return PowerFailed(requestId, action);
             }
 
-            var observed = await session.Task.WaitAsync(VetoObservation, cancellationToken).ConfigureAwait(false);
+            var observed = await sessionEnd.WaitAsync(VetoObservation, cancellationToken).ConfigureAwait(false);
             // A vetoed shutdown (a later application said no): nothing ended, and the honest answer is failed.
             return observed
                 ? AppCommandResponse.Done(requestId, AppCommandMessages.PowerAccepted(action))
@@ -274,14 +288,4 @@ internal sealed class RemotePowerCoordinator
     private static AppCommandResponse PowerFailed(string requestId, string action) =>
         AppCommandResponse.Failed(requestId, AppCommandReason.Error, AppCommandExit.Failed,
             AppCommandMessages.PowerFailed(action));
-
-    /// <summary>The one standing power wait, and what cancelled it.</summary>
-    private sealed class PowerWait
-    {
-        private volatile bool _cancelled;
-
-        internal bool Cancelled => _cancelled;
-
-        internal void Cancel() => _cancelled = true;
-    }
 }

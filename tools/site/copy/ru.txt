@@ -643,7 +643,7 @@ Windows вас предупредила
 Портфолио
 
 @@type-storage-cli
-Консольная утилита для накопителей Windows
+Двухпанельный файловый менеджер и CLI для Windows
 
 @@type-survival-puzzle
 Пошаговая головоломка на выживание
@@ -653,6 +653,9 @@ Windows вас предупредила
 
 @@type-web-sorter
 Сортировщик медиа в браузере
+
+@@type-windows-network-manager
+Менеджер устройств локальной сети для Windows
 
 @@type-windows-sorter
 Менеджер медиа и файлов для Windows

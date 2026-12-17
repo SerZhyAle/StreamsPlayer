@@ -20,7 +20,7 @@ public sealed class RemoteControlControllerAuditTests
         var arrow = file.Masked.IndexOf("=>", match.Index, StringComparison.Ordinal);
         if (arrow >= 0 && (open < 0 || arrow < open))
         {
-            return file.Masked[arrow..file.Masked.IndexOf(';', arrow)];
+            return file.Masked[arrow..file.ExpressionEnd(arrow)];
         }
 
         var depth = 0;
@@ -70,12 +70,31 @@ public sealed class RemoteControlControllerAuditTests
         var empty = RemoteControlPanelModel.ResolveDeviceSelection([], "phone-1", phone);
         Assert.Equal(RemoteDeviceSelectionAction.None, empty.Action);
         Assert.Null(empty.Device);
+
+        // STRWIN-0417 (S21-2): the window keeps the vanished record offline, so later refreshes (an empty list included)
+        // still hold the chosen device and never move the panel to another one.
+        var kept = RemoteControlPanelModel.RetainChosenDevice(phone, "phone-1");
+        Assert.NotNull(kept);
+        Assert.False(kept.IsOnline);
+        var second = RemoteControlPanelModel.ResolveDeviceSelection([tablet], "phone-1", kept);
+        Assert.Equal(RemoteDeviceSelectionAction.KeepUnavailable, second.Action);
+        var afterEmpty = RemoteControlPanelModel.RetainChosenDevice(kept, "phone-1");
+        Assert.Equal(RemoteDeviceSelectionAction.KeepUnavailable,
+            RemoteControlPanelModel.ResolveDeviceSelection([tablet], "phone-1", afterEmpty).Action);
+        var back = RemoteControlPanelModel.ResolveDeviceSelection([phone, tablet], "phone-1", afterEmpty);
+        Assert.Equal("phone-1", back.Device?.DeviceId);
+        Assert.True(back.ShouldLoad);
+        Assert.Null(RemoteControlPanelModel.RetainChosenDevice(tablet, "phone-1"));
+
+        var window = Source("ExternalControlWindow.Controller.cs");
+        Assert.Contains("RetainChosenDevice(", Body(window, @"private void ShowSelectedDeviceUnavailable\("), StringComparison.Ordinal);
+        Assert.Contains("RetainChosenDevice(", Body(window, @"private void ClearSelectedDevicePanel\("), StringComparison.Ordinal);
     }
 
     [Fact]
     public void X1_8_CommandsManifestReturnsMatchRemoteViewTopLevelMembers()
     {
-        using var doc = JsonDocument.Parse(AppCommandManifest.EmbeddedBytes.Span);
+        using var doc = JsonDocument.Parse(AppCommandManifest.EmbeddedBytes);
         var commandsEntry = doc.RootElement.GetProperty("commands").EnumerateArray()
             .Single(item => item.GetProperty("name").GetString() == "commands");
         var documentedReturns = commandsEntry.GetProperty("returns").EnumerateArray()
@@ -160,7 +179,9 @@ public sealed class RemoteControlControllerAuditTests
         Assert.Contains("CancelLifetime()", stopAll, StringComparison.Ordinal);
         Assert.Contains("DrainBackgroundWorkAsync()", stopAll, StringComparison.Ordinal);
 
-        var dispose = Body(producer, @"public void Dispose\(");
-        Assert.Contains("CancelLifetime(", dispose, StringComparison.Ordinal);
+        // The file declares a second Dispose (BroadcastRunningSource's, above the producer), so the search
+        // starts inside the producer's own class.
+        var dispose = Body(producer, @"(?<=class BroadcastProducerService\b[\s\S]*)public void Dispose\(");
+        Assert.Contains("CancelLifetime(markDisposed: true)", dispose, StringComparison.Ordinal);
     }
 }

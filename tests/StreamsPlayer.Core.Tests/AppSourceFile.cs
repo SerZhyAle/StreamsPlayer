@@ -113,6 +113,31 @@ internal sealed record AppSourceFile(
     }
 
     /// <summary>
+    /// The <c>;</c> that ends the expression starting at <paramref name="start"/>: the first one outside every
+    /// bracket, so a statement inside a lambda does not end the expression-bodied member that holds it.
+    /// </summary>
+    internal int ExpressionEnd(int start)
+    {
+        var depth = 0;
+        for (var position = start; position < Masked.Length; position++)
+        {
+            switch (Masked[position])
+            {
+                case '(' or '[' or '{':
+                    depth++;
+                    break;
+                case ')' or ']' or '}':
+                    depth--;
+                    break;
+                case ';' when depth == 0:
+                    return position;
+            }
+        }
+
+        throw new InvalidOperationException($"{Name}: the expression starting at line {LineAt(start)} never ends.");
+    }
+
+    /// <summary>
     /// Every call to <paramref name="qualifiedName"/> in this file, with its top-level arguments.
     /// </summary>
     /// <remarks>

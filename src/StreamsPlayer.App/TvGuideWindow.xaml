@@ -9,7 +9,7 @@
         Height="560"
         MinWidth="560"
         MinHeight="400"
-        WindowStartupLocation="CenterOwner"
+        WindowStartupLocation="CenterScreen"
         Background="{DynamicResource WindowBackground}"
         PreviewKeyDown="Window_PreviewKeyDown">
     <!-- STRWIN-0400: searchable 36-hour TV guide window built from the user's downloaded local schedule. -->
@@ -95,6 +95,8 @@
                      HorizontalContentAlignment="Stretch"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      VirtualizingPanel.IsVirtualizing="True"
+                     ScrollViewer.CanContentScroll="True"
+                     VirtualizingPanel.ScrollUnit="Item"
                      SelectionChanged="ProgrammeList_SelectionChanged"
                      MouseDoubleClick="ProgrammeList_MouseDoubleClick"
                      AutomationProperties.Name="{DynamicResource TvGuideTitle}">

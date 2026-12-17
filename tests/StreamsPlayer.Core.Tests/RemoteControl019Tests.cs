@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using StreamsPlayer.Core;
 
 namespace StreamsPlayer.Core.Tests;
@@ -13,6 +14,24 @@ public sealed class RemoteControl019Tests
     private const string DeviceB = "device-b";
 
     private static readonly AppCommandManifest Manifest = AppCommandManifest.Embedded;
+
+    // AppCommandManifest.Parse requires every member of APP-COMMANDS rule 18. The fixtures spell only the ones a
+    // grant is judged by; the rest are filled here with values that decide nothing.
+    private static AppCommandManifest ParseFixture(string json)
+    {
+        var root = JsonNode.Parse(json)!;
+        foreach (var command in root["commands"]!.AsArray())
+        {
+            command!["synopsis"] = command["name"]!.GetValue<string>();
+            command["returns"] = new JsonArray();
+            command["exitCodes"] = new JsonArray();
+            command["examples"] = new JsonArray();
+            command["interactive"] = false;
+            command["since"] = "1.7";
+        }
+
+        return AppCommandManifest.Parse(Encoding.UTF8.GetBytes(root.ToJsonString()));
+    }
 
     [Fact]
     public async Task LegacyClassGrantsMigrateLosslesslyWithoutWideningAndCapConfirmDevice()
@@ -34,7 +53,7 @@ public sealed class RemoteControl019Tests
               ]
             }
             """;
-        var customManifest = AppCommandManifest.Parse(Encoding.UTF8.GetBytes(manifestJson));
+        var customManifest = ParseFixture(manifestJson);
 
         var legacyJson = """
             {
@@ -99,7 +118,7 @@ public sealed class RemoteControl019Tests
               ]
             }
             """;
-        var extended = AppCommandManifest.Parse(Encoding.UTF8.GetBytes(manifestJson));
+        var extended = ParseFixture(manifestJson);
 
         var allSafeGrant = new RemoteControllerGrant(DeviceA, "Phone", new Dictionary<string, string>())
         {

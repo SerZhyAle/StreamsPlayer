@@ -1271,6 +1271,9 @@
             <Style x:Key="UnhideGlyphButton" TargetType="Button" BasedOn="{StaticResource GlyphButton}">
                 <Setter Property="local:Glyph.Geometry" Value="{StaticResource Icon.action.unhide}" />
             </Style>
+            <Style x:Key="TvGuideGlyphButton" TargetType="Button" BasedOn="{StaticResource GlyphButton}">
+                <Setter Property="local:Glyph.Geometry" Value="{StaticResource Icon.content.time}" />
+            </Style>
             <Style x:Key="PlayerOverlayAudioTracksGlyphButton" TargetType="Button" BasedOn="{StaticResource PlayerOverlayGlyphButton}">
                 <Setter Property="local:Glyph.Geometry" Value="{StaticResource Icon.media.audio-track}" />
             </Style>

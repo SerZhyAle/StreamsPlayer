@@ -31,6 +31,20 @@ public static class AppCommandColdStartHandoff
     public static readonly TimeSpan DefaultConnectSlice = TimeSpan.FromMilliseconds(150);
 
     /// <summary>
+    /// Set in the environment of the instance a cold <c>play</c> starts. That instance is started bare, so this is what
+    /// tells it not to resume the recorded session beside, or over, the stream it is about to be asked for.
+    /// </summary>
+    public const string PlayStartVariable = "STREAMSPLAYER_STARTED_FOR_PLAY";
+
+    /// <summary>Whether this process was started for a cold <c>play</c>; the mark is cleared, so no child inherits it.</summary>
+    public static bool TakePlayStart()
+    {
+        var marked = Environment.GetEnvironmentVariable(PlayStartVariable) == "1";
+        Environment.SetEnvironmentVariable(PlayStartVariable, null);
+        return marked;
+    }
+
+    /// <summary>
     /// Probes whether any instance currently holds <paramref name="mutexName"/> without keeping the claim.
     /// </summary>
     public static SingleInstanceLockResult ProbeLock(string mutexName)
@@ -95,7 +109,7 @@ public static class AppCommandColdStartHandoff
         var slice = connectSlice ?? DefaultConnectSlice;
         var clock = Stopwatch.StartNew();
 
-        using var started = launchFirstInstance();
+        using var started = Launch(launchFirstInstance, request.Command == AppPlaybackCommands.PlayVerb);
         if (started is null)
         {
             return AppCommandResponse.Failed(request.RequestId, AppCommandReason.Error, AppCommandExit.Failed, AppCommandMessages.StartFailed);
@@ -106,7 +120,7 @@ public static class AppCommandColdStartHandoff
             var remaining = timeout - clock.Elapsed;
             if (remaining <= TimeSpan.Zero)
             {
-                return AppCommandResponse.Failed(request.RequestId, AppCommandReason.Timeout, AppCommandExit.NotProven, AppCommandMessages.Timeout);
+                return AppCommandResponse.Failed(request.RequestId, AppCommandReason.Timeout, AppCommandExit.NotProven, AppCommandMessages.NotResponding);
             }
 
             var connectTimeout = remaining < slice ? remaining : slice;
@@ -120,7 +134,7 @@ public static class AppCommandColdStartHandoff
             remaining = timeout - clock.Elapsed;
             if (remaining <= TimeSpan.Zero)
             {
-                return AppCommandResponse.Failed(request.RequestId, AppCommandReason.Timeout, AppCommandExit.NotProven, AppCommandMessages.Timeout);
+                return AppCommandResponse.Failed(request.RequestId, AppCommandReason.Timeout, AppCommandExit.NotProven, AppCommandMessages.NotResponding);
             }
 
             if (started.HasExited)
@@ -143,6 +157,20 @@ public static class AppCommandColdStartHandoff
             {
                 sleep(delay);
             }
+        }
+    }
+
+    // The child inherits this process's environment, so the mark stands only while it is being started.
+    private static IColdStartProcess? Launch(Func<IColdStartProcess?> launch, bool forPlay)
+    {
+        Environment.SetEnvironmentVariable(PlayStartVariable, forPlay ? "1" : null);
+        try
+        {
+            return launch();
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(PlayStartVariable, null);
         }
     }
 }

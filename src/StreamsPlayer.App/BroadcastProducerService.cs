@@ -34,6 +34,8 @@ internal sealed class BroadcastRunningSource : IDisposable
     public int LocalPort { get; set; }
     public string? DescriptorJson { get; set; }
     public bool ExchangeStarted { get; set; }
+    /// <summary>S04-4: `broadcast-start` reached the server this session, answered or not, so teardown owes `broadcast-end`.</summary>
+    public bool StartPosted { get; set; }
     public Channel<BroadcastMediaChunk>? UploadChunks { get; set; }
     public Task? UploadTask { get; set; }
     public bool UploadAccepted { get; set; }
@@ -235,6 +237,9 @@ internal sealed partial class BroadcastProducerService : IDisposable
             // is simply off again - a cancel is not a failure and leaves no sentence to read.
             Diagnose(source, "start-cancelled");
             if (holdsOperations) await StopCoreAsync(source, BroadcastStopCause.StartRollback).ConfigureAwait(false);
+            // The person's cancel is a stop and unmakes the choice, also while still queued behind another source (R3-2);
+            // a start the program ends itself (quit, shutdown) keeps it.
+            if (!cancel.IsCancellationRequested) await SaveChosenAsync(source, chosen: false).ConfigureAwait(false);
             SetVerdict(new(source, BroadcastProducerState.Stopped));
             return false;
         }
@@ -382,7 +387,6 @@ internal sealed partial class BroadcastProducerService : IDisposable
         }
         state.CaptureReady = true;
         Diagnose(source, "capture-opened");
-        await SaveChosenAsync(source, chosen: true).ConfigureAwait(false);
         Changed?.Invoke();
         await EstablishOnExchangeCoreAsync(state, cancel).ConfigureAwait(false);
         cancel.ThrowIfCancellationRequested();
@@ -391,6 +395,8 @@ internal sealed partial class BroadcastProducerService : IDisposable
             await StopCoreAsync(source, BroadcastStopCause.StartRollback).ConfigureAwait(false);
             return FailStart(source, state.FailureKey ?? "ExchangeUnavailable");
         }
+        // A first start that failed is not a choice: the source is chosen once it is live, as in the video path.
+        if (state.CaptureFailure is null) await SaveChosenAsync(source, chosen: true).ConfigureAwait(false);
         await PublishDriveAsync().ConfigureAwait(false);
         return true;
     }
@@ -421,7 +427,9 @@ internal sealed partial class BroadcastProducerService : IDisposable
             SetVerdict(new(source, BroadcastProducerState.Stopped));
         await TeardownAsync(state).ConfigureAwait(false);
         await PublishDriveAsync().ConfigureAwait(false);
-        await SaveChosenAsync(source, chosen: false).ConfigureAwait(false);
+        // Only the person's stop unmakes "start with the application"; a lost device, a rollback, a LAN toggle or the
+        // program quitting keeps the source chosen for the next start.
+        if (cause == BroadcastStopCause.Person) await SaveChosenAsync(source, chosen: false).ConfigureAwait(false);
         Changed?.Invoke();
     }
 
@@ -760,7 +768,7 @@ internal sealed partial class BroadcastProducerService : IDisposable
                 var descriptor = BroadcastDescriptorWriter.Write(plan);
                 state.Plan = plan;
                 state.DescriptorJson = descriptor;
-                state.AnnouncedMaxListeners = Settings.MaxListeners;
+                state.AnnouncedMaxListeners = ServerListenerCap(state);
                 if (SealRecordBox(state, sealing) is null)
                 {
                     state.RetryOnSchedule = false;
@@ -788,6 +796,7 @@ internal sealed partial class BroadcastProducerService : IDisposable
                     return;
                 }
 
+                state.StartPosted = true;
                 string? answer;
                 try
                 {
@@ -805,6 +814,7 @@ internal sealed partial class BroadcastProducerService : IDisposable
                 {
                     Diagnose(state.Source, "broadcast-start-refused", "code=" + (ExchangeSourceService.IsBroadcastRefusal(answer) ? answer : "unknown"));
                     // Item DT: transient server refusals keep the broadcast live on LAN and retry on the control stream's keepalive schedule.
+                    state.StartPosted = false;
                     state.RetryOnSchedule = answer is "capacity" or "limit-reached" or "unavailable";
                     ReportState(state, ExchangeProtocol.RefusalKey(answer));
                     return;
@@ -826,6 +836,12 @@ internal sealed partial class BroadcastProducerService : IDisposable
                         state.Sealing?.Sealer.Relay?.NewEpoch();
                         StartUpload(state);
                     }
+                }
+                // A LAN listener that came or went while the start waited for its answer was announced to nobody.
+                if (state.AnnouncedMaxListeners != ServerListenerCap(state))
+                {
+                    state.AnnouncedMaxListeners = ServerListenerCap(state);
+                    _ = PostLanListenerCountAsync(state);
                 }
             }
             finally
@@ -1155,6 +1171,7 @@ internal sealed partial class BroadcastProducerService : IDisposable
             {
                 if (state.ExchangeStarted) Diagnose(state.Source, "session-lost");
                 state.ExchangeStarted = false;
+                state.StartPosted = false;
                 state.Announcing = false;
                 state.RetryOnSchedule = false;
                 UpdateRouteVerdict(state);
@@ -1185,9 +1202,17 @@ internal sealed partial class BroadcastProducerService : IDisposable
             return;
         }
 
-        state.AnnouncedMaxListeners = Math.Max(0, Settings.MaxListeners - lanListeners);
+        state.AnnouncedMaxListeners = ServerListenerCap(state);
         _ = PostLanListenerCountAsync(state);
     }
+
+    /// <summary>
+    /// Item M: the cap the server is told for the relay and the tunnels - the person's cap less the LAN listeners this PC
+    /// serves. On the wire `maxListeners` 0 means no cap (`DEVICE-EXCHANGE` 7.4), so a cap the LAN listeners have filled is
+    /// announced as 1: one listener over, never an open broadcast. 0 stays 0 - the person set no cap.
+    /// </summary>
+    private int ServerListenerCap(BroadcastRunningSource state) =>
+        Settings.MaxListeners <= 0 ? 0 : Math.Max(1, Settings.MaxListeners - state.LastLanListeners);
 
     /// <summary>S5-4: the post owns its timeout source for as long as it is pending, so the 2 s limit can fire; the next count repeats a lost update.</summary>
     private async Task PostLanListenerCountAsync(BroadcastRunningSource state)
@@ -1203,7 +1228,7 @@ internal sealed partial class BroadcastProducerService : IDisposable
         // directory's removal and one that reads a stream's end meet the same broadcast. It is an order, not a request:
         // it has no answer, and with no control stream the write returns at once and holds nothing (a stop is never held
         // for the server). A write that does not land inside EndWriteTimeout is given up, never waited for.
-        if (state.ExchangeStarted)
+        if (state.ExchangeStarted || state.StartPosted)
         {
             await RunTeardownStepAsync(state.Source, "broadcast-end", async () =>
             {

@@ -41,6 +41,9 @@ public sealed record AppCommandAlias(string Spelling)
     /// <summary><see langword="false"/> when the spelling keeps the start it always made and returns no answer of rule 11.</summary>
     public bool Answers { get; init; } = true;
 
+    /// <summary>Item AB: the spelling keeps the prompts it shipped with; it is answerless and travels on the legacy route.</summary>
+    public bool Prompts { get; init; }
+
     /// <summary>The executable that takes the spelling when it is not the command's; empty otherwise.</summary>
     public string Exe { get; init; } = string.Empty;
 }
@@ -328,6 +331,7 @@ public sealed class AppCommandManifest
             Implies = implies,
             Legacy = OptionalBool(alias, "legacy"),
             Answers = !alias.TryGetProperty("answers", out var answers) || answers.ValueKind != JsonValueKind.False,
+            Prompts = OptionalBool(alias, "prompts"),
             Exe = alias.TryGetProperty("exe", out var aliasExe) && aliasExe.ValueKind == JsonValueKind.String ? aliasExe.GetString()! : string.Empty
         };
     }
