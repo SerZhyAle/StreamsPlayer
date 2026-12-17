@@ -247,9 +247,10 @@ public sealed class BroadcastLanServerTests
             }
         }
 
-        // Wait for the remaining live sessions to notice socket close and drop the count back to zero.
+        // Wait for the remaining live sessions to end and drop the count back to zero. No frame is published here, so a
+        // session ends only by the server's 5 s idle timeout, not by the socket close: the wait has to exceed it.
         var deadline = Stopwatch.StartNew();
-        while (Volatile.Read(ref currentCount) != 0 && deadline.Elapsed < TimeSpan.FromSeconds(5))
+        while (Volatile.Read(ref currentCount) != 0 && deadline.Elapsed < TimeSpan.FromSeconds(15))
         {
             await Task.Delay(20);
         }
