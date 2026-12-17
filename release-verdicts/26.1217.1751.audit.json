@@ -1,1108 +1,1225 @@
 {
   "gate": "code-audit",
   "result": "PASS",
-  "version": "26.1213.0121",
-  "commit": "255efd64ab66cc865d2b768a2a4c9c4b6d1b3045",
-  "when": "2026-12-13T01:59:51+01:00",
-  "auditor": "Claude (release audit STRWIN-0373, 20 slice readers and one manifest reader)",
+  "version": "26.1217.1751",
+  "commit": "b3fd0e56be7b07224fcf19cf0d30258ae3317a8a",
+  "when": "2026-12-17T19:28:46+01:00",
+  "auditor": "Claude (release audit STRWIN-0417: 21 slice readers, two re-reads of 5 and 6 groups)",
   "procedure": "docs/agent/CODE_AUDIT.md",
   "checks": {
     "check": "PASS"
   },
   "summary": {
-    "High": 7,
-    "Medium": 25,
-    "Low": 89
+    "High": 3,
+    "Medium": 48,
+    "Low": 83
   },
   "findings": [
     {
-      "id": "S01-1",
-      "file": "scripts/check.ps1",
-      "line": 125,
+      "id": "R1-1",
+      "file": "src/StreamsPlayer.App/MainWindow.xaml.cs",
+      "line": 1091,
       "severity": "Medium",
-      "summary": "`check.ps1` turns two missing local-only inputs into skips that the verdict counts as PASS. `docs-quality` is skipped when `check-docs.ps1` answers 2 and `DOCUMENT_REGISTRY.jsonl` is absent (lines 125-129); `audit-verdict-test` and `audit-tools-test` are skipped when `tools/audit/` holds no ..",
+      "summary": "Regression of the S12-2 fix: one play-intent counter covers video too, so a video broadcast still resolving or in the trust probe is silently dropped when the person opens another channel or stops or pauses the radio, although player windows are independent.",
       "disposition": "fixed",
-      "evidence": "expected: check.ps1 cannot answer PASS when a local-only gate did not run on the maintainer's machine | actual: outside a runner the missing registry or audit tools answer 2 (COULD NOT VERIFY); Test-CheckVerdictScripts.ps1 run=201 PASS covers both cases"
+      "evidence": "expected: opening another channel or stopping the radio does not drop a video broadcast still resolving | actual: only audio plays take a play intent; a video play is never superseded (MainWindow.xaml.cs PlayChannelAsync); Core tests 4576 PASS"
+    },
+    {
+      "id": "R1-2",
+      "file": "src/StreamsPlayer.App/MainWindow.CommandPlayback.cs",
+      "line": 367,
+      "severity": "Low",
+      "summary": "S12-2 gap: playback stop while a station is still resolving finds no audio session, answers 'stopped 0' without advancing _playIntent, and the station starts afterwards.",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0437"
+    },
+    {
+      "id": "R1-3",
+      "file": "src/StreamsPlayer.Core/TvScheduleMerger.cs",
+      "line": 187,
+      "severity": "Low",
+      "summary": "S20-1 edge: when the priority guide lists a name on two ids (X and X HD), a later guide's single channel of that name stays ambiguous and the catalog channel gets no schedule, contrary to the method's own summary.",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0437"
+    },
+    {
+      "id": "R2-1",
+      "file": "src/StreamsPlayer.App/PlayerWindow.xaml.cs",
+      "line": 1057,
+      "severity": "Low",
+      "summary": "A recovery abandoned by a sleep stop keeps _recoveryInFlight set until its wait ends, so an error or end of a leg resumed from the sleep notice in that time is dropped and the leg is judged by the open budget alone.",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0437"
+    },
+    {
+      "id": "R2-2",
+      "file": "src/StreamsPlayer.App/App.xaml.cs",
+      "line": 167,
+      "severity": "Low",
+      "summary": "Since the S07-2 fix a no-target start opens the pipe only after the resume, so a cold 'channel add' with resume on start-up and a slow resume exceeds its 10 s bound and is never sent.",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0437"
+    },
+    {
+      "id": "R3-1",
+      "file": "src/StreamsPlayer.App/BroadcastProducerService.Video.cs",
+      "line": 162,
+      "severity": "Low",
+      "summary": "Regression of the S04-1 fix: the video path saves the source as chosen with no CaptureFailure check and the CaptureLoss rollback no longer unchooses it, so a screen or camera start that failed during the announce starts by itself at the next launch.",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0437"
+    },
+    {
+      "id": "R3-2",
+      "file": "src/StreamsPlayer.App/BroadcastProducerService.cs",
+      "line": 237,
+      "severity": "Low",
+      "summary": "S04-1 incomplete: the person's cancel (window Cancel or broadcast stop) of a restart start still queued behind another source keeps the restart choice, so the source starts again at the next launch.",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0437"
+    },
+    {
+      "id": "R3-3",
+      "file": "src/StreamsPlayer.App/ExternalControlWindow.Controller.cs",
+      "line": 112,
+      "severity": "Low",
+      "summary": "Each window activation re-sends a failed commands read and each failure adds a line to the 20-line sent list, pushing out the person's own sent commands.",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0437"
+    },
+    {
+      "id": "R4-1",
+      "file": "src/StreamsPlayer.App/TvGuideWindow.xaml.cs",
+      "line": 167,
+      "severity": "Low",
+      "summary": "S10-1 fix gap: when all rows above the reader's place have finished, the anchor row is index 0 and `if (anchor > 0)` skips the scroll, so a kept numeric offset shows the list that many rows further down.",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0437"
+    },
+    {
+      "id": "R5-1",
+      "file": "src/StreamsPlayer.Core/StreamCatalogStore.cs",
+      "line": 205,
+      "severity": "Medium",
+      "summary": "Regression of the S13-6 fix: editing only the login or password in an own channel's address deletes its TV schedule pairing, which still matched because the guide ignores userinfo; the loss shows after restart.",
+      "disposition": "fixed",
+      "evidence": "expected: changing only the login or password of an own channel keeps its TV schedule pairing | actual: the pairing is rewritten to the new address when the guide identity is unchanged (StreamCatalogStore), covered by LibraryRestoreFindingTests.R5_1; Core tests 4576 PASS"
+    },
+    {
+      "id": "R5-2",
+      "file": "src/StreamsPlayer.App/MainWindow.TvSchedule.cs",
+      "line": 383,
+      "severity": "Low",
+      "summary": "Incomplete S13-6 fix: the pairing editor saves the unfiltered in-memory bindings, writing a deleted channel's address back; without a later catalog save in the session it stays and reaches backups.",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0437"
+    },
+    {
+      "id": "R5-3",
+      "file": "src/StreamsPlayer.App/MainWindow.LibraryBackup.cs",
+      "line": 315,
+      "severity": "Low",
+      "summary": "A Replace restore removes own channels but does not forget their stored broadcast passwords, unlike delete and purge.",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0437"
+    },
+    {
+      "id": "R5-4",
+      "file": "src/StreamsPlayer.App/Program.cs",
+      "line": 177,
+      "severity": "Low",
+      "summary": "When the running copy does not take the launch line, App retries with the raw arguments, so a relative .spres path is resolved against the running copy's folder and not found.",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0437"
+    },
+    {
+      "id": "S01-1",
+      "file": "scripts/ReleaseTiming.ps1",
+      "line": 112,
+      "severity": "Medium",
+      "summary": "Invoke-ReleaseGate.ps1:74 dot-sources the helper inside a function, so Write-ReleaseStepTiming later cannot find Get-ReleaseTimingPath; every gate timing record fails with a warning and nothing is written. Gate test case 6 uses a stub and misses it.",
+      "disposition": "fixed",
+      "evidence": "expected: the release gate records a duration for every automated step | actual: the gate dot-sources ReleaseTiming.ps1 at script scope, so the recorder still sees its sibling functions."
     },
     {
       "id": "S01-2",
-      "file": "scripts/test.ps1",
-      "line": 24,
+      "file": "scripts/New-ReleaseDossier.ps1",
+      "line": 230,
       "severity": "Low",
-      "summary": "The suite is whatever the solution lists whose csproj text contains `Microsoft.NET.Test.Sdk`, and the expected TRX count is taken from that same list (line 25)",
+      "summary": "A closed winget pull request or a failed Store submission status (certificationfailed, publishfailed, ..) is not counted as bad, so the run ends release-dossier: PASS.",
       "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "ticket": "STRWIN-0437"
     },
     {
       "id": "S01-3",
-      "file": "scripts/Test-UiKitConsumption.ps1",
-      "line": 91,
+      "file": "scripts/New-ReleaseDossier.ps1",
+      "line": 182,
       "severity": "Low",
-      "summary": "The nupkg checksum check runs only when the pinned version has a row in `$PinnedChecksums` (line 27, only `0.6.0`)",
+      "summary": "gh exit codes are not checked: a failed query is reported as TODO 'none found: submit the manifests' with exit 0.",
       "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "ticket": "STRWIN-0437"
     },
     {
       "id": "S01-4",
-      "file": "scripts/smoke-playback.ps1",
+      "file": "scripts/New-ReleaseDossier.ps1",
       "line": 167,
       "severity": "Low",
-      "summary": "`Invoke-PlaybackProbe` starts the player (line 167) and stops it only on the straight-line path (lines 230-235)",
+      "summary": "winget manifests are rendered with the working tree's script and templates while the script says they are rendered from the tag.",
       "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "ticket": "STRWIN-0437"
+    },
+    {
+      "id": "S01-5",
+      "file": "scripts/StoreSubmission.ps1",
+      "line": 51,
+      "severity": "Low",
+      "summary": "An empty What's new makes @(..)[0] throw under the caller's strict mode, so the listing is not reported STALE and the dossier shows an index error instead.",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0437"
+    },
+    {
+      "id": "S01-6",
+      "file": "scripts/Test-CheckPlacement.ps1",
+      "line": 53,
+      "severity": "Low",
+      "summary": "A registry record with a missing field throws under strict mode after being recorded; the catch answers COULD NOT VERIFY and drops the findings (CHECK-VERDICT 2.14).",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0437"
+    },
+    {
+      "id": "S01-7",
+      "file": "scripts/Test-NightlyCheck.ps1",
+      "line": 358,
+      "severity": "Low",
+      "summary": "The catch exits 2 even when checks already failed, downgrading FAIL to COULD NOT VERIFY (CHECK-VERDICT 2.14).",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0437"
+    },
+    {
+      "id": "S01-8",
+      "file": "scripts/Test-NightlyCheck.ps1",
+      "line": 152,
+      "severity": "Low",
+      "summary": "Fixture case 1 passes neither -NoFileTicket nor -SpecDraftPath, so a regression that fails it files a real streams-win ticket from the test.",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0437"
+    },
+    {
+      "id": "S01-9",
+      "file": "scripts/Test-NightlyCheck.ps1",
+      "line": 355,
+      "severity": "Low",
+      "summary": "New test runners (also Test-FileDoCli.ps1:271, Test-ReleaseTiming.ps1:133) print legacy count forms instead of run=N skipped=M; Test-ReleaseTiming.ps1 reports a setup failure as FAIL, never exit 2 (CHECK-VERDICT).",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0437"
     },
     {
       "id": "S02-1",
-      "file": "Directory.Build.props",
-      "line": 18,
-      "severity": "High",
-      "summary": "The StoreBuild `<PropertyGroup Condition=..>` added this week (STRWIN-0342) is a second `PropertyGroup`, so `([xml]$props).Project.PropertyGroup` became an array of two elements and `.Version` has to be enumerated across both",
-      "disposition": "fixed",
-      "evidence": "expected: the version is read from a Directory.Build.props with two PropertyGroups under strict mode | actual: every reader selects /Project/PropertyGroup/Version as a node; assert-release-version.ps1 PASS for 26.1213.0121"
+      "file": "publishing/installer/StreamsPlayer.iss",
+      "line": 145,
+      "severity": "Low",
+      "summary": "An all-users install writes the SIBLING-INVOCATION record only into the elevating account's HKCU; other accounts write Channel=copy at first start, and Uninstall leaves their record naming a deleted executable",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0437"
     },
     {
       "id": "S02-2",
-      "file": ".github/workflows/release.yml",
-      "line": 159,
-      "severity": "Medium",
-      "summary": "The documentation gate can never run in CI. `DOCUMENT_REGISTRY.jsonl` is gitignored (`.gitignore:77`; `git ls-files` lists none), so every `actions/checkout` lacks it; `scripts/check-docs.ps1:114` then calls `Exit-CannotVerify` (exit 2) and the step turns exactly that case into `Write-Warning` ..",
-      "disposition": "fixed",
-      "evidence": "expected: a candidate whose documentation gate did not run cannot be released | actual: the runner step stays a warning because the registry is maintainer-local, and the local check.ps1 that feeds checks.check answers 2 instead of PASS when the gate did not run"
+      "file": "publishing/msix/build-msix.ps1",
+      "line": 244,
+      "severity": "Low",
+      "summary": "Each -SelfSign run leaves a new code-signing certificate with its private key in Cert:\\CurrentUser\\My while the script asks the maintainer to trust its .cer machine-wide",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0437"
     },
     {
       "id": "S02-3",
-      "file": ".github/workflows/release.yml",
-      "line": 183,
+      "file": "publishing/winget/templates/SerZhyAle.StreamsPlayer.locale.en-US.yaml",
+      "line": 16,
       "severity": "Low",
-      "summary": "`Read the test-suite waiver` reads `release-verdicts/<version>.waiver.json` from the tagged tree and on a match skips the whole `Test` step with a warning annotation; the same file waives `smoke-playback` and `code-audit` in the two Assert scripts",
+      "summary": "The winget description (also ru-RU:15, uk-UA:15) says the app has no account and local state stays on the device, but it has an optional exchange account and an optional Google sign-in that writes to Drive",
       "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
-    },
-    {
-      "id": "S02-4",
-      "file": "msix/build-msix.ps1",
-      "line": 243,
-      "severity": "Low",
-      "summary": "`-SelfSign` exports `streamsplayer-test.pfx` (private key, fixed password `streamsplayer-msix-test`) into `msix/dist` and removes it only on the success path (line 251)",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
-    },
-    {
-      "id": "S02-5",
-      "file": "build.ps1",
-      "line": 271,
-      "severity": "Low",
-      "summary": "The new ledger call at the end of `build.ps1` (and `build-installer.ps1:156`) invokes `scripts/Invoke-ReleaseLedger.ps1`, which declares `#requires -Version 7.0`; `-BestEffort` cannot guard that, because the engine refuses the script before it runs",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
-    },
-    {
-      "id": "S02-6",
-      "file": "tools/build-installer.ps1",
-      "line": 156,
-      "severity": "Low",
-      "summary": "The local twin of the installer step records its build in the release ledger as `-Kind 'release'`, from any tree (dirty, no tag) and, by default, under the props stamp, which is the stamp of the last published release (26.1127.1125 today)",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
-    },
-    {
-      "id": "S02-7",
-      "file": "src/StreamsPlayer.App/StreamsPlayer.App.csproj",
-      "line": 33,
-      "severity": "Low",
-      "summary": "`Sza.UiKit 0.6.0` is resolved from two sources, nuget.org and the repo-local feed `packages\\uikit`, with no `packageSourceMapping`; the nupkg's bytes are pinned only by a fast test (`Test-UiKitConsumption.ps1:27`), not by restore",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
-    },
-    {
-      "id": "S02-8",
-      "file": "src/StreamsPlayer.App/StreamsPlayer.App.csproj",
-      "line": 107,
-      "severity": "Low",
-      "summary": "The candidate commit must carry files that are untracked today, or restore/build/publish of a clean checkout fails (loud, before any publish): `src/StreamsPlayer.App/app.manifest` (App.csproj:107), `nuget.config` and `packages/uikit/Sza.UiKit.0.6.0.nupkg` (App.csproj:33), the five ..",
-      "disposition": "fixed",
-      "evidence": "expected: a clean checkout of the release commit restores and builds | actual: the manifest, nuget.config and the kit package are committed with this release, and the full gate ran in a clean clone of it"
+      "ticket": "STRWIN-0437"
     },
     {
       "id": "S03-1",
-      "file": "scripts/Test-CheckPlacement.ps1",
-      "line": 68,
-      "severity": "Medium",
-      "summary": "The placement registry (`scripts/check-placement.jsonl`, tracked, 65 rows added since 05636c2) names 13 scripts that are untracked today and are not marked `localOnly`: `scripts/Test-UiKitConsumption.ps1`, `tools/site/Test-SiteUi.ps1` and all eleven of `tools/dynamic-audit/*.ps1` (their rows say ..",
-      "disposition": "fixed",
-      "evidence": "expected: every script the placement registry names is in the tagged tree | actual: tools/dynamic-audit, Test-UiKitConsumption.ps1 and Test-SiteUi.ps1 are committed with this release"
+      "file": "scripts/release.ps1",
+      "line": 57,
+      "severity": "Low",
+      "summary": "The printed release checklist has the operator write and commit the audit verdict, whose checks.check records a PASS of scripts/check.ps1, before anything has run check.ps1 on the candidate; the list first runs it inside Invoke-ReleaseGate.ps1 afterwards, so the committed verdict asserts a PASS nothing produced.",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0437"
     },
     {
       "id": "S03-2",
-      "file": "scripts/Assert-AuditVerdict.ps1",
-      "line": 129,
+      "file": "scripts/check-fast.ps1",
+      "line": 121,
       "severity": "Low",
-      "summary": "The expected audited set is built from the disk (`Get-AuditFileSet` walks with `Get-ChildItem`), not from git, so a gitignored file that a class-A rule matches changes the set",
+      "summary": "CI runs -Area all, all checks in parallel under one 60 s kill deadline; the call already took 48.7 s on the runner (run 49932218078). A slower runner turns a clean tree into COULD NOT VERIFY, and release.yml refuses a tag without green CI.",
       "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "ticket": "STRWIN-0437"
+    },
+    {
+      "id": "S03-3",
+      "file": "scripts/check-fast.ps1",
+      "line": 131,
+      "severity": "Low",
+      "summary": "Start-Process -ArgumentList does not quote array members, so in a checkout whose path holds a space every child script path is split and every check of the area fails.",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0437"
     },
     {
       "id": "S04-1",
-      "file": "src/StreamsPlayer.App/WindowsVideoBroadcast.cs",
-      "line": 105,
-      "severity": "Low",
-      "summary": "`Run()` is the body of a background thread and ends in `catch (Exception) when (IsCaptureFailure(exception))`, a closed list (COMException, InvalidOperationException, IOException, Win32Exception, ArgumentException, UnauthorizedAccessException, InvalidDataException)",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "file": "src/StreamsPlayer.App/BroadcastProducerService.cs",
+      "line": 424,
+      "severity": "Medium",
+      "summary": "StopCoreAsync removes the source from the restart choice for every stop cause. New in this release: quitting while an auto-restart is still starting cancels it through the lifetime token, rolls it back and forgets the choice. A capture failure, a failed auto-restart or a LAN-listening toggle does the same.",
+      "disposition": "fixed",
+      "evidence": "expected: only the person's stop removes a source from \"start with the application\" | actual: StopCoreAsync unchooses for cause Person only, the audio path chooses a source after its rollback check, and the person's cancel of a start still unchooses while quit or shutdown does not."
     },
     {
       "id": "S04-2",
-      "file": "src/StreamsPlayer.App/WindowsVideoBroadcast.cs",
-      "line": 60,
+      "file": "src/StreamsPlayer.App/BroadcastProducerService.cs",
+      "line": 1188,
+      "severity": "Medium",
+      "summary": "When LAN listeners fill the cap the producer sends maxListeners 0, which DEVICE-EXCHANGE 7.4 defines as no cap, so relay and tunnel listeners become unlimited (item M broken).",
+      "disposition": "fixed",
+      "evidence": "expected: a filled cap never reaches the server as \"no cap\" | actual: the announced figure is max(1, cap - LAN listeners) while a cap is set and 0 only when the person set none."
+    },
+    {
+      "id": "S04-3",
+      "file": "src/StreamsPlayer.App/BroadcastProducerService.cs",
+      "line": 763,
+      "severity": "Medium",
+      "summary": "Each establish announces the full Settings.MaxListeners although LAN listeners are already connected, and OnLanListenerCount drops counts seen before ExchangeStarted, so after a reconnect the cap is exceeded by the number of LAN listeners (item M).",
+      "disposition": "fixed",
+      "evidence": "expected: every broadcast-start counts the LAN listeners already served | actual: establish and count changes use one helper (ServerListenerCap), and a count that moved while the start awaited its answer is posted with broadcast-update."
+    },
+    {
+      "id": "S04-4",
+      "file": "src/StreamsPlayer.App/BroadcastProducerService.cs",
+      "line": 1206,
       "severity": "Low",
-      "summary": "`EncoderAvailableAsync` catches only COMException, InvalidOperationException and DllNotFoundException, and `BroadcastProducerService.VideoAvailableAsync` caches the task forever (`_videoAvailable ??= ...`, Video.cs:21)",
+      "summary": "broadcast-end is sent only when ExchangeStarted; a start cancelled or timed out after broadcast-start was posted can leave a dead broadcast listed until the session ends.",
       "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "ticket": "STRWIN-0437"
+    },
+    {
+      "id": "S04-5",
+      "file": "src/StreamsPlayer.App/BroadcastAudioWindow.SleepTimer.cs",
+      "line": 39,
+      "severity": "Low",
+      "summary": "The built sleep-timer menu is stored as the button's ContextMenu, so a later right click reopens a stale menu (no Cancel entry, or a Cancel entry with no timer).",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0437"
     },
     {
       "id": "S05-1",
-      "file": "src/StreamsPlayer.App/BroadcastAudioWindow.xaml.cs",
-      "line": 31,
-      "severity": "High",
-      "summary": "The constructor builds the context menu (`ContextMenu = BuildAudioContextMenu();`, line 31) before it assigns the readonly field `_session` (line 32)",
+      "file": "scripts/Invoke-NightlyCheck.ps1",
+      "line": 133,
+      "severity": "Medium",
+      "summary": "The nightly clean clone does not stage the gitignored docs/agent/, so tools/audit/Test-AuditTools.ps1 cannot find CODE_AUDIT.md, audit-tools-test answers 2 on every run and the nightly can never report PASS (run.log of 20261217-033002).",
       "disposition": "fixed",
-      "evidence": "expected: the window of an incoming audio broadcast opens | actual: the menu is built after the session is assigned; the window opened and recorded in the live run of 2026-12-13"
+      "evidence": "expected: the nightly clean clone holds docs/agent/ so audit-tools-test can judge | actual: Copy-LocalOnlyCheckInputs stages docs/agent/ recursively."
     },
     {
       "id": "S05-2",
-      "file": "src/StreamsPlayer.App/BroadcastAudioWindow.xaml.cs",
-      "line": 102,
-      "severity": "Medium",
-      "summary": "Even with S05-1 fixed, the menu is a snapshot",
-      "disposition": "fixed",
-      "evidence": "expected: the menu always offers Play, Stop, Record and Diagnose, each usable only when it applies | actual: every command is always built and CanRun, asked at each opening, dims it"
+      "file": "scripts/Invoke-ReleaseGate.ps1",
+      "line": 74,
+      "severity": "Low",
+      "summary": "ReleaseTiming.ps1 is dot-sourced inside Resolve-TimingRecorder, so Get-ReleaseTimingPath is out of scope when the recorder runs; the release gate records no step durations and warns on every step.",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0437"
     },
     {
       "id": "S05-3",
-      "file": "src/StreamsPlayer.App/BroadcastProducerService.cs",
-      "line": 911,
-      "severity": "Medium",
-      "summary": "`RunUploadAsync`'s `finally` now sets `state.UploadAccepted = false` (new this week)",
-      "disposition": "fixed",
-      "evidence": "expected: a replaced relay upload keeps sending after the old one ends | actual: only the current upload resets the shared accept flag and its startup buffer"
+      "file": "scripts/Invoke-ReleaseGate.ps1",
+      "line": 390,
+      "severity": "Low",
+      "summary": "Copy-back replaces release-verdicts/<version>.store-preflight.jsonl with the clone's copy, destroying uncommitted lines of earlier runs; a refused preflight's record is deleted with the clone.",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0437"
     },
     {
       "id": "S05-4",
-      "file": "src/StreamsPlayer.App/AppDeviceInterop.cs",
-      "line": 191,
-      "severity": "Medium",
-      "summary": "`SetMonitorPower` sends `WM_SYSCOMMAND` (0x0112) with `wParam = -1` (`SendMonitorPowerParam`) instead of `SC_MONITORPOWER` (0xF170); only the `lParam` (2 off, -1 on) is right",
-      "disposition": "fixed",
-      "evidence": "expected: device screen-off sends SC_MONITORPOWER and cannot hang on one stuck window | actual: wParam 0xF170 through SendMessageTimeout"
+      "file": "scripts/Invoke-NightlyCheck.ps1",
+      "line": 382,
+      "severity": "Low",
+      "summary": "Verdict files are written only after ticket filing; any throw there or in setup leaves latest.json at the previous night's result and turns a judged FAIL into COULD NOT VERIFY.",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0437"
     },
     {
       "id": "S05-5",
-      "file": "src/StreamsPlayer.App/AppDeviceInterop.cs",
-      "line": 279,
-      "severity": "Medium",
-      "summary": "`RequestShutdown` calls `ExitWindowsEx(EWX_SHUTDOWN | EWX_RESTART)` without ever enabling `SeShutdownPrivilege` (no `AdjustTokenPrivileges` anywhere in `src/`; the manifest is `asInvoker`)",
-      "disposition": "fixed",
-      "evidence": "expected: restart and shutdown hold SeShutdownPrivilege | actual: the privilege is enabled on the process token before the request"
+      "file": "scripts/Invoke-NightlyCheck.ps1",
+      "line": 109,
+      "severity": "Low",
+      "summary": "working-copy isolation excludes .git, so check-docs.ps1 cannot run git ls-files and that mode can never pass in -Mode check.",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0437"
     },
     {
       "id": "S05-6",
-      "file": "src/StreamsPlayer.App/AppDeviceInterop.cs",
-      "line": 196,
-      "severity": "Medium",
-      "summary": "`SetThreadExecutionState` is thread-affine (the repository says so itself in `WakeGuard.cs:18`: \"All members must be called on the WPF UI thread\"), but `device keep-awake` uses it from two threads and next to `WakeGuard`: 1. `device keep-awake --minutes N` sets the hold on the UI thread ..",
-      "disposition": "fixed",
-      "evidence": "expected: the remote keep-awake hold and the playback hold do not overwrite each other and end on time | actual: both go through WakeGuard on the UI thread; on and off were seen in the live run"
-    },
-    {
-      "id": "S05-7",
-      "file": "src/StreamsPlayer.App/AppDeviceInterop.cs",
-      "line": 222,
-      "severity": "Medium",
-      "summary": "`SetBrightness` scales 0-100 to 0-255 (`level * 255 / 100`) and writes VCP 0x10. The luminance range of VCP 0x10 is monitor-defined and is 0-100 on most monitors; the code never reads it (`GetMonitorBrightness`/`GetVCPFeatureAndVCPFeatureReply`)",
-      "disposition": "fixed",
-      "evidence": "expected: brightness is scaled into the monitor's own range | actual: the minimum and maximum are read per monitor before the value is written"
-    },
-    {
-      "id": "S05-8",
-      "file": "src/StreamsPlayer.App/AppToast.cs",
-      "line": 23,
-      "severity": "Medium",
-      "summary": "`Notifier()` falls back to `CreateToastNotifier(\"SZA.StreamsPlayer_fdk7e19xt9z9j\")` (the Store package family name, not even a `PFN!App` application id) when the default notifier throws, which is the case for every unpackaged copy (GitHub, winget, installer)",
-      "disposition": "fixed",
-      "evidence": "expected: a toast that cannot be shown is not answered as shown, and an unpackaged copy can show one | actual: the notification id is registered and notifier.Setting is read; the toast was seen on the screen in the live run"
-    },
-    {
-      "id": "S05-9",
-      "file": "src/StreamsPlayer.App/BroadcastProducerService.cs",
-      "line": 1211,
-      "severity": "Medium",
-      "summary": "`ChooseLanAddress` returns the first IPv4 address of the first interface that is Up and not loopback, in `GetAllNetworkInterfaces()` order",
-      "disposition": "fixed",
-      "evidence": "expected: the LAN address is one the LAN can reach | actual: wired and wireless adapters come first and, among them, the one with a default gateway"
-    },
-    {
-      "id": "S05-10",
-      "file": "src/StreamsPlayer.App/BroadcastPasswordWindow.xaml.cs",
-      "line": 22,
+      "file": "scripts/Assert-ConsoleCompanion.ps1",
+      "line": 49,
       "severity": "Low",
-      "summary": "`ShowDialog` is now `new` and shows a `SecretDialog` instead, but the constructor still runs `InitializeComponent()`, so each prompt creates a real `Window` that is never shown or closed",
+      "summary": "String.Contains with StringComparison does not exist on Windows PowerShell 5.1, so build.ps1's default deploy run under 5.1 fails a correct payload with COULD NOT VERIFY.",
       "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
-    },
-    {
-      "id": "S05-11",
-      "file": "src/StreamsPlayer.App/AppDeviceInterop.cs",
-      "line": 147,
-      "severity": "Low",
-      "summary": "`IsWorkstationLocked` takes the thread's own desktop with `GetThreadDesktop(AppDomain.GetCurrentThreadId())`",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
-    },
-    {
-      "id": "S05-12",
-      "file": "src/StreamsPlayer.App/AppDeviceInterop.cs",
-      "line": 124,
-      "severity": "Low",
-      "summary": "`BatteryPercent` answers 255 as a percentage when `BatteryFlag` is 255 (status unknown) and the percent is 255; the null case is tested only with flag 128.",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
-    },
-    {
-      "id": "S05-13",
-      "file": "src/StreamsPlayer.App/AppDeviceInterop.cs",
-      "line": 425,
-      "severity": "Low",
-      "summary": "`AppDeviceVolume.SetMaster` with only `mute` (no level, no delta) still calls `SetMasterVolumeLevelScalar(current / 100f)`, which rewrites the volume to the rounded percent (up to half a point)",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
-    },
-    {
-      "id": "S05-14",
-      "file": "src/StreamsPlayer.App/BroadcastProducerService.cs",
-      "line": 612,
-      "severity": "Low",
-      "summary": "When `TryWrite` fails because `OnSessionOffline` (or another path) completed the channel, `PostUploadChunk` still logs `relay-upload-lost code=queue-full` and calls `ReportState(state, \"BroadcastRelayLost\")` unconditionally; only the channel reset is conditional on `state.UploadChunks == chunks`",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
-    },
-    {
-      "id": "S05-15",
-      "file": "src/StreamsPlayer.App/BroadcastProducerService.cs",
-      "line": 1101,
-      "severity": "Low",
-      "summary": "`CastAsync` tests `state.Sealing is null` at line 1093 and dereferences `state.Sealing.Sealer.Box` at line 1101 after `await WaitForDirectoryAsync(DirectoryWait)` (up to 5 s) and `RefreshSealingAsync`; `TeardownAsync` sets `state.Sealing = null`, so a stop in that window throws ..",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
-    },
-    {
-      "id": "S05-16",
-      "file": "src/StreamsPlayer.App/AppShellCommand.cs",
-      "line": 126,
-      "severity": "Low",
-      "summary": "The `finally { Stop(shell); }` that promises \"nothing it started goes on running unwatched\" holds only while this task runs and only for the process tree under `cmd.exe` at that moment",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
-    },
-    {
-      "id": "S05-17",
-      "file": "src/StreamsPlayer.App/AppToast.cs",
-      "line": 87,
-      "severity": "Low",
-      "summary": "The countdown toast's only action is the literal English `content=\"Cancel\"`, while title and body are localized; the file's own comment names a `power-cancel` string",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
-    },
-    {
-      "id": "S05-18",
-      "file": "src/StreamsPlayer.App/AppDeviceInterop.cs",
-      "line": 172,
-      "severity": "Low",
-      "summary": "`keybd_event` for the media keys counts as user input for `GetLastInputInfo`, and `RemotePowerCoordinator.CountdownAsync` cancels a power wait when the last input tick moves",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
-    },
-    {
-      "id": "S05-19",
-      "file": "src/StreamsPlayer.App/AppDeviceInterop.cs",
-      "line": 220,
-      "severity": "Low",
-      "summary": "`SetBrightness` (DDC/CI over I2C, tens to hundreds of milliseconds per monitor and unbounded on a misbehaving one) runs synchronously inside `AppDeviceCommands.RunAsync`, which `ExecuteCommand` runs on the UI thread, so a remote `device brightness-set` can freeze the window for as long as the ..",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
-    },
-    {
-      "id": "S05-20",
-      "file": "src/StreamsPlayer.App/BroadcastProducerService.cs",
-      "line": 311,
-      "severity": "Low",
-      "summary": "Start and teardown are not exception-safe past the typed catches",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "ticket": "STRWIN-0437"
     },
     {
       "id": "S06-1",
-      "file": "src/StreamsPlayer.App/BroadcastsWindow.xaml.cs",
-      "line": 194,
-      "severity": "High",
-      "summary": "The account broadcast list (Media Exchange \"Broadcasts\" window) can no longer be opened",
+      "file": "src/StreamsPlayer.App/Program.cs",
+      "line": 181,
+      "severity": "Medium",
+      "summary": "A cold `play` (station shortcut, --url, .spres) now starts a bare resident, so resume-on-startup replays the recorded session on an explicit play; if the command runs first and the station is in the record, the replay toggles it off.",
       "disposition": "fixed",
-      "evidence": "expected: the Broadcasts window opens | actual: the kit style for another control type is gone and the Drive subscription is made last; the window opened in the live run"
+      "evidence": "expected: a cold `play` does not replay the recorded session | actual: the cold hand-off marks the child it starts for `play`, and that child consumes the record before the resume step."
     },
     {
       "id": "S06-2",
-      "file": "src/StreamsPlayer.App/CollectionsWindow.xaml.cs",
-      "line": 420,
+      "file": "src/StreamsPlayer.App/RemotePowerCoordinator.cs",
+      "line": 58,
       "severity": "Medium",
-      "summary": "A collection rename made in the new kit \"Manage collections\" dialog is replayed backwards when the dialog's owner window closes",
+      "summary": "After the countdown ends the wait still stands, so `device power-cancel` answers cancelled=true while the submitted restart or shutdown goes on.",
       "disposition": "fixed",
-      "evidence": "expected: a renamed collection keeps its new name after the app closes | actual: the never-shown window is closed without replaying its old names; seen in the live run"
+      "evidence": "expected: a cancel after the countdown is not reported as having stopped the action | actual: the wait is committed when the countdown ends, `CancelPending` and `PowerWaitStands` answer false, and the toast is hidden."
     },
     {
       "id": "S06-3",
-      "file": "src/StreamsPlayer.App/CollectionsWindow.xaml.cs",
-      "line": 72,
-      "severity": "Low",
-      "summary": "Every `new bool? ShowDialog()` kit shell in this slice (and the four in S15) constructs a full `Window` that is never shown or closed",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "file": "src/StreamsPlayer.App/RemotePowerCoordinator.cs",
+      "line": 248,
+      "severity": "Medium",
+      "summary": "OnSessionEnding cancels the remote token (and closes the hooked window) before WM_ENDSESSION, so a remote restart or shutdown never answers `accepted` and writes no log line (REMOTE-CONTROL rule 22).",
+      "disposition": "fixed",
+      "evidence": "expected: `accepted` and the log line leave before the stop token is cancelled | actual: the answer is waited for first in `OnSessionEnding`."
     },
     {
       "id": "S06-4",
-      "file": "src/StreamsPlayer.App/BroadcastsWindow.xaml.cs",
-      "line": 411,
-      "severity": "Low",
-      "summary": "Enter on a list row plays it when `View.Support == Supported`, but the Play button, the context-menu Play/Keep and `ActionsVisibility` also require `SealedState == None` (lines 70 and 204)",
+      "file": "src/StreamsPlayer.App/RemoteCommandController.cs",
+      "line": 17,
+      "severity": "Medium",
+      "summary": "`device lock` and `device screen-off` are missing from PowerCountdownVerbs, so the controller offers no power-cancel during their countdown.",
       "disposition": "fixed",
-      "evidence": "expected: Enter plays only a row whose Play button is offered | actual: the key handler asks ActionsVisibility, the same condition as the button"
+      "evidence": "expected: `device lock` and `device screen-off` offer `power-cancel` during their countdown | actual: both are in `PowerCountdownVerbs`."
     },
     {
       "id": "S06-5",
-      "file": "src/StreamsPlayer.App/BroadcastWindow.xaml.cs",
-      "line": 283,
+      "file": "src/StreamsPlayer.App/ListeningHistoryWindow.xaml.cs",
+      "line": 191,
+      "severity": "Medium",
+      "summary": "The sortable 'Last played' column has no SortKey and sorts the formatted date text, giving a wrong time order.",
+      "disposition": "fixed",
+      "evidence": "expected: \"Last played\" sorts by time | actual: the column sorts by the row's position in the newest-first history instead of the formatted text."
+    },
+    {
+      "id": "S06-6",
+      "file": "src/StreamsPlayer.App/ListeningHistoryWindow.xaml.cs",
+      "line": 150,
       "severity": "Low",
-      "summary": "`Cast` awaits the receiver query (`BuildCastMenuAsync`, a server round trip) and then opens the menu on `_cards[source].CastAnchor` without checking that the window is still open",
+      "summary": "The history window empties its list even when saving the clear failed; the entries return on the next open.",
       "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "ticket": "STRWIN-0437"
+    },
+    {
+      "id": "S06-7",
+      "file": "src/StreamsPlayer.App/RemoteCommandController.cs",
+      "line": 107,
+      "severity": "Low",
+      "summary": "A refused `commands` read is recorded from Answer.Status, not Answer.Reason, so 'not permitted' shows as a plain failure and the verb cache stays.",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0437"
+    },
+    {
+      "id": "S06-8",
+      "file": "src/StreamsPlayer.App/RemoteCommandPrompt.xaml",
+      "line": 16,
+      "severity": "Low",
+      "summary": "The consent prompt grows without limit with a long argument, pushing the countdown and the Allow and Decline buttons off screen.",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0437"
     },
     {
       "id": "S07-1",
-      "file": "src/StreamsPlayer.App/RemotePowerCoordinator.cs",
-      "line": 224,
+      "file": "src/StreamsPlayer.App/App.xaml.cs",
+      "line": 167,
       "severity": "Medium",
-      "summary": "`ShutdownAsync` (device restart / device shutdown) reads `new WindowInteropHelper(window).Handle` on a thread-pool thread",
+      "summary": "The activation pipe now opens only after the catalog load (STRWIN-0394), but a later copy tries it for about 2 s and then waits on the single-instance lock alone, so a second launch during start-up shows the 'did not answer' warning and is lost (APP-ACTIVATION rule 2).",
       "disposition": "fixed",
-      "evidence": "expected: a remote restart or shutdown answers accepted | actual: the handle and the hook are taken on the UI thread before the request is made"
+      "evidence": "expected: a second launch during start-up reaches the first copy once it is ready | actual: the later copy repeats the pipe send between 500 ms lock waits for up to 30 s."
     },
     {
       "id": "S07-2",
-      "file": "src/StreamsPlayer.App/RemoteCommandTarget.cs",
-      "line": 469,
-      "severity": "Low",
-      "summary": "When `_execute` throws (any verb: the dispatcher's `LoggedAsync` rethrows), `HandleAsync` has no catch: the controller gets no answer at all (it times out), no `REMOTE COMMAND` log line is written although the request opened (rule 11), and the ring already holds the \"accepted; outcome not ..",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "file": "src/StreamsPlayer.App/MainWindow.xaml.cs",
+      "line": 369,
+      "severity": "Medium",
+      "summary": "StartupReady opens the command listener before StartRequestedPlaybackAsync, so a cold-start play accepted meanwhile is replaced by the startup resume of the previous station.",
+      "disposition": "fixed",
+      "evidence": "expected: a cold command is not replaced by the start-up resume | actual: a start that names no target opens the command pipe only after the `StartRequestedPlaybackAsync` step (a launch with a target resumes nothing and opens it first, as before)."
     },
     {
       "id": "S07-3",
-      "file": "src/StreamsPlayer.App/RemoteCommandTarget.cs",
-      "line": 455,
-      "severity": "Low",
-      "summary": "The \"ring holds the request before it runs\" guarantee (rule 12 across a restart, written for `quit` and the power verbs) ignores the result of `_store.SaveRingAsync`",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
-    },
-    {
-      "id": "S07-4",
-      "file": "src/StreamsPlayer.App/StreamPreferencesWindow.xaml.cs",
-      "line": 200,
-      "severity": "Low",
-      "summary": "With \"hide adult content\" on, the kit body skips the `Adult` checkbox (`AddTopics`, line 120) but the save command (line 202) builds `SelectedTopics` from the visible boxes only, and `MainWindow.ShowStreamPreferencesDialogAsync` stores that list as the whole `PreferredTopics`",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
-    },
-    {
-      "id": "S07-5",
-      "file": "src/StreamsPlayer.App/StreamPreferencesWindow.xaml.cs",
-      "line": 54,
-      "severity": "Low",
-      "summary": "Both windows now hide `ShowDialog` and show the kit canvas instead, but the constructor still runs `InitializeComponent` and builds the whole legacy tree (for the TV binding window also an `Option` per schedule channel, thousands for a national guide)",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
-    },
-    {
-      "id": "S07-6",
-      "file": "src/StreamsPlayer.App/RemotePowerCoordinator.cs",
-      "line": 168,
-      "severity": "Low",
-      "summary": "The countdown re-issues `AppToast.ShowPowerCountdown` every second (a new `ToastNotification` with the same tag, no `SuppressPopup`, no `NotificationData` update), so Windows can re-raise the banner for each second of a wait that lasts up to 600 s; the toast's own \"Cancel\" action label is a ..",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
-    },
-    {
-      "id": "S07-7",
-      "file": "src/StreamsPlayer.App/StreamsPlayerKitStrings.cs",
-      "line": 15,
-      "severity": "Low",
-      "summary": "About 25 kit strings are fixed English literals (\"Loading..\", \"OK\", \"Reset\", \"Browse..\", \"Copy\", \"Columns\", \"Opens in a separate window\", \"Pending\", \"Command failed\", \"Optional\", \"Assign..\", \"Set\", \"Passwords do not match\", \"Back\", \"Next\", \"Finish\", \"Step {0} of {1}\", \"Minimum length: {0}\", ..",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "file": "src/StreamsPlayer.App/App.xaml.cs",
+      "line": 240,
+      "severity": "Medium",
+      "summary": "OnSessionEnding cancels the remote-command token and closes the hooked window on WM_QUERYENDSESSION, so a successful remote restart or shutdown never sends its accepted answer or log line (REMOTE-CONTROL rule 22).",
+      "disposition": "fixed",
+      "evidence": "expected: a remote restart or shutdown is answered `accepted` and logged before the program exits | actual: `OnSessionEnding` settles the submitted wait and pumps (at most 2 s) until the target's log line, written after the reply, appears, before it cancels the stop token or closes the window."
     },
     {
       "id": "S08-1",
-      "file": "src/StreamsPlayer.App/ExternalControlWindow.Controller.cs",
-      "line": 32,
-      "severity": "High",
-      "summary": "The controller view (\"Control others\", the window's default first view) lists devices from `Controller.Devices()` -> `ExchangeSourceService.CommandTargets()` -> `Directory?.Devices`",
+      "file": "src/StreamsPlayer.App/KitSettingsSession.Exchange.cs",
+      "line": 230,
+      "severity": "Medium",
+      "summary": "ClearExchangeGuestUpdaters runs on every guest-group rebuild, but the kit reuses custom row elements by id and never calls Create again, so the guest updaters are lost for good: the Forget buttons can stay disabled after an Exchange action and the guest status banner keeps stale text until Settings is reopened.",
       "disposition": "fixed",
-      "evidence": "expected: External control lists the account's devices while this PC does not accept commands itself | actual: the window holds its own directory lease from open to close"
+      "evidence": "expected: guest Forget buttons and the guest status line keep updating after a page rebuild | actual: guest updaters are no longer dropped on a rebuild (ClearExchangeGuestUpdaters removed); they go with the page."
     },
     {
       "id": "S08-2",
-      "file": "src/StreamsPlayer.App/ExternalControlWindow.Panel.cs",
-      "line": 42,
+      "file": "src/StreamsPlayer.App/KitSettingsExchangePage.Groups.cs",
+      "line": 198,
       "severity": "Medium",
-      "summary": "A power verb's answer is never shown",
+      "summary": "Guest rows are keyed by index while their cached element captures the account, so after removing one of two or more guests the list still shows the removed account, hides a remaining one, and its Forget button targets the removed entry.",
       "disposition": "fixed",
-      "evidence": "expected: the answer to a power command stays visible in the panel | actual: the rebuild on a countdown keeps each group's answer area and the shown volume (RenderPanel keepAnswers)"
-    },
-    {
-      "id": "S08-3",
-      "file": "src/StreamsPlayer.App/ExternalControlWindow.Controller.cs",
-      "line": 130,
-      "severity": "Low",
-      "summary": "`RefreshDevices` runs on every `DirectoryChanged` and, when the chosen device is no longer online, silently selects the first other online device and overwrites `_selectedDeviceId`",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
-    },
-    {
-      "id": "S08-4",
-      "file": "src/StreamsPlayer.App/ExternalControlWindow.Panel.cs",
-      "line": 225,
-      "severity": "Low",
-      "summary": "The mute button flips `_volumeMuted` and its visual before the request is sent and never reads the answer",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
-    },
-    {
-      "id": "S08-5",
-      "file": "src/StreamsPlayer.App/ExternalControlWindow.Panel.cs",
-      "line": 297,
-      "severity": "Low",
-      "summary": "Commits and sends have no in-flight guard: a click on the slider thumb without moving it still sends the same level (`PreviewMouseLeftButtonUp` commits unconditionally), a double click on Send or a second Enter in an inline form sends the request twice (a non-confirming verb such as a media or ..",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
-    },
-    {
-      "id": "S08-6",
-      "file": "src/StreamsPlayer.App/ExternalControlWindow.Controller.cs",
-      "line": 79,
-      "severity": "Low",
-      "summary": "Release tooling, not a user path",
-      "disposition": "fixed",
-      "evidence": "expected: a window built only for the help pictures closes without touching the controller half | actual: StopController returns when the controller half was never started"
-    },
-    {
-      "id": "S08-7",
-      "file": "src/StreamsPlayer.App/HiddenChannelsWindow.xaml.cs",
-      "line": 70,
-      "severity": "Low",
-      "summary": "`MainWindow.UnhideAsync` returns silently when `TryPersistAsync` fails (the main window shows \"state not saved\"), but the kit command then does `_rows.Remove(view)` and refreshes the list unconditionally, so the row disappears from \"Hidden channels\" while the channel is still hidden on disk and ..",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
-    },
-    {
-      "id": "S08-8",
-      "file": "src/StreamsPlayer.App/FlyleafVideoBackend.cs",
-      "line": 329,
-      "severity": "Low",
-      "summary": "`rtspOverTcp` only ever sets `FormatOpt[\"rtsp_transport\"] = \"tcp\"` and nothing clears it, and the constructor comment says TCP is FlyleafLib's default: the Settings choice \"RTSP over TCP\" is shown for this (experimental, opt-in) engine and cannot turn it off, and a value once set on the backend ..",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
-    },
-    {
-      "id": "S08-9",
-      "file": "src/StreamsPlayer.App/ExternalControlWindow.xaml.cs",
-      "line": 361,
-      "severity": "Low",
-      "summary": "`Window_PreviewKeyDown` closes the window on any Escape before the focused control sees it, so Escape meant to close an open device-picker dropdown, or to leave an inline form field, closes External control and drops the unsent inline form",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "evidence": "expected: after a guest is removed the list shows the remaining accounts and each Forget targets its own | actual: the row id and updater key are the account identity (host, port, login), so the kit cannot reuse another account's element."
     },
     {
       "id": "S09-1",
-      "file": "src/StreamsPlayer.App/KitSettingsSession.ExchangeActions.cs",
-      "line": 18,
-      "severity": "Low",
-      "summary": "Every Exchange command that goes through `RunExchangeActionAsync` returns silently when `IsActionRunning` is true (`if (_exchangeBusy || IsActionRunning) return;`), but the Exchange page enables those commands on `!IsExchangeBusy` alone (`KitSettingsExchangePage.cs` canRun lambdas) and the rows ..",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "file": "src/StreamsPlayer.App/Program.cs",
+      "line": 117,
+      "severity": "Medium",
+      "summary": "A cold launch spelling (double-clicked .spres, --id shortcut) now goes through the hand-off as a quiet canonical play: no password prompt, no certificate trust prompt, no error dialog, and the invoked process exits with nothing visible",
+      "disposition": "fixed",
+      "evidence": "expected: a cold shortcut or double-clicked `.spres` asks for passwords and certificate trust and shows its errors | actual: a launch spelling with nothing running becomes the first instance with its own arguments, one with a running copy sends the launch line, and the four aliases are `answers: false`, `prompts: true`."
     },
     {
       "id": "S09-2",
-      "file": "src/StreamsPlayer.App/KitSettingsSession.Exchange.cs",
-      "line": 206,
-      "severity": "Low",
-      "summary": "`SubscribeExchangePage` hands the kit a disposable whose callback guards `_exchangePageRefresh` with `ReferenceEquals` but clears `_exchangeViewUpdaters` and nulls `_exchangeSecretBox` unconditionally",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "file": "src/StreamsPlayer.App/MainWindow.xaml.cs",
+      "line": 369,
+      "severity": "Medium",
+      "summary": "The cold hand-off starts a bare resident and the command pipe opens before startup resume, so with Resume playback on startup on, the previous station can replace the requested one, or toggle it off when both are the same",
+      "disposition": "fixed",
+      "evidence": "expected: the requested station plays, never the resumed one or silence | actual: no command is accepted until the resume has finished."
     },
     {
       "id": "S09-3",
-      "file": "src/StreamsPlayer.App/KitSettingsShell.cs",
-      "line": 270,
+      "file": "src/StreamsPlayer.Core/AppCommandColdStartHandoff.cs",
+      "line": 109,
       "severity": "Low",
-      "summary": "`ShowModal` calls `session.AttachWindow(window)` (which subscribes `Exchange.Changed`, `Exchange.SessionOffline`, `Drive.Changed`, `RemoteTarget.PresentationChanged`, `Broadcast.Changed` and the window's Closing/Closed) and then `KitSettingsLook.Attach`, `Navigate` and `ShowDialog()` with no ..",
+      "summary": "A cold-start timeout before any connection (also line 123) says the running app may still be working on the command, although it was never sent",
       "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "ticket": "STRWIN-0437"
     },
     {
       "id": "S09-4",
-      "file": "src/StreamsPlayer.App/KitSettingsSession.cs",
-      "line": 248,
+      "file": "src/StreamsPlayer.Core/BroadcastLanServer.cs",
+      "line": 264,
       "severity": "Low",
-      "summary": "`AsyncBoolRow` / `AsyncChoiceRow` wrap `await writeAsync(value); await RefreshActivePageAsync();` in `HandlerBoundary.Run`, so when `writeAsync` throws, the boundary reports and the refresh is skipped: the row keeps showing the value the person just chose although nothing was saved (for rows ..",
+      "summary": "LanListenerCountChanged is raised after _countEventGate is released, so an older count can arrive last and leave the producer's listener count and relay cap stale",
       "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "ticket": "STRWIN-0437"
+    },
+    {
+      "id": "S09-5",
+      "file": "src/StreamsPlayer.Core/ChannelCollections.cs",
+      "line": 31,
+      "severity": "Low",
+      "summary": "AddPlaylistGroups creates collections without bound, while library backup refuses more than 1000 collections",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0437"
+    },
+    {
+      "id": "S09-6",
+      "file": "src/StreamsPlayer.Core/AppPlaybackCommands.cs",
+      "line": 418,
+      "severity": "Low",
+      "summary": "ResolvePath leaves rooted but not fully qualified paths (\\dir\\x, C:x) to be resolved against the running app's drive instead of the caller's working folder",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0437"
     },
     {
       "id": "S10-1",
-      "file": "src/StreamsPlayer.App/MainWindow.xaml",
-      "line": 220,
-      "severity": "Low",
-      "summary": "The Operations button carries a `Button.ContextMenu` (`OperationsMenu`) that is filled only by the left-click handler (`OperationsButton_Click` -> `BuildOperationsMenu`, MainWindow.Operations.cs:11-22)",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "file": "src/StreamsPlayer.App/TvGuideWindow.xaml.cs",
+      "line": 113,
+      "severity": "Medium",
+      "summary": "The 30-second refresh replaces ProgrammeList.ItemsSource with new row objects, dropping the selected programme (Watch goes disabled in the pinned view) and possibly resetting the scroll position while the user browses the guide.",
+      "disposition": "fixed",
+      "evidence": "expected: the 30-second refresh keeps the selected programme and the scroll position | actual: rows are replaced only when they differ, then the selection, focus and top row are restored."
+    },
+    {
+      "id": "S10-2",
+      "file": "src/StreamsPlayer.App/SystemTrayIcon.cs",
+      "line": 209,
+      "severity": "Medium",
+      "summary": "TaskbarCreated also arrives on a primary-display DPI change with the icon still registered; NIM_ADD then fails and _added stays 0, so minimize-to-tray and the tooltip stop working and a ghost icon remains after exit.",
+      "disposition": "fixed",
+      "evidence": "expected: the tray icon stays registered after `TaskbarCreated` from a DPI change | actual: the icon is removed with NIM_DELETE before it is added again."
     },
     {
       "id": "S11-1",
-      "file": "src/StreamsPlayer.Core/BroadcastLanServer.cs",
-      "line": 280,
+      "file": "src/StreamsPlayer.App/ExchangeSourceService.Loop.cs",
+      "line": 109,
       "severity": "Low",
-      "summary": "The LAN listener cap is checked and counted in two separate steps",
+      "summary": "The reconnect backoff is reset at welcome, so a session that fails right after welcome (closed on the first envelope, or a repeating fault caught by the new catch-all) reconnects every second forever and never reaches the 30 s ceiling.",
       "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "ticket": "STRWIN-0437"
     },
     {
       "id": "S11-2",
-      "file": "src/StreamsPlayer.Core/BroadcastLanServer.cs",
-      "line": 265,
+      "file": "src/StreamsPlayer.App/ExchangeSourceService.cs",
+      "line": 181,
       "severity": "Low",
-      "summary": "`StopAsync` awaits every `client.Session`, but the request-head read and the 401/404/503 writes use `timeout`, a 5 s source that is not linked to `_stopping` (only the damper delay is)",
+      "summary": "SetEnabledAsync and AcceptReplacementPinAsync stop the control loop before saving the account; if the save throws, no loop runs while the status still reads ExchangeOnline.",
       "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
-    },
-    {
-      "id": "S11-3",
-      "file": "src/StreamsPlayer.Core/AppRecordCommands.cs",
-      "line": 382,
-      "severity": "Low",
-      "summary": "The SP-0291 (R1) change adds `?` to the characters `IsUsablePathText` refuses, for `record start --out`",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "ticket": "STRWIN-0437"
     },
     {
       "id": "S12-1",
-      "file": "src/StreamsPlayer.App/RemoteCommandPrompt.xaml.cs",
-      "line": 76,
-      "severity": "Low",
-      "summary": "`Window_PreviewKeyDown` marks Enter and Escape handled and calls `Finish(false)` for the whole window, so a keyboard user who tabs to the focused \"Allow\" button and presses Enter (the standard way to press a focused button) declines the request instead of allowing it; only Space (or the mouse) ..",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "file": "src/StreamsPlayer.App/MainWindow.xaml.cs",
+      "line": 369,
+      "severity": "Medium",
+      "summary": "StartupReady opens the command pipe before the startup playback step; a cold-start play command runs first and the resume-on-startup playback then replaces it with the previous station, or toggles it off when it is the same station.",
+      "disposition": "fixed",
+      "evidence": "expected: the resume cannot replace or toggle off a commanded station | actual: the command pipe opens after the resume step."
     },
     {
       "id": "S12-2",
-      "file": "src/StreamsPlayer.App/PlayerWindow.Recording.cs",
-      "line": 426,
-      "severity": "Low",
-      "summary": "`FinishRecordingOnClose` joins an in-flight end with `session.CompleteAsync()`, which snapshots `_finishing` at that moment",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "file": "src/StreamsPlayer.App/MainWindow.xaml.cs",
+      "line": 1106,
+      "severity": "Medium",
+      "summary": "PlayChannelAsync has no supersession check after the trust probe, address race or playlist fetch; an older play resumes after a newer click or a Stop and replaces the newer station or starts after Stop.",
+      "disposition": "fixed",
+      "evidence": "expected: a slow older play never overrides a newer choice, a Stop or a Pause | actual: each play, user Stop and Pause takes a new intent number and `PlayChannelAsync` returns after each wait when its number is stale."
     },
     {
       "id": "S12-3",
-      "file": "src/StreamsPlayer.App/Program.cs",
-      "line": 34,
+      "file": "src/StreamsPlayer.App/MainWindow.xaml.cs",
+      "line": 261,
       "severity": "Low",
-      "summary": "`StreamsPlayer.exe --ui-showcase` (a developer diagnostic, \"against a throw-away profile\") is honoured by the shipped binary before the single-instance lock and before `Decide`",
+      "summary": "The fail-closed mark set on the TV bindings store after a failed restore recovery is cleared by LoadTvScheduleAsync in the same start-up (STREAM-LIBRARY-BACKUP rule 28).",
       "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "ticket": "STRWIN-0437"
     },
     {
       "id": "S12-4",
-      "file": "src/StreamsPlayer.App/RemoteCommandController.cs",
-      "line": 125,
+      "file": "src/StreamsPlayer.App/MainWindow.BroadcastCredentials.cs",
+      "line": 74,
       "severity": "Low",
-      "summary": "When a target advertises `commands --lang` and the second (localized) read fails or times out, the code keeps the English manifest and stores it under the `(deviceId, uiLang)` key like a success (line 141-145), so every later `VerbsAsync` for that device in this session is served the English ..",
+      "summary": "Relay-refusal paths use the unguarded ForgetBroadcastPassword; a file error there skips terminal failure handling and leaves a silent station current with the wake lock held.",
       "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "ticket": "STRWIN-0437"
     },
     {
       "id": "S12-5",
-      "file": "src/StreamsPlayer.App/PlayerWindow.Geometry.cs",
+      "file": "src/StreamsPlayer.App/MainWindow.xaml",
+      "line": 1087,
+      "severity": "Low",
+      "summary": "DeviceBroadcastsSection is in an Auto row without scrolling or a height cap; many live broadcasts clip and squeeze the saved channels list to zero height.",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0437"
+    },
+    {
+      "id": "S12-6",
+      "file": "src/StreamsPlayer.App/MainWindow.CatalogPurge.cs",
       "line": 136,
       "severity": "Low",
-      "summary": "The close handler records the window rectangle under `_channel.Url`, but a playlist window rewrites `_channel` (`AdvancePlaylistItem`: `_channel = _channel with { Url = item }`) while the next open recalls by the channel's own address (`ApplyRememberedPlacement`, QualityMemoryFile.RecallAsync in ..",
+      "summary": "Clearing the whole broadcast database leaves broadcast-link-keys.bin (keys that open sealed broadcasts) on disk; the store has no clear operation.",
       "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "ticket": "STRWIN-0437"
     },
     {
       "id": "S13-1",
-      "file": "src/StreamsPlayer.App/MainWindow.Header.cs",
-      "line": 38,
-      "severity": "Low",
-      "summary": "`ReserveMainButtonWidths` sizes the Stop/Resume transport button from `LocalizationService.Get(\"StopAudio\"/\"ResumeAudio\")`",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "file": "src/StreamsPlayer.Core/LibraryBackupRestorer.cs",
+      "line": 639,
+      "severity": "High",
+      "summary": "Each bank lookup rescans the whole catalog with regex keys (about 56 ms at 19,803 rows) per file entry: restore hangs the UI thread for minutes, and settling after restore exceeds the 60 s catalog apply deadline so catalog download fails.",
+      "disposition": "fixed",
+      "evidence": "expected: restoring or settling over a large bank is linear and leaves the window responsive | actual: bank and own rows are indexed once per operation, references and pairings are deduplicated by hash, and `Apply` runs through `Task.Run` inside the state gate."
     },
     {
       "id": "S13-2",
-      "file": "src/StreamsPlayer.App/MainWindow.ExternalControl.cs",
-      "line": 49,
-      "severity": "Low",
-      "summary": "Both `OpenExternalControlAsync` and `OfferNewDeviceRemoteOptInAsync` give up when `!IsVisible`",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "file": "src/StreamsPlayer.Core/LibraryBackupRestorer.cs",
+      "line": 371,
+      "severity": "Medium",
+      "summary": "SettlePendingReferences discards rewritten hidden URLs and schedule bindings (changed stays false, settledCount ignores them), so a restored hide or guide pairing whose bank address differs by scheme or slash never takes effect.",
+      "disposition": "fixed",
+      "evidence": "expected: a restored hide or pairing that differs from the bank row only by spelling takes the bank's address | actual: the settle compares the hidden and binding lists themselves and returns the rewritten ones, leaving rows and pins untouched when nothing else changed."
     },
     {
       "id": "S13-3",
-      "file": "src/StreamsPlayer.App/MainWindow.Preferences.cs",
-      "line": 92,
-      "severity": "Low",
-      "summary": "`SaveStreamPreferencesAsync` assigns `_streamPreferences = updated` first, then writes, and a failed write (IOException/UnauthorizedAccess, including the store's own refusal while stream-preferences.json is unreadable) is only logged (`op=save ok=false`)",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "file": "src/StreamsPlayer.Core/LibraryBackupRestorer.cs",
+      "line": 98,
+      "severity": "Medium",
+      "summary": "Replace deletes rows that an export never carries (file or share addresses, unsupported schemes, imported-bank rows in a published copy), against rule 25; they are not in the file and the confirmation does not count them.",
+      "disposition": "fixed",
+      "evidence": "expected: Replace removes only what an export made at that moment would carry (rule 25) | actual: file, share, unsupported-scheme and published-copy imported rows stay, with what the export would not say about them, and are not in `RemovedChannelIds`."
     },
     {
       "id": "S13-4",
-      "file": "src/StreamsPlayer.App/MainWindow.Facets.cs",
-      "line": 51,
-      "severity": "Low",
-      "summary": "The language and country facets are now built from `CatalogFacetFolding.CanonicalLanguagesForFilter` / `CanonicalCountryForFilter`, and the same two functions run per row inside ApplyFilter whenever a language or country filter is selected (CatalogView.cs:233-245)",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "file": "src/StreamsPlayer.Core/LibraryBackupRestorer.cs",
+      "line": 1093,
+      "severity": "Medium",
+      "summary": "Bank references collapse by channel identity to the first row, so pins, memberships, hides and pairings move between http/https or slash twin rows on any Merge, and export writes the twin's address (rules 5 and 22).",
+      "disposition": "fixed",
+      "evidence": "expected: a pin, membership, hide or pairing stays on its own http/https or slash twin | actual: ToRef, NormalizeSlot, Materialize, the writer and duplicate detection use the exact comparison key first and channel identity only on a miss."
     },
     {
       "id": "S13-5",
-      "file": "src/StreamsPlayer.App/MainWindow.ExternalControl.cs",
-      "line": 249,
+      "file": "src/StreamsPlayer.Core/LibraryBackupRestorer.cs",
+      "line": 866,
+      "severity": "Medium",
+      "summary": "Merge and settle silently delete imported-bank rows whose identity is also in the published bank, because they are in neither carried nor bank rows when materialized (rule 24).",
+      "disposition": "fixed",
+      "evidence": "expected: Merge and settle delete no row | actual: an imported row the published bank also lists is kept aside and appended unchanged with its pin and memberships."
+    },
+    {
+      "id": "S13-6",
+      "file": "src/StreamsPlayer.Core/LibraryBackupWriter.cs",
+      "line": 266,
+      "severity": "Medium",
+      "summary": "A schedule binding left behind by a deleted own channel is exported as a catalog pairing, writing the deleted address (possibly with its login) into the backup and counting it as waiting for the catalog.",
+      "disposition": "fixed",
+      "evidence": "expected: a deleted channel's address does not reach a backup or the waiting count | actual: the store drops the pairings of own addresses a save removes and every library read filters them, while restored waiting pairings are kept."
+    },
+    {
+      "id": "S13-7",
+      "file": "src/StreamsPlayer.Core/LibraryBackupAddress.cs",
+      "line": 27,
       "severity": "Low",
-      "summary": "`DrainPendingNewDeviceOffers` starts the next queued offer as `_ = OfferNewDeviceRemoteOptInAsync(next)` with no boundary",
+      "summary": "Xtream credential paths with more than one segment after the password (or a trailing slash) are not counted as private, so they are exported without a warning.",
       "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "ticket": "STRWIN-0437"
+    },
+    {
+      "id": "S13-8",
+      "file": "src/StreamsPlayer.Core/LibraryBackupReader.cs",
+      "line": 541,
+      "severity": "Low",
+      "summary": "A lone-surrogate escape in a member name makes JsonProperty.Name throw InvalidOperationException, which nothing on the restore path catches, so no Damaged verdict is shown.",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0437"
+    },
+    {
+      "id": "S13-9",
+      "file": "src/StreamsPlayer.Core/LibraryBackupWriter.cs",
+      "line": 172,
+      "severity": "Low",
+      "summary": "PinnedOrder and PendingMemberOrder are not updated by pin, unpin or re-add, so after a restore the export pin order is stale and a re-added waiting collection member moves back.",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0437"
     },
     {
       "id": "S14-1",
-      "file": "src/StreamsPlayer.App/MainWindow.Diagnostics.cs",
-      "line": 84,
+      "file": "src/StreamsPlayer.App/FlyleafVideoBackend.cs",
+      "line": 388,
       "severity": "Medium",
-      "summary": "`SendLogsToAuthorAsync` calls `LogReportMailer.SendViaSimpleMapi` directly on the UI thread (the helper's own comment says \"Must run on the UI (STA) thread\")",
+      "summary": "The per-leg header reset removes FlyleafLib's default browser user_agent for every channel without a custom one, so the FlyleafLib engine now sends FFmpeg's Lavf agent and agent-filtering servers can refuse streams that played in 26.1213.0121.",
       "disposition": "fixed",
-      "evidence": "expected: the window keeps answering while the mail composer is open | actual: the MAPI call runs on its own STA thread and is awaited"
+      "evidence": "expected: a channel with no User-Agent of its own opens on FlyleafLib with the library's browser agent | actual: the default is read after `new Config()` and applied to every leg without a channel agent."
     },
     {
       "id": "S14-2",
-      "file": "src/StreamsPlayer.App/MainWindow.CommandPlayback.cs",
-      "line": 271,
-      "severity": "Low",
-      "summary": "`_commandWatch` is one slot, justified by \"Commands run one at a time, so there is at most one watch\"",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "file": "src/StreamsPlayer.App/KitSettingsExchangePage.Groups.cs",
+      "line": 179,
+      "severity": "Medium",
+      "summary": "Same as S08-1: guest updaters are cleared on every rebuild but UiKit reuses custom rows by id and never calls Create again, so Forget buttons can stay disabled and the guest status line stays stale.",
+      "disposition": "fixed",
+      "evidence": "expected: same as S08-1 | actual: fixed by the S08-1 change."
     },
     {
       "id": "S14-3",
-      "file": "src/StreamsPlayer.App/MainWindow.ExchangeImport.cs",
-      "line": 92,
-      "severity": "Low",
-      "summary": "`TryGetExchangeDrop` runs from `MainWindow_PreviewDragOver`, which fires on every mouse move and every few tens of milliseconds of any drag over the catalog window, and for a single dragged file its first test is `ExchangeConnectionImport.RecognizesFile(files[0])`: a synchronous `File.OpenRead` ..",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "file": "src/StreamsPlayer.App/KitSettingsExchangePage.Groups.cs",
+      "line": 198,
+      "severity": "Medium",
+      "summary": "Same as S08-2: guest rows are keyed by index while the cached element captures the account, so after a removal the list shows the removed guest, hides a remaining one, and Forget targets the removed entry.",
+      "disposition": "fixed",
+      "evidence": "expected: same as S08-2 | actual: fixed by the S08-2 change."
     },
     {
       "id": "S14-4",
-      "file": "src/StreamsPlayer.App/MainWindow.Diagnostics.cs",
-      "line": 48,
-      "severity": "Low",
-      "summary": "The reviewed archive is staged in `%TEMP%\\StreamsPlayer\\log-reports` and is deleted only on review-cancel and composer-cancel",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
-    },
-    {
-      "id": "S14-5",
-      "file": "src/StreamsPlayer.App/MainWindow.CatalogPurge.cs",
-      "line": 129,
-      "severity": "Low",
-      "summary": "\"Clear the entire broadcast database\" removes every channel, but nothing removes the secrets keyed by those channels: `broadcast-passwords.bin` (`ExchangeBroadcastPasswordStore`, one DPAPI entry per channel id) is only ever pruned when a relay refuses the stored password ..",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
-    },
-    {
-      "id": "S14-6",
-      "file": "src/StreamsPlayer.App/MainWindow.CatalogView.cs",
-      "line": 233,
-      "severity": "Low",
-      "summary": "The language and country tests now call `CatalogFacetFolding.CanonicalLanguagesForFilter` / `CanonicalCountryForFilter` for every channel on every filter evaluation",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
-    },
-    {
-      "id": "S14-7",
-      "file": "src/StreamsPlayer.App/MainWindow.Diagnostics.cs",
-      "line": 162,
-      "severity": "Low",
-      "summary": "`HostFacts()` is evaluated synchronously on the UI thread before the first `await` of `SendLogsToAuthorAsync`",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "file": "src/StreamsPlayer.App/FlyleafVideoBackend.cs",
+      "line": 391,
+      "severity": "Medium",
+      "summary": "FlyleafLib is given Uri.ToString(), which un-escapes percent-encoded spaces and non-ASCII, and passes it unchanged to FFmpeg, so such addresses can fail on this engine only.",
+      "disposition": "fixed",
+      "evidence": "expected: FFmpeg receives the address still percent-encoded | actual: the engine is given `url.AbsoluteUri`."
     },
     {
       "id": "S15-1",
-      "file": "src/StreamsPlayer.App/ListeningHistoryWindow.xaml.cs",
-      "line": 39,
+      "file": "src/StreamsPlayer.App/PlayerWindow.SleepTimer.cs",
+      "line": 105,
+      "severity": "Medium",
+      "summary": "The sleep timer expires over a final verdict: Play then leaves the broadcast ended/failed panel with a dead button and no further reconnect, and a failure dialog's Retry after expiry plays behind the sleep notice with all supervision switched off.",
+      "disposition": "fixed",
+      "evidence": "expected: a sleep timer expiring over a final verdict changes nothing | actual: `ExpireSleepTimer` cancels the timer and returns when `_failureShown`."
+    },
+    {
+      "id": "S15-2",
+      "file": "src/StreamsPlayer.App/PlayerWindow.xaml.cs",
+      "line": 971,
       "severity": "Low",
-      "summary": "Same defect as S06-3 (see S06-3 and S06-2 for the traced WPF path): each hiding `ShowDialog()` shows a `KitWindow` and leaves the legacy `Window` that was constructed for it registered in `Application.Windows` and in its owner's `OwnedWindows`, never shown, never closed",
+      "summary": "RecoverAsync checks only _closing after the reachability and status probes, so a sleep timer expiring during them is followed by a failure dialog or a reconnect caption.",
       "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "ticket": "STRWIN-0437"
+    },
+    {
+      "id": "S15-3",
+      "file": "src/StreamsPlayer.App/PlayerWindow.xaml.cs",
+      "line": 528,
+      "severity": "Low",
+      "summary": "The stats overlay keeps the last live values after a failure or broadcast end because the failure branch of StatsTimer_Tick never calls UpdateStatsOverlay.",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0437"
+    },
+    {
+      "id": "S15-4",
+      "file": "src/StreamsPlayer.App/PlayerWindow.xaml.cs",
+      "line": 890,
+      "severity": "Low",
+      "summary": "The built menu stays as the button's ContextMenu, so a right click reopens stale sleep, stats, picture, pin and always-on-top items.",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0437"
+    },
+    {
+      "id": "S15-5",
+      "file": "src/StreamsPlayer.App/PlayerWindow.BroadcastEnd.cs",
+      "line": 112,
+      "severity": "Low",
+      "summary": "EndBroadcast never raises PlaybackSettled, so play of an ended broadcast waits out its bound and answers timeout instead of an open failure.",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0437"
+    },
+    {
+      "id": "S15-6",
+      "file": "src/StreamsPlayer.App/PlayerWindow.Commands.cs",
+      "line": 121,
+      "severity": "Low",
+      "summary": "play for a sleep-stopped video window answers done with state paused and starts nothing; playback resume handles only radio.",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0437"
+    },
+    {
+      "id": "S15-7",
+      "file": "src/StreamsPlayer.App/PlayerWindow.xaml",
+      "line": 134,
+      "severity": "Low",
+      "summary": "SleepTimerBadge is not hit-test visible, so its tooltip with the stop time can never open.",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0437"
     },
     {
       "id": "S16-1",
-      "file": "src/StreamsPlayer.App/ExchangeSourceService.Loop.cs",
-      "line": 250,
-      "severity": "Medium",
-      "summary": "New this week (diff against 05636c2)",
+      "file": "src/StreamsPlayer.App/MainWindow.LibraryBackup.cs",
+      "line": 286,
+      "severity": "High",
+      "summary": "A restore that fails after the commit point is reported as 'library left unchanged' while the commit record stays; later saves write the old state and start-up recovery then overwrites it with the restored one (data loss, or a catalog/pairings mixture).",
       "disposition": "fixed",
-      "evidence": "expected: the periodic keepalive is sent for the whole session after a replacement sign-in | actual: the flag suppresses only the one write before the loop (ExchangeSourceService.Loop.cs:201)"
+      "evidence": "expected: what the user is told after a failed restore matches what the next start does | actual: a failure past the commit point is recovered at once and reported as restored, or both stores close for the session and the user is told the change finishes at the next start."
     },
     {
       "id": "S16-2",
-      "file": "src/StreamsPlayer.App/ExchangePasswordWindow.xaml.cs",
-      "line": 265,
+      "file": "src/StreamsPlayer.App/MainWindow.LibraryBackup.cs",
+      "line": 403,
       "severity": "Medium",
-      "summary": "New this week",
+      "summary": "Post-bank settlement never rewrites a lone TV binding (or hidden URL) that differs from the bank URL by scheme or trailing slash, so the restored pairing or hide never takes effect (STREAM-LIBRARY-BACKUP rule 23).",
       "disposition": "fixed",
-      "evidence": "expected: Enter on Cancel or on the link stays that control's own key | actual: Enter saves only while a password box holds the focus"
+      "evidence": "expected: a lone restored TV pairing takes effect when its bank row arrives | actual: same change as S13-2, so `SettleTvScheduleBindingsAfterBankAsync` now receives the rewritten binding and saves it."
     },
     {
       "id": "S16-3",
-      "file": "src/StreamsPlayer.App/ExchangeSourceService.Loop.cs",
-      "line": 52,
-      "severity": "Low",
-      "summary": "`backoffSeconds` is a local of `RunAsync` that is only ever doubled (line 171) and never reset to 1 after a session that was authenticated and held",
+      "file": "src/StreamsPlayer.App/MainWindow.StandardSettings.cs",
+      "line": 95,
+      "severity": "Medium",
+      "summary": "A library restore or STANDARD apply that changes the radio volume bypasses the tray mute: muted radio starts sounding while Mute stays checked.",
       "disposition": "fixed",
-      "evidence": "expected: the first retry after a held session waits 1 second | actual: backoffSeconds is set back to 1 once a session was held (ExchangeSourceService.Loop.cs:109)"
+      "evidence": "expected: a restored or applied radio volume stays silent under the tray mute | actual: both audio engines receive `EffectiveAudioVolume(after.AudioVolume)`."
     },
     {
       "id": "S16-4",
-      "file": "src/StreamsPlayer.App/ExchangePasswordWindow.xaml.cs",
-      "line": 155,
+      "file": "src/StreamsPlayer.App/MainWindow.LibraryBackup.cs",
+      "line": 17,
       "severity": "Low",
-      "summary": "`RunChangeAsync` (the kit path, the only live one: `ShowDialog` never shows the Window itself) has no try/finally around `SetRequestBusy(true)` ... `ChangePasswordAsync`",
-      "disposition": "fixed",
-      "evidence": "expected: a fault while changing the password does not leave the dialog locked | actual: the request runs in try/finally that calls SetRequestBusy(false)"
+      "summary": "WaitingCatalogReferenceCount scans the whole catalog on the UI thread and is read several times on every Library settings refresh.",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0437"
     },
     {
       "id": "S16-5",
-      "file": "src/StreamsPlayer.App/ExchangeSourceService.ControllerCommands.cs",
-      "line": 95,
+      "file": "src/StreamsPlayer.App/MainWindow.SystemTray.cs",
+      "line": 142,
       "severity": "Low",
-      "summary": "`PostControlEnvelopeAsync` maps an `OperationCanceledException` of the caller's token to `false` (`ExchangeSourceService.Producer.cs:91-94`), and `SendCommandAsync` maps `false` to `RefusedLocally(\"unavailable\")`, which is documented as \"no request ever left\"",
+      "summary": "SystemCommands.RestoreWindow is posted, so EnsureCatalogOnActiveDisplay sees Minimized and returns: the multi-monitor re-fit never runs on restore from the tray.",
       "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "ticket": "STRWIN-0437"
     },
     {
       "id": "S16-6",
-      "file": "src/StreamsPlayer.App/ExchangeSourceService.Loop.cs",
-      "line": 129,
+      "file": "src/StreamsPlayer.App/MainWindow.TvSchedule.cs",
+      "line": 315,
       "severity": "Low",
-      "summary": "`IsConnectionFailure` lists the expected failure types, and the loop's catch is filtered by it",
+      "summary": "The already open TV guide is owned by the catalog, so it is hidden while the catalog is minimized or in the tray and a player's TV guide button does nothing.",
       "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "ticket": "STRWIN-0437"
+    },
+    {
+      "id": "S16-7",
+      "file": "src/StreamsPlayer.App/MainWindow.BroadcastImport.cs",
+      "line": 242,
+      "severity": "Low",
+      "summary": "The dead-broadcast notice tests IsCompact instead of IsCatalogHidden: tray Previous/Next can pop a modal owned by the hidden catalog.",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0437"
+    },
+    {
+      "id": "S16-8",
+      "file": "src/StreamsPlayer.App/MainWindow.CommandWindow.cs",
+      "line": 93,
+      "severity": "Low",
+      "summary": "'window minimize' while in the tray calls Show() and leaves a stray minimized window with no taskbar button, with the catalog still marked hidden.",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0437"
     },
     {
       "id": "S17-1",
-      "file": "src/StreamsPlayer.App/AppDeviceCommands.cs",
-      "line": 264,
+      "file": "src/StreamsPlayer.App/MainWindow.CommandWindow.cs",
+      "line": 93,
       "severity": "Medium",
-      "summary": "`device ring` without `--seconds` does nothing and answers success",
+      "summary": "`window set --state minimized` while the player is already hidden in the notification area falls through to `Show()` (line 99) and leaves `_hiddenToTray` true with `ShowInTaskbar` false: a stray minimized window appears, and after the user restores it the catalog is visible but still counted as hidden (dialogs suppressed or deferred, minimizing no longer goes to the tray).",
       "disposition": "fixed",
-      "evidence": "expected: device ring without --seconds chimes for 5 seconds | actual: the documented default is applied when the option is absent"
+      "evidence": "expected: `window set --state minimized` leaves a tray-hidden window alone | actual: `SetOwnWindowState` returns without touching it."
     },
     {
       "id": "S17-2",
-      "file": "src/StreamsPlayer.App/AppDeviceCommands.cs",
-      "line": 197,
+      "file": "src/StreamsPlayer.App/MainWindow.CommandWindow.cs",
+      "line": 93,
       "severity": "Medium",
-      "summary": "`device keep-awake` shares one thread-affine OS state with `WakeGuard` and breaks both",
+      "summary": "`window set --state maximized` from the tray (window was not maximized before hiding) calls RestoreFromTray(), which posts an asynchronous SC_RESTORE (MainWindow.SystemTray.cs:142), then maximizes synchronously (line 102); the posted restore arrives afterwards and returns the window to normal while the command answers `maximized`.",
       "disposition": "fixed",
-      "evidence": "expected: device keep-awake --minutes N ends after N minutes and leaves the playback hold alone | actual: the hold is a counted WakeGuard request lifted on the UI thread"
+      "evidence": "expected: `maximized` from the tray stays maximized | actual: the before-tray state is set to maximized first, so the restore posts no `SC_RESTORE`."
     },
     {
       "id": "S17-3",
-      "file": "src/StreamsPlayer.App/AddStreamWindow.xaml.cs",
-      "line": 33,
+      "file": "src/StreamsPlayer.App/MainWindow.FastMediaSorterPlayback.cs",
+      "line": 59,
       "severity": "Low",
-      "summary": "Since the Add/Edit dialog moved to `KitDialogHelper.ShowDialog(EditorDialog)`, `AddStreamWindow` is only a data holder, but it still derives from `Window`, runs `InitializeComponent()` (the full XAML, with the live option row and buttons) and is given `Owner = this` by ..",
+      "summary": "The broadcast audio volume is captured before the connection is opened; a tray Mute (or slider move) made while connecting reaches a leg that has no player yet, and the player is then created with the stale volume (FastMediaSorterAudioPlayback.cs:142), so the radio sounds while Mute is checked.",
       "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
-    },
-    {
-      "id": "S17-4",
-      "file": "src/StreamsPlayer.App/AppDeviceInterop.cs",
-      "line": 147,
-      "severity": "Low",
-      "summary": "(Outside this slice's file list, recorded because `device status` is its only per-request caller besides `AppScreenCapture`.) `IsWorkstationLocked` reads the current desktop with `GetThreadDesktop(AppDomain.GetCurrentThreadId())`",
-      "disposition": "fixed",
-      "evidence": "expected: device status says whether the workstation is locked | actual: the input desktop's name is read; unlocked answered false in the live run"
-    },
-    {
-      "id": "S17-5",
-      "file": "src/StreamsPlayer.App/AppDeviceCommands.cs",
-      "line": 264,
-      "severity": "Low",
-      "summary": "`_ring` is cleared only by `--stop` or a new ring; when a chime ends by itself `_ring` stays non-null, so a later `device ring --stop` answers `stopped: true` although nothing was sounding (`var ringing = _ring is not null`)",
-      "disposition": "fixed",
-      "evidence": "expected: --stop after the chime ended by itself answers that nothing was sounding | actual: the source cancels itself at the end and stopped reads that state"
+      "ticket": "STRWIN-0437"
     },
     {
       "id": "S18-1",
-      "file": "src/StreamsPlayer.Core/ExchangeDirectory.cs",
-      "line": 575,
+      "file": "src/StreamsPlayer.App/PlayerWindow.SleepTimer.cs",
+      "line": 105,
       "severity": "Medium",
-      "summary": "One directory record with invalid UTF-8 bytes stops this PC's exchange session for good",
+      "summary": "The sleep timer expires over a final verdict: Retry then plays behind the sleep notice with supervision off, and Play on the notice leaves the broadcast panel and ended latch set (duplicate of S15-1).",
       "disposition": "fixed",
-      "evidence": "expected: a directory record with invalid UTF-8 costs the record, not the session | actual: IsOversize drops an unreadable record and any other unreadable frame ends the connection for a reconnect; ARecordThatIsNotValidUtf8CostsTheRecordAndKeepsTheRest passes"
+      "evidence": "expected: Retry and Reconnect after a timer expiry play with supervision on | actual: same guard as S15-1, so the sleep-stopped state is never entered over a verdict."
     },
     {
       "id": "S18-2",
-      "file": "src/StreamsPlayer.Core/DiagnosticArchiveBuilder.cs",
-      "line": 93,
+      "file": "src/StreamsPlayer.App/PlayerWindow.PictureAndStats.cs",
+      "line": 36,
+      "severity": "Medium",
+      "summary": "A remembered Deinterlace Off is never handed to a FlyleafLib engine that has not opened yet, so it is lost on reopen, reconnect, quality switch and retry while the menu still shows Off.",
+      "disposition": "fixed",
+      "evidence": "expected: a remembered Deinterlace Off survives reopen, reconnect, quality switch and retry | actual: the mode is handed to every new engine and FlyleafLib applies it again at the first buffered picture, when its video processor is chosen."
+    },
+    {
+      "id": "S18-3",
+      "file": "src/StreamsPlayer.App/PlayerWindow.xaml.cs",
+      "line": 981,
+      "severity": "Medium",
+      "summary": "The status and quality-ladder probes (also PlayerWindow.Quality.cs:170) omit the channel's HTTP headers, so a header-gated source answers 403 and one open error becomes a hard failure instead of a reconnect.",
+      "disposition": "fixed",
+      "evidence": "expected: the player's status and ladder probes send the channel's User-Agent and Referer | actual: both send `StreamHttpHeaders.ForChannel` through the new `ApplyTo`."
+    },
+    {
+      "id": "S18-4",
+      "file": "src/StreamsPlayer.App/PlayerWindow.PictureAndStats.cs",
+      "line": 136,
       "severity": "Low",
-      "summary": "`BuildForReview` stages each archive in `%TEMP%\\StreamsPlayer\\log-reports`, and the only paths that delete it are review cancel, composer cancel and `PromoteToOutputFolder`",
+      "summary": "The stats overlay is not refreshed after a terminal failure or broadcast end and keeps showing the last live values.",
       "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "ticket": "STRWIN-0437"
+    },
+    {
+      "id": "S18-5",
+      "file": "src/StreamsPlayer.App/PlayerWindow.SleepTimer.cs",
+      "line": 163,
+      "severity": "Low",
+      "summary": "The sleep badge tooltip can never open because the badge and its parent are not hit-test visible (duplicate of S15-7).",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0437"
+    },
+    {
+      "id": "S18-6",
+      "file": "src/StreamsPlayer.App/PlayerWindow.TvSchedule.cs",
+      "line": 45,
+      "severity": "Low",
+      "summary": "TV guide opened from an always-on-top player appears beneath it; in full screen the menu entry seems to do nothing.",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0437"
+    },
+    {
+      "id": "S18-7",
+      "file": "src/StreamsPlayer.App/PlayerWindow.SleepTimer.cs",
+      "line": 102,
+      "severity": "Low",
+      "summary": "A recovery awaiting its probes when the sleep timer expires can still raise a failure dialog or a reconnect caption (duplicate of S15-2).",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0437"
     },
     {
       "id": "S19-1",
-      "file": "src/StreamsPlayer.App/KitSettingsBroadcastPage.cs",
-      "line": 94,
+      "file": "src/StreamsPlayer.App/ExternalControlWindow.Controller.cs",
+      "line": 265,
       "severity": "Medium",
-      "summary": "The listener cap field and the LAN port field show a value that was never saved",
+      "summary": "A `commands` read refused `not-permitted` is shown as \"The other device is not available right now\" (the reason is dropped by VerbsAsync), and nothing reloads the panel after the person allows this PC on the target.",
       "disposition": "fixed",
-      "evidence": "expected: a refused listener cap or LAN port does not stay on the page as if saved | actual: the field returns to the saved value"
+      "evidence": "expected: a refused `commands` read shows the refusal's own sentence and is retried | actual: the panel words the recorded reason (not-permitted names the next step) and reloads on window activation."
     },
     {
       "id": "S19-2",
-      "file": "src/StreamsPlayer.App/KitSettingsAudioPage.cs",
-      "line": 89,
-      "severity": "Low",
-      "summary": "`ApplyAudioOutputDeviceFromSettingsAsync` and `ApplyAudioChannelModeFromSettingsAsync` push the requested value to the radio engine, the broadcast engine and every open player after `PersistAsync`, whatever the save did",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "file": "src/StreamsPlayer.App/ExternalControlWindow.Controller.cs",
+      "line": 225,
+      "severity": "Medium",
+      "summary": "The panel reuses the cached `commands` answer on every pick and reconnect, so a command allowed on the target stays disabled in \"Not allowed there\" until the window is reopened (REMOTE-CONTROL rule 14: remote.access is live; case W14).",
+      "disposition": "fixed",
+      "evidence": "expected: a command allowed on the target leaves \"Not allowed there\" without reopening the window | actual: a pick and a reconnect re-ask `commands`, and window activation re-asks while a not-allowed entry is shown, redrawing only on a change and keeping the form and answers."
     },
     {
       "id": "S19-3",
-      "file": "src/StreamsPlayer.App/ImportPreviewWindow.xaml.cs",
-      "line": 35,
-      "severity": "Low",
-      "summary": "Same defect as S07-5, for the two import dialogs: each call site (`MainWindow.ImportExport.cs:163` and `:261`) constructs the legacy WPF window (`InitializeComponent`, the whole tree, and `Owner = owner`), then `ShowDialog` is the hidden kit method that never shows it",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "file": "src/StreamsPlayer.App/ExternalControlWindow.Controller.cs",
+      "line": 321,
+      "severity": "Medium",
+      "summary": "A `not-permitted` answer that arrives after the person picked another device reloads the previous device's panel under the new pick (lines 321 and 339); unconfirmed commands then go to the wrong device.",
+      "disposition": "fixed",
+      "evidence": "expected: a late not-permitted of another device leaves the current pick alone | actual: both refusal paths reload only when the answering device is still the chosen online one."
     },
     {
       "id": "S19-4",
-      "file": "src/StreamsPlayer.App/KitSettingsFilesPage.cs",
-      "line": 172,
+      "file": "src/StreamsPlayer.App/ExternalControlWindow.Controller.cs",
+      "line": 196,
       "severity": "Low",
-      "summary": "\"Open folder\" on a capture folder that does not exist yet (the role defaults `Pictures\\Frames`, `Videos\\Recordings`, `Music\\Recordings`, `Pictures\\Screenshots` are created at the first capture, `CaptureFolders.CanWrite`) calls `LogReportMailer.OpenFolder` on a missing path, which fails and ..",
+      "summary": "S08-3 fix incomplete: after the chosen device vanishes, _currentDevice is set to null, so the next directory refresh switches to the first other online device and overwrites the remembered pick.",
       "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "ticket": "STRWIN-0437"
     },
     {
       "id": "S19-5",
-      "file": "src/StreamsPlayer.App/KitSettingsLibraryPage.cs",
-      "line": 191,
+      "file": "src/StreamsPlayer.App/ExternalControlWindow.Controller.cs",
+      "line": 339,
       "severity": "Low",
-      "summary": "The TV schedule address row looks like a setting but is a session field: `Write` only sets `KitSettingsSession.TvScheduleAddress`, and the address is stored only inside the downloaded schedule document",
+      "summary": "The `not-permitted` refusal text is written into the group and erased at once by the forced reload, so the button just moves to \"Not allowed there\" with no message.",
       "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "ticket": "STRWIN-0437"
     },
     {
-      "id": "S20-8",
-      "file": "src/StreamsPlayer.Core/RemoteCommandPayload.cs",
-      "line": 103,
-      "severity": "High",
-      "summary": "`RemoteCommandRequest.TryParse` clones `args` as sent (lines 103-110) and checks unknown member names only at the top level (line 85); a JSON object with the same member name twice parses (`JsonDocument` keeps both) and is handed on",
-      "disposition": "fixed",
-      "evidence": "expected: a remote request whose arguments repeat a name is refused before consent | actual: the repeated member becomes a repeated option and the strict parser refuses it; An_option_given_twice_is_refused passes"
+      "id": "S19-6",
+      "file": "src/StreamsPlayer.App/ExternalControlWindow.Controller.cs",
+      "line": 29,
+      "severity": "Low",
+      "summary": "The RemoteCommandController is per window: closing and reopening during a power countdown loses `device power-cancel` and the sent list.",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0437"
+    },
+    {
+      "id": "S19-7",
+      "file": "src/StreamsPlayer.App/ExternalControlWindow.Controller.cs",
+      "line": 64,
+      "severity": "Low",
+      "summary": "A language change while the window is open reloads only the chosen device's panel; picker entries, sent list, accepted-commands list and recent requests stay in the old language.",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0437"
     },
     {
       "id": "S20-1",
-      "file": "src/StreamsPlayer.Core/RemoteControlStore.cs",
-      "line": 64,
+      "file": "src/StreamsPlayer.Core/TvScheduleMerger.cs",
+      "line": 34,
       "severity": "Medium",
-      "summary": "`WriteAsync` returns false, silently, in two cases: the file was unreadable at its last load (lines 66-72, the guard stays set for the whole session) and any write failure (lines 84-96)",
+      "summary": "Multi-source merge keys channels by XMLTV id only. The same station under different ids in two guides stays two schedule channels with one display name, BuildNameIndex drops that name as ambiguous (TvScheduleMatcher.cs:83-92), and catalog channels without an exact tvg-id lose the schedule that either guide alone gave them.",
       "disposition": "fixed",
-      "evidence": "expected: a command that must not run twice is not run when its record could not be saved | actual: the write result is checked and such a verb answers io-error instead of running"
+      "evidence": "expected: one station under two ids in two guides still matches by name | actual: the merger leaves the shared name on the earliest guide's channel that has programmes, and the other id stays bindable by identifier."
     },
     {
       "id": "S20-2",
-      "file": "src/StreamsPlayer.Core/RemoteCommandLog.cs",
-      "line": 67,
-      "severity": "Low",
-      "summary": "The log is bounded by count (500) and not by size",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "file": "src/StreamsPlayer.Core/StreamCatalogStore.cs",
+      "line": 119,
+      "severity": "Medium",
+      "summary": "A restore failure after the commit point (a File.Move in LibraryRestoreCommitter fails) is rethrown with both stores still writable. Later saves are then overwritten at the next start when recovery applies the staged files, although the user was told the restore failed; breaks STREAM-LIBRARY-BACKUP rules 27-28.",
+      "disposition": "fixed",
+      "evidence": "expected: both stores are unwritable after an unfinished restore until the next start | actual: the store holds a flag that no load clears and marks the bindings unreadable."
     },
     {
       "id": "S20-3",
-      "file": "src/StreamsPlayer.Core/RemoteCommandLog.cs",
-      "line": 25,
-      "severity": "Low",
-      "summary": "`RemoteCommandTarget.HandleAsync` (RemoteCommandTarget.cs:352-358) adds one log line for every box that does not open, with the frame's unverified routing id, and `AddLogAsync` rewrites the whole file each time",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "file": "src/StreamsPlayer.Core/TvScheduleMerger.cs",
+      "line": 63,
+      "severity": "Medium",
+      "summary": "Source priority applies only to identical (id, start, stop) slots. Overlapping programmes with different boundaries from two guides are both kept: the guide shows duplicates, 'next' can repeat the programme on air, and the lower-priority source takes over 'now' (TvSchedule.cs:129-133).",
+      "disposition": "fixed",
+      "evidence": "expected: a later guide never adds a programme overlapping an earlier guide's on the same channel | actual: overlapping later programmes are dropped and non-overlapping ones still fill gaps."
     },
     {
       "id": "S20-4",
-      "file": "src/StreamsPlayer.Core/VisibleText.cs",
-      "line": 37,
+      "file": "src/StreamsPlayer.Core/TvScheduleStore.cs",
+      "line": 56,
       "severity": "Low",
-      "summary": "`IsHidden` covers C0/C1 controls, U+061C, U+FEFF, U+200B-200F, U+2028-202E and U+2060-2069. The text is the consent dialog's and the log's view of a command another device wrote (`RemoteControlText.Command`, `TerminalText`, `FormatFullLogLine`), whose point is that screen and execution cannot differ",
+      "summary": "MarkBindingsUnreadable after a failed restore recovery is cleared by the next successful read (LoadTvScheduleAsync in the same start-up), and Delete() ignores it, so the fail-closed mark of STREAM-LIBRARY-BACKUP rule 28 does not hold.",
       "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "ticket": "STRWIN-0437"
     },
     {
       "id": "S20-5",
-      "file": "src/StreamsPlayer.Core/StreamPreferences.cs",
-      "line": 107,
+      "file": "src/StreamsPlayer.Core/RemotePowerInputGuard.cs",
+      "line": 119,
       "severity": "Low",
-      "summary": "When `stream-preferences.json` is unreadable at load, `LoadAsync` sets `_unreadable` and `SaveAsync` throws `IOException` for the rest of the session",
+      "summary": "The media key is injected before it is recorded and the countdown reads the last-input tick outside MediaKeyGate, so a poll (or the session baseline) falling in between reports genuine input and cancels the remote power countdown.",
       "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "ticket": "STRWIN-0437"
     },
     {
       "id": "S20-6",
-      "file": "src/StreamsPlayer.Core/StandardSettings.cs",
+      "file": "src/StreamsPlayer.Core/TvScheduleService.cs",
       "line": 50,
       "severity": "Low",
-      "summary": "`Declarations` exchanges `audioVolume`, `videoVolume` and `videoMuted`, and the apply method says the values \"act at once\"",
+      "summary": "Schedule addresses are deduplicated case-insensitively over the whole URL, so two addresses differing only in path or query case collapse into one and the second is silently not downloaded or stored.",
       "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "ticket": "STRWIN-0437"
     },
     {
-      "id": "S20-7",
-      "file": "src/StreamsPlayer.Core/RemoteCommandRing.cs",
-      "line": 12,
-      "severity": "Low",
-      "summary": "`RemoteCommandWindow.KeepUntil` adds `ttlSeconds + 300 s` to `issuedAt`",
-      "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
-    },
-    {
-      "id": "X1-1",
-      "file": "src/StreamsPlayer.App/AppDeviceCommands.cs",
-      "line": 275,
+      "id": "S21-1",
+      "file": "src/StreamsPlayer.Core/LibraryRestoreCommitter.cs",
+      "line": 94,
       "severity": "High",
-      "summary": "`device ring`: the manifest says `--seconds` is \"5 to 60 seconds (5 by default)\" and the example `device ring` (no option) expects \"exit 0 while the device chimes\"",
+      "summary": "A failure after the commit point leaves the commit record while the restore is reported as 'library left unchanged'; later saves write the old state and start-up recovery then overwrites it (lost changes or a catalog/pairings mixture). A retry that crashes over the pending record can leave recovery failing on every start. Same defect as S16-1.",
       "disposition": "fixed",
-      "evidence": "expected: device ring without --seconds chimes for 5 seconds | actual: same fix as S17-1"
+      "evidence": "expected: nothing is staged over a pending commit record and no later save is silently overwritten | actual: `CommitAsync` recovers first and refuses while a record is pending, and every catalog save refuses while one exists."
     },
     {
-      "id": "X1-2",
-      "file": "src/StreamsPlayer.Core/AppCommandLine.cs",
-      "line": 188,
-      "severity": "High",
-      "summary": "The strict parser accepts a repeated option for every verb that has no dedicated `Check` (all `device *` verbs, `volume set`, `window set`, `window full-screen`, `playback toggle|next|previous`, `commands`, ...); `AppPlaybackCommands.Last` / `AppCommandParse.Value` then use the last value",
-      "disposition": "fixed",
-      "evidence": "expected: a repeated option answers exit 10 | actual: the strict parser refuses it; exit 10 in the live run and in An_option_given_twice_is_refused"
-    },
-    {
-      "id": "X1-3",
-      "file": "src/StreamsPlayer.App/AppDeviceCommands.cs",
-      "line": 219,
+      "id": "S21-2",
+      "file": "src/StreamsPlayer.Core/RemoteControlPanelModel.cs",
+      "line": 842,
       "severity": "Medium",
-      "summary": "`device keep-awake --minutes N`: the manifest says the hold lasts N minutes",
+      "summary": "S08-3 fix is incomplete: after the chosen device vanishes the window nulls its current record, so the next directory refresh silently switches the panel to another online device and commands go to the wrong computer.",
       "disposition": "fixed",
-      "evidence": "expected: device keep-awake --minutes N ends after N minutes | actual: same fix as S17-2"
+      "evidence": "expected: the panel stays on a vanished chosen device over any number of directory refreshes | actual: both clearing paths keep the chosen record marked offline, so later refreshes answer KeepUnavailable and never pick another device."
     },
     {
-      "id": "X1-4",
+      "id": "R6-1",
+      "file": "scripts/Invoke-NightlyCheck.ps1",
+      "line": 84,
+      "severity": "Low",
+      "summary": "The S05-5 fix (STRWIN-0440) makes .git a real directory in the working copy before the copy runs; when the source is a linked worktree its .git is a file, so File.Copy onto that directory throws and -IsolationMode working-copy ends COULD NOT VERIFY.",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0452"
+    },
+    {
+      "id": "R7-1",
+      "file": "src/StreamsPlayer.App/BroadcastProducerService.cs",
+      "line": 242,
+      "severity": "Low",
+      "summary": "R3-2 fix saves the restart choice without _sourceOperations; SaveChosenAsync is an unguarded read-modify-write and a concurrent file write fails silently, so two starts cancelled together (broadcast stop --all) can lose one removal and that source starts at the next launch",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0452"
+    },
+    {
+      "id": "R7-2",
+      "file": "src/StreamsPlayer.App/BroadcastProducerService.cs",
+      "line": 799,
+      "severity": "Low",
+      "summary": "S04-4 incomplete: a cancel or deadline after broadcast-start is queued but before the write is confirmed leaves StartPosted false while the envelope is still written, so no broadcast-end is sent and a dead broadcast stays listed until the session ends",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0452"
+    },
+    {
+      "id": "R7-3",
+      "file": "src/StreamsPlayer.App/ExchangeSourceService.cs",
+      "line": 180,
+      "severity": "Low",
+      "summary": "S11-2 fix regression: the account is snapshotted and saved while the control loop still writes it (RememberLeaf, AccountBecameMember, EndForRefusal), so its changes are overwritten and a loop-side save can put Enabled=true back on disk after a switch-off",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0452"
+    },
+    {
+      "id": "R8-1",
       "file": "src/StreamsPlayer.App/Program.cs",
-      "line": 136,
+      "line": 178,
       "severity": "Medium",
-      "summary": "`coldStart: start` verbs (`show`, `play`, `channel add`)",
+      "summary": "Regression of the S09-1 fix: a launch spelling sent to a running copy goes as the legacy launch line into PlayChannelAsync, so a station shortcut or .spres double-clicked while that radio plays stops it, and a video channel opens a second player window (26.1213.0121 forwarded a canonical, idempotent play). A queued launch of the resumed station toggles it off the same way.",
       "disposition": "fixed",
-      "evidence": "expected: the manifest describes what a cold play really does | actual: the examples of docs/cli-commands.json say the exit code holds when the player already runs and that a cold start is the player itself"
+      "evidence": "expected: a launch that names a playing stream leaves it playing | actual: the launch, queued launch and imported-file paths go through PlayOrShowAsync, which uses FindPlaying as the play command does; Release build and Core tests 4586 of 4586 PASS"
     },
     {
-      "id": "X1-5",
-      "file": "src/StreamsPlayer.App/RemotePowerCoordinator.cs",
-      "line": 98,
-      "severity": "Medium",
-      "summary": "`device lock`, `screen-off`, `sleep`, `hibernate`, `restart`, `shutdown`: exit 16 is documented as \"the countdown was cancelled before the action ran - locally, by a person present, or by a device command\"",
-      "disposition": "fixed",
-      "evidence": "expected: a countdown that cannot be shown is not answered as cancelled by a person | actual: it is answered as failed with its own message"
-    },
-    {
-      "id": "X1-6",
-      "file": "docs/cli-commands.json",
-      "line": 599,
+      "id": "R8-2",
+      "file": "src/StreamsPlayer.App/RemoteCommandController.cs",
+      "line": 130,
       "severity": "Low",
-      "summary": "The manifest lists exit 1, \"the audio endpoint answered nothing\"",
+      "summary": "R3-3 is incomplete: an unparsable commands answer records 'schema' without replaceSame, so every window activation adds another line to the 20-line sent list.",
       "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "ticket": "STRWIN-0452"
     },
     {
-      "id": "X1-7",
-      "file": "src/StreamsPlayer.Core/AppPlaybackCommands.cs",
-      "line": 311,
+      "id": "R8-3",
+      "file": "src/StreamsPlayer.App/ExternalControlWindow.Controller.cs",
+      "line": 423,
       "severity": "Low",
-      "summary": "`playback resume` returns `channelId`, `kind` and `state`: `Resumed` removes only `title` from the `Playing` answer",
+      "summary": "S19-5 fix: _pendingRefusalNotice survives when the refused device is no longer chosen (or is offline) and is then shown as the error of the next device loaded.",
       "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "ticket": "STRWIN-0452"
     },
     {
-      "id": "X1-8",
-      "file": "docs/cli-commands.json",
-      "line": 25,
+      "id": "R9-1",
+      "file": "src/StreamsPlayer.App/ExternalControlWindow.Controller.cs",
+      "line": 397,
       "severity": "Low",
-      "summary": "`returns` is `[]` while the remote answer of `commands` is `done` with `data` holding the whole filtered manifest (`schemaVersion`, `product`, `exe`, `cliVersion`, `environment`, `commands` - `RunRemoteCommands`, App.Commands.cs:220-235)",
+      "summary": "Side effect of the S19-5 fix: when a not-permitted answer of device A arrives after another device was picked, _pendingRefusalNotice is set but no reload consumes it (lines 397 and 423), so the next load of a different device shows A's refusal on that device's panel.",
       "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "ticket": "STRWIN-0452"
     },
     {
-      "id": "X1-9",
-      "file": "src/StreamsPlayer.App/BroadcastProducerService.Diagnostics.cs",
-      "line": 112,
+      "id": "R9-2",
+      "file": "src/StreamsPlayer.App/ExternalControlWindow.Controller.cs",
+      "line": 71,
       "severity": "Low",
-      "summary": "`broadcast list`: a broadcast that is still starting is listed with `id` = `\"\"` and `startedAt` = null (lines 112-121); the manifest says one object per active or starting broadcast with \"id, source, title, state, startedAt, ...\" and `broadcast stop --id` says \"the broadcast id returned by ..",
+      "summary": "S19-7 incomplete: a language change does not rebuild the grant table's device picker (All devices, presence and grant summary) or the bulk undo text, which are built from localized strings in code and stay in the old language until the next directory or presentation change.",
       "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "ticket": "STRWIN-0452"
     },
     {
-      "id": "X1-10",
-      "file": "src/StreamsPlayer.App/AppDeviceInterop.cs",
-      "line": 251,
+      "id": "R9-3",
+      "file": "src/StreamsPlayer.App/RemoteCommandController.cs",
+      "line": 130,
       "severity": "Low",
-      "summary": "`device brightness-set`: manifest exit 0 \"every monitor took the brightness command\", exit 1 \"no monitor of this device takes a brightness command\"",
+      "summary": "R3-3 incomplete: a commands answer that does not parse is recorded without replaceSame, and the failed read is retried on every window activation, so each activation still adds one line to the 20-line sent list.",
       "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "ticket": "STRWIN-0452"
     },
     {
-      "id": "X1-11",
-      "file": "src/StreamsPlayer.App/AppDeviceInterop.cs",
-      "line": 124,
+      "id": "R10-1",
+      "file": "src/StreamsPlayer.App/MainWindow.PinnedSection.cs",
+      "line": 152,
       "severity": "Low",
-      "summary": "`batteryPercent` is documented \"in percent, or null with no battery\"",
+      "summary": "Incomplete S12-5 fix: the height shares ignore the header rows and the pinned single-row floor, and with the main section collapsed the pinned list still takes all of CatalogArea below groups capped at half of it; in My streams the pinned bottom and the Saved channels header can be clipped, and at minimum window height the saved list still gets zero height.",
       "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "ticket": "STRWIN-0452"
     },
     {
-      "id": "X1-12",
-      "file": "docs/cli-commands.json",
-      "line": 1288,
+      "id": "R11-1",
+      "file": "src/StreamsPlayer.App/TvGuideWindow.xaml.cs",
+      "line": 168,
       "severity": "Low",
-      "summary": "`timeoutMs` is 600000, the manifest's own maximum (`AppCommandLimits.MaximumTimeoutMs`), and `--delay-seconds` goes to 600 (effective wait max(15, n) plus the final countdown)",
+      "summary": "A changed guide view (other tab, search text, other channel) asks for no scroll, and WPF keeps the list offset across a new ItemsSource, so the new view opens at the old row number instead of at what is on now.",
       "disposition": "ticketed",
-      "ticket": "STRWIN-0374"
+      "ticket": "STRWIN-0452"
+    },
+    {
+      "id": "R11-2",
+      "file": "src/StreamsPlayer.Core/TvScheduleStore.cs",
+      "line": 82,
+      "severity": "Low",
+      "summary": "After a failed restore recovery, Remove TV schedule keeps the bindings file (STRWIN-0448) but still asks to remove the channel bindings and reports success; the pairings come back at the next start.",
+      "disposition": "ticketed",
+      "ticket": "STRWIN-0452"
     }
   ],
   "files": [
@@ -1119,32 +1236,57 @@
     {
       "path": ".github/workflows/release.yml",
       "read": true,
-      "findings": 2
+      "findings": 0
     },
     {
       "path": "Directory.Build.props",
       "read": true,
-      "findings": 1
+      "findings": 0
     },
     {
       "path": "build.ps1",
       "read": true,
+      "findings": 0
+    },
+    {
+      "path": "publishing/installer/StreamsPlayer.iss",
+      "read": true,
       "findings": 1
     },
     {
-      "path": "installer/StreamsPlayer.iss",
+      "path": "publishing/msix/AppxManifest.xml",
       "read": true,
       "findings": 0
     },
     {
-      "path": "msix/AppxManifest.xml",
+      "path": "publishing/msix/build-msix.ps1",
+      "read": true,
+      "findings": 1
+    },
+    {
+      "path": "publishing/winget/templates/SerZhyAle.StreamsPlayer.installer.yaml",
       "read": true,
       "findings": 0
     },
     {
-      "path": "msix/build-msix.ps1",
+      "path": "publishing/winget/templates/SerZhyAle.StreamsPlayer.locale.en-US.yaml",
       "read": true,
       "findings": 1
+    },
+    {
+      "path": "publishing/winget/templates/SerZhyAle.StreamsPlayer.locale.ru-RU.yaml",
+      "read": true,
+      "findings": 0
+    },
+    {
+      "path": "publishing/winget/templates/SerZhyAle.StreamsPlayer.locale.uk-UA.yaml",
+      "read": true,
+      "findings": 0
+    },
+    {
+      "path": "publishing/winget/templates/SerZhyAle.StreamsPlayer.yaml",
+      "read": true,
+      "findings": 0
     },
     {
       "path": "run.ps1",
@@ -1154,12 +1296,12 @@
     {
       "path": "scripts/Assert-AuditVerdict.ps1",
       "read": true,
-      "findings": 1
+      "findings": 0
     },
     {
       "path": "scripts/Assert-ConsoleCompanion.ps1",
       "read": true,
-      "findings": 0
+      "findings": 1
     },
     {
       "path": "scripts/Assert-PinnedNatives.ps1",
@@ -1177,12 +1319,32 @@
       "findings": 0
     },
     {
+      "path": "scripts/FileDoCli.ps1",
+      "read": true,
+      "findings": 0
+    },
+    {
       "path": "scripts/Get-ExistingReleaseState.ps1",
       "read": true,
       "findings": 0
     },
     {
+      "path": "scripts/Invoke-NightlyCheck.ps1",
+      "read": true,
+      "findings": 4
+    },
+    {
+      "path": "scripts/Invoke-ReleaseGate.ps1",
+      "read": true,
+      "findings": 2
+    },
+    {
       "path": "scripts/Invoke-ReleaseLedger.ps1",
+      "read": true,
+      "findings": 0
+    },
+    {
+      "path": "scripts/Invoke-ReleaseTiming.ps1",
       "read": true,
       "findings": 0
     },
@@ -1199,7 +1361,22 @@
     {
       "path": "scripts/New-ReleaseDossier.ps1",
       "read": true,
+      "findings": 3
+    },
+    {
+      "path": "scripts/NightlyTicket.ps1",
+      "read": true,
       "findings": 0
+    },
+    {
+      "path": "scripts/Register-NightlyCheck.ps1",
+      "read": true,
+      "findings": 0
+    },
+    {
+      "path": "scripts/ReleaseTiming.ps1",
+      "read": true,
+      "findings": 1
     },
     {
       "path": "scripts/ReleaseVersion.ps1",
@@ -1224,7 +1401,7 @@
     {
       "path": "scripts/StoreSubmission.ps1",
       "read": true,
-      "findings": 0
+      "findings": 1
     },
     {
       "path": "scripts/Test-CheckPlacement.ps1",
@@ -1242,9 +1419,19 @@
       "findings": 0
     },
     {
+      "path": "scripts/Test-FileDoCli.ps1",
+      "read": true,
+      "findings": 0
+    },
+    {
       "path": "scripts/Test-MeasureCaptureTimes.ps1",
       "read": true,
       "findings": 0
+    },
+    {
+      "path": "scripts/Test-NightlyCheck.ps1",
+      "read": true,
+      "findings": 3
     },
     {
       "path": "scripts/Test-ReleaseArtifactVersion.ps1",
@@ -1252,7 +1439,17 @@
       "findings": 0
     },
     {
+      "path": "scripts/Test-ReleaseGate.ps1",
+      "read": true,
+      "findings": 0
+    },
+    {
       "path": "scripts/Test-ReleaseLedger.ps1",
+      "read": true,
+      "findings": 0
+    },
+    {
+      "path": "scripts/Test-ReleaseTiming.ps1",
       "read": true,
       "findings": 0
     },
@@ -1279,7 +1476,7 @@
     {
       "path": "scripts/Test-UiKitConsumption.ps1",
       "read": true,
-      "findings": 1
+      "findings": 0
     },
     {
       "path": "scripts/TestResultSummary.ps1",
@@ -1314,7 +1511,7 @@
     {
       "path": "scripts/check-fast.ps1",
       "read": true,
-      "findings": 0
+      "findings": 2
     },
     {
       "path": "scripts/check-help.ps1",
@@ -1324,22 +1521,22 @@
     {
       "path": "scripts/check.ps1",
       "read": true,
-      "findings": 1
+      "findings": 0
     },
     {
       "path": "scripts/release.ps1",
       "read": true,
-      "findings": 0
+      "findings": 1
     },
     {
       "path": "scripts/smoke-playback.ps1",
       "read": true,
-      "findings": 1
+      "findings": 0
     },
     {
       "path": "scripts/test.ps1",
       "read": true,
-      "findings": 1
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.App/AddStreamWindow.xaml",
@@ -1349,7 +1546,7 @@
     {
       "path": "src/StreamsPlayer.App/AddStreamWindow.xaml.cs",
       "read": true,
-      "findings": 1
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.App/App.BroadcastCommands.cs",
@@ -1369,17 +1566,17 @@
     {
       "path": "src/StreamsPlayer.App/App.xaml.cs",
       "read": true,
-      "findings": 0
+      "findings": 3
     },
     {
       "path": "src/StreamsPlayer.App/AppDeviceCommands.cs",
       "read": true,
-      "findings": 5
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.App/AppDeviceInterop.cs",
       "read": true,
-      "findings": 12
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.App/AppPaths.cs",
@@ -1399,12 +1596,17 @@
     {
       "path": "src/StreamsPlayer.App/AppShellCommand.cs",
       "read": true,
-      "findings": 1
+      "findings": 0
+    },
+    {
+      "path": "src/StreamsPlayer.App/AppShellProcess.cs",
+      "read": true,
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.App/AppToast.cs",
       "read": true,
-      "findings": 2
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.App/AssemblyInfo.cs",
@@ -1452,6 +1654,11 @@
       "findings": 0
     },
     {
+      "path": "src/StreamsPlayer.App/BroadcastAudioWindow.SleepTimer.cs",
+      "read": true,
+      "findings": 1
+    },
+    {
       "path": "src/StreamsPlayer.App/BroadcastAudioWindow.xaml",
       "read": true,
       "findings": 0
@@ -1459,7 +1666,7 @@
     {
       "path": "src/StreamsPlayer.App/BroadcastAudioWindow.xaml.cs",
       "read": true,
-      "findings": 2
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.App/BroadcastCredentialsSession.cs",
@@ -1489,12 +1696,12 @@
     {
       "path": "src/StreamsPlayer.App/BroadcastPasswordWindow.xaml.cs",
       "read": true,
-      "findings": 1
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.App/BroadcastProducerService.Diagnostics.cs",
       "read": true,
-      "findings": 1
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.App/BroadcastProducerService.Drive.cs",
@@ -1514,12 +1721,12 @@
     {
       "path": "src/StreamsPlayer.App/BroadcastProducerService.Video.cs",
       "read": true,
-      "findings": 0
+      "findings": 1
     },
     {
       "path": "src/StreamsPlayer.App/BroadcastProducerService.cs",
       "read": true,
-      "findings": 5
+      "findings": 7
     },
     {
       "path": "src/StreamsPlayer.App/BroadcastQrCode.cs",
@@ -1569,7 +1776,7 @@
     {
       "path": "src/StreamsPlayer.App/BroadcastWindow.xaml.cs",
       "read": true,
-      "findings": 1
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.App/BroadcastsWindow.Drive.cs",
@@ -1584,7 +1791,7 @@
     {
       "path": "src/StreamsPlayer.App/BroadcastsWindow.xaml.cs",
       "read": true,
-      "findings": 2
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.App/BrowserLauncher.cs",
@@ -1639,7 +1846,7 @@
     {
       "path": "src/StreamsPlayer.App/CollectionsWindow.xaml.cs",
       "read": true,
-      "findings": 2
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.App/CommandConsole.cs",
@@ -1678,6 +1885,11 @@
     },
     {
       "path": "src/StreamsPlayer.App/CurrentLog.cs",
+      "read": true,
+      "findings": 0
+    },
+    {
+      "path": "src/StreamsPlayer.App/DetachedProcessLauncher.cs",
       "read": true,
       "findings": 0
     },
@@ -1824,7 +2036,7 @@
     {
       "path": "src/StreamsPlayer.App/ExchangePasswordWindow.xaml.cs",
       "read": true,
-      "findings": 2
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.App/ExchangeQrReader.cs",
@@ -1844,7 +2056,7 @@
     {
       "path": "src/StreamsPlayer.App/ExchangeSourceService.ControllerCommands.cs",
       "read": true,
-      "findings": 1
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.App/ExchangeSourceService.Directory.cs",
@@ -1869,7 +2081,7 @@
     {
       "path": "src/StreamsPlayer.App/ExchangeSourceService.Loop.cs",
       "read": true,
-      "findings": 3
+      "findings": 1
     },
     {
       "path": "src/StreamsPlayer.App/ExchangeSourceService.Password.cs",
@@ -1894,7 +2106,7 @@
     {
       "path": "src/StreamsPlayer.App/ExchangeSourceService.cs",
       "read": true,
-      "findings": 0
+      "findings": 2
     },
     {
       "path": "src/StreamsPlayer.App/ExchangeTlsConnection.cs",
@@ -1919,7 +2131,7 @@
     {
       "path": "src/StreamsPlayer.App/ExternalControlWindow.Controller.cs",
       "read": true,
-      "findings": 3
+      "findings": 11
     },
     {
       "path": "src/StreamsPlayer.App/ExternalControlWindow.Controllers.cs",
@@ -1929,7 +2141,7 @@
     {
       "path": "src/StreamsPlayer.App/ExternalControlWindow.Panel.cs",
       "read": true,
-      "findings": 3
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.App/ExternalControlWindow.xaml",
@@ -1939,7 +2151,7 @@
     {
       "path": "src/StreamsPlayer.App/ExternalControlWindow.xaml.cs",
       "read": true,
-      "findings": 1
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.App/FailureCauseText.cs",
@@ -1984,7 +2196,7 @@
     {
       "path": "src/StreamsPlayer.App/FlyleafVideoBackend.cs",
       "read": true,
-      "findings": 1
+      "findings": 2
     },
     {
       "path": "src/StreamsPlayer.App/ForegroundActivation.cs",
@@ -2039,7 +2251,7 @@
     {
       "path": "src/StreamsPlayer.App/HiddenChannelsWindow.xaml.cs",
       "read": true,
-      "findings": 1
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.App/IVideoBackend.cs",
@@ -2054,7 +2266,7 @@
     {
       "path": "src/StreamsPlayer.App/ImportPreviewWindow.xaml.cs",
       "read": true,
-      "findings": 1
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.App/ImportUrlWindow.xaml",
@@ -2079,17 +2291,17 @@
     {
       "path": "src/StreamsPlayer.App/KitSettingsAudioPage.cs",
       "read": true,
-      "findings": 1
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.App/KitSettingsBroadcastPage.cs",
       "read": true,
-      "findings": 1
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.App/KitSettingsExchangePage.Groups.cs",
       "read": true,
-      "findings": 0
+      "findings": 3
     },
     {
       "path": "src/StreamsPlayer.App/KitSettingsExchangePage.cs",
@@ -2099,7 +2311,7 @@
     {
       "path": "src/StreamsPlayer.App/KitSettingsFilesPage.cs",
       "read": true,
-      "findings": 1
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.App/KitSettingsGeneralPage.cs",
@@ -2109,7 +2321,7 @@
     {
       "path": "src/StreamsPlayer.App/KitSettingsLibraryPage.cs",
       "read": true,
-      "findings": 1
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.App/KitSettingsLook.cs",
@@ -2134,7 +2346,7 @@
     {
       "path": "src/StreamsPlayer.App/KitSettingsSession.ExchangeActions.cs",
       "read": true,
-      "findings": 1
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.App/KitSettingsSession.ExchangeExtras.cs",
@@ -2149,12 +2361,12 @@
     {
       "path": "src/StreamsPlayer.App/KitSettingsSession.cs",
       "read": true,
-      "findings": 1
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.App/KitSettingsShell.cs",
       "read": true,
-      "findings": 1
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.App/LanguageChoice.cs",
@@ -2189,7 +2401,7 @@
     {
       "path": "src/StreamsPlayer.App/ListeningHistoryWindow.xaml.cs",
       "read": true,
-      "findings": 1
+      "findings": 2
     },
     {
       "path": "src/StreamsPlayer.App/LocalizationService.cs",
@@ -2254,12 +2466,12 @@
     {
       "path": "src/StreamsPlayer.App/MainWindow.BroadcastCredentials.cs",
       "read": true,
-      "findings": 0
+      "findings": 1
     },
     {
       "path": "src/StreamsPlayer.App/MainWindow.BroadcastImport.cs",
       "read": true,
-      "findings": 0
+      "findings": 1
     },
     {
       "path": "src/StreamsPlayer.App/MainWindow.BroadcastTrust.cs",
@@ -2289,7 +2501,7 @@
     {
       "path": "src/StreamsPlayer.App/MainWindow.CatalogView.cs",
       "read": true,
-      "findings": 1
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.App/MainWindow.ChannelPreviews.cs",
@@ -2324,7 +2536,7 @@
     {
       "path": "src/StreamsPlayer.App/MainWindow.CommandWindow.cs",
       "read": true,
-      "findings": 0
+      "findings": 3
     },
     {
       "path": "src/StreamsPlayer.App/MainWindow.CompactPanel.cs",
@@ -2334,7 +2546,7 @@
     {
       "path": "src/StreamsPlayer.App/MainWindow.Diagnostics.cs",
       "read": true,
-      "findings": 3
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.App/MainWindow.Drive.cs",
@@ -2354,17 +2566,17 @@
     {
       "path": "src/StreamsPlayer.App/MainWindow.ExchangeImport.cs",
       "read": true,
-      "findings": 1
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.App/MainWindow.ExternalControl.cs",
       "read": true,
-      "findings": 2
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.App/MainWindow.Facets.cs",
       "read": true,
-      "findings": 1
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.App/MainWindow.FastMediaSorterBroadcast.cs",
@@ -2374,7 +2586,7 @@
     {
       "path": "src/StreamsPlayer.App/MainWindow.FastMediaSorterPlayback.cs",
       "read": true,
-      "findings": 0
+      "findings": 1
     },
     {
       "path": "src/StreamsPlayer.App/MainWindow.FilterPanel.cs",
@@ -2384,7 +2596,7 @@
     {
       "path": "src/StreamsPlayer.App/MainWindow.Header.cs",
       "read": true,
-      "findings": 1
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.App/MainWindow.Hide.cs",
@@ -2412,6 +2624,11 @@
       "findings": 0
     },
     {
+      "path": "src/StreamsPlayer.App/MainWindow.LibraryBackup.cs",
+      "read": true,
+      "findings": 4
+    },
+    {
       "path": "src/StreamsPlayer.App/MainWindow.Localization.cs",
       "read": true,
       "findings": 0
@@ -2434,12 +2651,12 @@
     {
       "path": "src/StreamsPlayer.App/MainWindow.PinnedSection.cs",
       "read": true,
-      "findings": 0
+      "findings": 1
     },
     {
       "path": "src/StreamsPlayer.App/MainWindow.Preferences.cs",
       "read": true,
-      "findings": 1
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.App/MainWindow.Previews.cs",
@@ -2484,7 +2701,7 @@
     {
       "path": "src/StreamsPlayer.App/MainWindow.StandardSettings.cs",
       "read": true,
-      "findings": 0
+      "findings": 1
     },
     {
       "path": "src/StreamsPlayer.App/MainWindow.SystemMedia.cs",
@@ -2492,9 +2709,14 @@
       "findings": 0
     },
     {
+      "path": "src/StreamsPlayer.App/MainWindow.SystemTray.cs",
+      "read": true,
+      "findings": 1
+    },
+    {
       "path": "src/StreamsPlayer.App/MainWindow.TvSchedule.cs",
       "read": true,
-      "findings": 0
+      "findings": 2
     },
     {
       "path": "src/StreamsPlayer.App/MainWindow.VideoComponents.cs",
@@ -2509,7 +2731,7 @@
     {
       "path": "src/StreamsPlayer.App/MainWindow.xaml.cs",
       "read": true,
-      "findings": 0
+      "findings": 6
     },
     {
       "path": "src/StreamsPlayer.App/MediaFoundationNative.cs",
@@ -2554,7 +2776,7 @@
     {
       "path": "src/StreamsPlayer.App/PlayerWindow.BroadcastEnd.cs",
       "read": true,
-      "findings": 0
+      "findings": 1
     },
     {
       "path": "src/StreamsPlayer.App/PlayerWindow.BroadcastState.cs",
@@ -2564,12 +2786,12 @@
     {
       "path": "src/StreamsPlayer.App/PlayerWindow.Commands.cs",
       "read": true,
-      "findings": 0
+      "findings": 1
     },
     {
       "path": "src/StreamsPlayer.App/PlayerWindow.Geometry.cs",
       "read": true,
-      "findings": 1
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.App/PlayerWindow.Health.cs",
@@ -2602,6 +2824,11 @@
       "findings": 0
     },
     {
+      "path": "src/StreamsPlayer.App/PlayerWindow.PictureAndStats.cs",
+      "read": true,
+      "findings": 2
+    },
+    {
       "path": "src/StreamsPlayer.App/PlayerWindow.Quality.cs",
       "read": true,
       "findings": 0
@@ -2609,22 +2836,27 @@
     {
       "path": "src/StreamsPlayer.App/PlayerWindow.Recording.cs",
       "read": true,
-      "findings": 1
+      "findings": 0
+    },
+    {
+      "path": "src/StreamsPlayer.App/PlayerWindow.SleepTimer.cs",
+      "read": true,
+      "findings": 4
     },
     {
       "path": "src/StreamsPlayer.App/PlayerWindow.TvSchedule.cs",
       "read": true,
-      "findings": 0
+      "findings": 1
     },
     {
       "path": "src/StreamsPlayer.App/PlayerWindow.xaml",
       "read": true,
-      "findings": 0
+      "findings": 1
     },
     {
       "path": "src/StreamsPlayer.App/PlayerWindow.xaml.cs",
       "read": true,
-      "findings": 0
+      "findings": 5
     },
     {
       "path": "src/StreamsPlayer.App/PreviewFrameCache.cs",
@@ -2644,7 +2876,7 @@
     {
       "path": "src/StreamsPlayer.App/Program.cs",
       "read": true,
-      "findings": 2
+      "findings": 4
     },
     {
       "path": "src/StreamsPlayer.App/PromptDismissal.cs",
@@ -2674,17 +2906,17 @@
     {
       "path": "src/StreamsPlayer.App/RemoteCommandController.cs",
       "read": true,
-      "findings": 1
+      "findings": 4
     },
     {
       "path": "src/StreamsPlayer.App/RemoteCommandPrompt.xaml",
       "read": true,
-      "findings": 0
+      "findings": 1
     },
     {
       "path": "src/StreamsPlayer.App/RemoteCommandPrompt.xaml.cs",
       "read": true,
-      "findings": 1
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.App/RemoteCommandTarget.Presentation.cs",
@@ -2694,7 +2926,7 @@
     {
       "path": "src/StreamsPlayer.App/RemoteCommandTarget.cs",
       "read": true,
-      "findings": 2
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.App/RemoteControlText.cs",
@@ -2704,7 +2936,7 @@
     {
       "path": "src/StreamsPlayer.App/RemotePowerCoordinator.cs",
       "read": true,
-      "findings": 3
+      "findings": 2
     },
     {
       "path": "src/StreamsPlayer.App/SecretClipboard.cs",
@@ -2722,7 +2954,17 @@
       "findings": 0
     },
     {
+      "path": "src/StreamsPlayer.App/SiblingInstallRecordWriter.cs",
+      "read": true,
+      "findings": 0
+    },
+    {
       "path": "src/StreamsPlayer.App/SignalHealthAppearance.cs",
+      "read": true,
+      "findings": 0
+    },
+    {
+      "path": "src/StreamsPlayer.App/SleepTimerMenuBuilder.cs",
       "read": true,
       "findings": 0
     },
@@ -2749,7 +2991,7 @@
     {
       "path": "src/StreamsPlayer.App/StreamPreferencesWindow.xaml.cs",
       "read": true,
-      "findings": 2
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.App/StreamQualityLadderProbe.cs",
@@ -2779,7 +3021,7 @@
     {
       "path": "src/StreamsPlayer.App/StreamsPlayer.App.csproj",
       "read": true,
-      "findings": 2
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.App/StreamsPlayerKitBootstrap.cs",
@@ -2794,12 +3036,17 @@
     {
       "path": "src/StreamsPlayer.App/StreamsPlayerKitStrings.cs",
       "read": true,
-      "findings": 1
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.App/SystemMediaControls.cs",
       "read": true,
       "findings": 0
+    },
+    {
+      "path": "src/StreamsPlayer.App/SystemTrayIcon.cs",
+      "read": true,
+      "findings": 1
     },
     {
       "path": "src/StreamsPlayer.App/ThemeService.HighContrast.cs",
@@ -2815,6 +3062,16 @@
       "path": "src/StreamsPlayer.App/TopicLabels.cs",
       "read": true,
       "findings": 0
+    },
+    {
+      "path": "src/StreamsPlayer.App/TvGuideWindow.xaml",
+      "read": true,
+      "findings": 0
+    },
+    {
+      "path": "src/StreamsPlayer.App/TvGuideWindow.xaml.cs",
+      "read": true,
+      "findings": 3
     },
     {
       "path": "src/StreamsPlayer.App/TvScheduleBindingWindow.xaml",
@@ -2852,12 +3109,22 @@
       "findings": 0
     },
     {
+      "path": "src/StreamsPlayer.App/VideoPicturePreferencesFile.cs",
+      "read": true,
+      "findings": 0
+    },
+    {
       "path": "src/StreamsPlayer.App/VideoRecordingSession.cs",
       "read": true,
       "findings": 0
     },
     {
       "path": "src/StreamsPlayer.App/VisualAncestry.cs",
+      "read": true,
+      "findings": 0
+    },
+    {
+      "path": "src/StreamsPlayer.App/VlcHttpMediaOptions.cs",
       "read": true,
       "findings": 0
     },
@@ -2924,7 +3191,7 @@
     {
       "path": "src/StreamsPlayer.App/WindowsVideoBroadcast.cs",
       "read": true,
-      "findings": 2
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.Cli/StreamsPlayer.Cli.csproj",
@@ -2933,6 +3200,11 @@
     },
     {
       "path": "src/StreamsPlayer.Core/AbandonedEngineBudget.cs",
+      "read": true,
+      "findings": 0
+    },
+    {
+      "path": "src/StreamsPlayer.Core/ActivationHandover.cs",
       "read": true,
       "findings": 0
     },
@@ -2977,6 +3249,11 @@
       "findings": 0
     },
     {
+      "path": "src/StreamsPlayer.Core/AppCommandColdStartHandoff.cs",
+      "read": true,
+      "findings": 1
+    },
+    {
       "path": "src/StreamsPlayer.Core/AppCommandConsole.cs",
       "read": true,
       "findings": 0
@@ -2984,7 +3261,7 @@
     {
       "path": "src/StreamsPlayer.Core/AppCommandLine.cs",
       "read": true,
-      "findings": 1
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.Core/AppCommandManifest.cs",
@@ -3029,7 +3306,7 @@
     {
       "path": "src/StreamsPlayer.Core/AppRecordCommands.cs",
       "read": true,
-      "findings": 1
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.Core/AppUrlFile.cs",
@@ -3124,7 +3401,7 @@
     {
       "path": "src/StreamsPlayer.Core/BroadcastLanServer.cs",
       "read": true,
-      "findings": 2
+      "findings": 1
     },
     {
       "path": "src/StreamsPlayer.Core/BroadcastLinkPassword.cs",
@@ -3294,7 +3571,7 @@
     {
       "path": "src/StreamsPlayer.Core/ChannelCollections.cs",
       "read": true,
-      "findings": 0
+      "findings": 1
     },
     {
       "path": "src/StreamsPlayer.Core/ChannelFactSheet.cs",
@@ -3354,7 +3631,7 @@
     {
       "path": "src/StreamsPlayer.Core/DiagnosticArchiveBuilder.cs",
       "read": true,
-      "findings": 1
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.Core/DiagnosticArchiveManifest.cs",
@@ -3539,7 +3816,7 @@
     {
       "path": "src/StreamsPlayer.Core/ExchangeDirectory.cs",
       "read": true,
-      "findings": 1
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.Core/ExchangeDirectoryChannels.cs",
@@ -3827,6 +4104,46 @@
       "findings": 0
     },
     {
+      "path": "src/StreamsPlayer.Core/LibraryBackupAddress.cs",
+      "read": true,
+      "findings": 1
+    },
+    {
+      "path": "src/StreamsPlayer.Core/LibraryBackupModels.cs",
+      "read": true,
+      "findings": 0
+    },
+    {
+      "path": "src/StreamsPlayer.Core/LibraryBackupReader.cs",
+      "read": true,
+      "findings": 1
+    },
+    {
+      "path": "src/StreamsPlayer.Core/LibraryBackupRestorer.WorkingLibrary.cs",
+      "read": true,
+      "findings": 0
+    },
+    {
+      "path": "src/StreamsPlayer.Core/LibraryBackupRestorer.cs",
+      "read": true,
+      "findings": 5
+    },
+    {
+      "path": "src/StreamsPlayer.Core/LibraryBackupRowIndex.cs",
+      "read": true,
+      "findings": 0
+    },
+    {
+      "path": "src/StreamsPlayer.Core/LibraryBackupWriter.cs",
+      "read": true,
+      "findings": 2
+    },
+    {
+      "path": "src/StreamsPlayer.Core/LibraryRestoreCommitter.cs",
+      "read": true,
+      "findings": 1
+    },
+    {
       "path": "src/StreamsPlayer.Core/ListeningHistory.cs",
       "read": true,
       "findings": 0
@@ -3843,6 +4160,11 @@
     },
     {
       "path": "src/StreamsPlayer.Core/LivePlaybackRecoveryPolicy.cs",
+      "read": true,
+      "findings": 0
+    },
+    {
+      "path": "src/StreamsPlayer.Core/LiveStreamStats.cs",
       "read": true,
       "findings": 0
     },
@@ -4009,22 +4331,22 @@
     {
       "path": "src/StreamsPlayer.Core/RemoteCommandLog.cs",
       "read": true,
-      "findings": 2
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.Core/RemoteCommandPayload.cs",
       "read": true,
-      "findings": 1
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.Core/RemoteCommandRing.cs",
       "read": true,
-      "findings": 1
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.Core/RemoteControlPanelModel.cs",
       "read": true,
-      "findings": 0
+      "findings": 1
     },
     {
       "path": "src/StreamsPlayer.Core/RemoteControlSettings.cs",
@@ -4034,10 +4356,25 @@
     {
       "path": "src/StreamsPlayer.Core/RemoteControlStore.cs",
       "read": true,
-      "findings": 1
+      "findings": 0
+    },
+    {
+      "path": "src/StreamsPlayer.Core/RemoteControlTableModel.cs",
+      "read": true,
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.Core/RemoteExec.cs",
+      "read": true,
+      "findings": 0
+    },
+    {
+      "path": "src/StreamsPlayer.Core/RemotePowerInputGuard.cs",
+      "read": true,
+      "findings": 1
+    },
+    {
+      "path": "src/StreamsPlayer.Core/RemotePowerWait.cs",
       "read": true,
       "findings": 0
     },
@@ -4072,6 +4409,11 @@
       "findings": 0
     },
     {
+      "path": "src/StreamsPlayer.Core/SiblingInstallRecord.cs",
+      "read": true,
+      "findings": 0
+    },
+    {
       "path": "src/StreamsPlayer.Core/SignalHealth.cs",
       "read": true,
       "findings": 0
@@ -4099,7 +4441,7 @@
     {
       "path": "src/StreamsPlayer.Core/StandardSettings.cs",
       "read": true,
-      "findings": 1
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.Core/StationPlaylist.cs",
@@ -4134,10 +4476,15 @@
     {
       "path": "src/StreamsPlayer.Core/StreamCatalogStore.cs",
       "read": true,
-      "findings": 0
+      "findings": 2
     },
     {
       "path": "src/StreamsPlayer.Core/StreamEndpoint.cs",
+      "read": true,
+      "findings": 0
+    },
+    {
+      "path": "src/StreamsPlayer.Core/StreamHttpHeaders.cs",
       "read": true,
       "findings": 0
     },
@@ -4154,7 +4501,7 @@
     {
       "path": "src/StreamsPlayer.Core/StreamPreferences.cs",
       "read": true,
-      "findings": 1
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.Core/StreamQualityLadder.cs",
@@ -4182,6 +4529,16 @@
       "findings": 0
     },
     {
+      "path": "src/StreamsPlayer.Core/TrayRadioTooltip.cs",
+      "read": true,
+      "findings": 0
+    },
+    {
+      "path": "src/StreamsPlayer.Core/TvGuideQueries.cs",
+      "read": true,
+      "findings": 0
+    },
+    {
       "path": "src/StreamsPlayer.Core/TvSchedule.cs",
       "read": true,
       "findings": 0
@@ -4202,14 +4559,19 @@
       "findings": 0
     },
     {
+      "path": "src/StreamsPlayer.Core/TvScheduleMerger.cs",
+      "read": true,
+      "findings": 3
+    },
+    {
       "path": "src/StreamsPlayer.Core/TvScheduleService.cs",
       "read": true,
-      "findings": 0
+      "findings": 1
     },
     {
       "path": "src/StreamsPlayer.Core/TvScheduleStore.cs",
       "read": true,
-      "findings": 0
+      "findings": 2
     },
     {
       "path": "src/StreamsPlayer.Core/UiMetrics.cs",
@@ -4232,9 +4594,19 @@
       "findings": 0
     },
     {
+      "path": "src/StreamsPlayer.Core/VideoPicturePreferences.cs",
+      "read": true,
+      "findings": 0
+    },
+    {
+      "path": "src/StreamsPlayer.Core/VideoPicturePreferencesStore.cs",
+      "read": true,
+      "findings": 0
+    },
+    {
       "path": "src/StreamsPlayer.Core/VisibleText.cs",
       "read": true,
-      "findings": 1
+      "findings": 0
     },
     {
       "path": "src/StreamsPlayer.Core/WaveParticlesConstants.cs",
@@ -4283,31 +4655,6 @@
     },
     {
       "path": "tools/build-installer.ps1",
-      "read": true,
-      "findings": 1
-    },
-    {
-      "path": "winget/templates/SerZhyAle.StreamsPlayer.installer.yaml",
-      "read": true,
-      "findings": 0
-    },
-    {
-      "path": "winget/templates/SerZhyAle.StreamsPlayer.locale.en-US.yaml",
-      "read": true,
-      "findings": 0
-    },
-    {
-      "path": "winget/templates/SerZhyAle.StreamsPlayer.locale.ru-RU.yaml",
-      "read": true,
-      "findings": 0
-    },
-    {
-      "path": "winget/templates/SerZhyAle.StreamsPlayer.locale.uk-UA.yaml",
-      "read": true,
-      "findings": 0
-    },
-    {
-      "path": "winget/templates/SerZhyAle.StreamsPlayer.yaml",
       "read": true,
       "findings": 0
     }
