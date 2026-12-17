@@ -2,8 +2,8 @@
   "gate": "code-audit",
   "result": "PASS",
   "version": "26.1217.1751",
-  "commit": "b3fd0e56be7b07224fcf19cf0d30258ae3317a8a",
-  "when": "2026-12-17T19:28:46+01:00",
+  "commit": "cb7d524ec51c7cdaa5c128809207eb992677a2e2",
+  "when": "2026-12-17T20:12:13+01:00",
   "auditor": "Claude (release audit STRWIN-0417: 21 slice readers, two re-reads of 5 and 6 groups)",
   "procedure": "docs/agent/CODE_AUDIT.md",
   "checks": {
