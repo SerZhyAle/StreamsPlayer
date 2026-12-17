@@ -1,0 +1,16 @@
+{
+  "gate": "smoke-playback",
+  "result": "PASS",
+  "version": "26.1217.1751",
+  "commit": "2984caa4a722cbaa4a2164abb10e80a9071f9128",
+  "when": "2026-12-17T20:31:56+01:00",
+  "skipped": [],
+  "companion": {
+    "commandsJsonExit": 0,
+    "commandsListed": 41,
+    "statusNoneRunningExit": 11,
+    "startVerbExit": 10,
+    "statusRunningExit": 0,
+    "answeredBySmokeCopy": true
+  }
+}
